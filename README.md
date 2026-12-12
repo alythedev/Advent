@@ -1,26 +1,47 @@
 # Advent
 
-Hack Club's Advent: a daily coding mission for teens, 14–25 December 2026.
+Hack Club's Advent: a daily coding mission for teens, 15–24 December 2026.
 
-Built with [Astro](https://astro.build) and run as a Node server.
+Built with [Astro](https://astro.build) and run as a Node server, with Postgres.
 
 | Where | What |
 | --- | --- |
 | `src/pages/index.astro` | the landing page (advent.hackclub.com) |
 | `src/pages/app/` | the platform (advent.hackclub.com/app) |
+| `src/pages/app/mission/[day].astro` | a day's mission: guide, submission form, review status |
+| `src/pages/admin/` | organisers: edit missions, see submissions (Slack IDs in `ADMIN_SLACK_IDS`) |
+| `src/pages/auth/` | signing in with Hack Club Auth |
+| `src/pages/api/` | screenshot uploads, the Ari webhook |
 | `src/layouts/Platform.astro` | the frame shared by every platform page |
-| `src/styles/` | `style.css` (shared) and `platform.css` |
+| `src/styles/` | `style.css` (shared), `platform.css`, `admin.css` |
 | `src/scripts/landing.ts` | the landing page's animations |
+| `src/db/schema.ts` | the database tables (Drizzle); migrations are in `drizzle/` |
+| `src/lib/` | schedule, Hackatime, Ari, S3 and session code |
 | `public/assets/` | images and fonts, served as `/assets/...` |
 
 ## Running it
 
-Needs Node 22.23.4+ and [pnpm](https://pnpm.io).
+Needs Node 22.23.4+, [pnpm](https://pnpm.io) and Docker (for Postgres).
 
 ```sh
 pnpm install
-pnpm dev      # http://localhost:4321
-pnpm check    # type-check
-pnpm build    # production build into dist/
-pnpm start    # run the built server
+cp .env.example .env      # then fill it in: astro.config.mjs describes every setting
+docker compose up -d      # Postgres on localhost:5433
+pnpm db:migrate           # create the tables
+pnpm dev                  # http://localhost:4321
 ```
+
+Other commands: `pnpm check` (type-check), `pnpm build` then `pnpm start` (production server),
+`pnpm db:generate` (a new migration after changing `src/db/schema.ts`), `pnpm db:studio`.
+
+## How it works
+
+- **Signing in**: Hack Club Auth (OpenID Connect). The landing page's form sends the browser's time
+  zone, which is saved once, at sign-up.
+- **Missions**: 10 doors, written by admins at `/admin`. Each one opens at midnight in the
+  participant's own time zone on its date, for 24 hours. Unpublished missions never open.
+- **Submitting**: a code link, a demo link, a screenshot (uploaded straight to an S3-compatible
+  bucket) and the Hackatime projects worked in. It needs `HACKATIME_MIN_MINUTES` (default 30) of
+  Hackatime time inside the person's window.
+- **Review**: every submission is sent to Ari. Ari's webhook (`/api/webhooks/ari`) marks it approved,
+  changes or rejected. "Days complete" counts approved days. After "changes", it can be sent again.
