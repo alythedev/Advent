@@ -1,31 +1,40 @@
+// The landing page's code. index.astro loads it once the HTML is ready.
+
+// set by the small inline script at the top of index.astro, which runs first
+declare const heroDeadline: number;
+declare const heroFallback: ReturnType<typeof setTimeout> | undefined;
+
 // =====================================================
 // Hero parallax: mouse movement + scrolling
 // =====================================================
 
-const hero = document.querySelector('.hero');
-const title = hero.querySelector('.hero-title');
-const layers = [...hero.querySelectorAll('.layer')];
+const hero = document.querySelector<HTMLElement>('.hero')!;
+const title = hero.querySelector<HTMLElement>('.hero-title')!;
+const layers = [...hero.querySelectorAll<HTMLImageElement>('.layer')];
 // anything else in the hero with data-scroll (e.g. the sign-up bar) also
 // lags behind while scrolling, like the layers. No mouse movement.
-const scrollers = [...hero.querySelectorAll('[data-scroll]:not(.layer)')];
+const scrollers = [...hero.querySelectorAll<HTMLElement>('[data-scroll]:not(.layer)')];
 // how far each of those may drift before it would reach the torn edge of
 // the next section (worked out in updateScales, on load and resize)
 let room = scrollers.map(() => Infinity);
-const tornBelow = document.querySelector('.torn-top');
+const tornBelow = document.querySelector<HTMLElement>('.torn-top');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Reveal the lettering in pen order, then leave the original paths unmasked.
-function animateLogo(logo, play, pose, out) {
-  const ink = logo.querySelector('.logo-ink');
+type Play = (element: Element, frames: Keyframe[], options?: KeyframeAnimationOptions) => void;
+type Pose = (offset: number, scale: number, angle: number, easing: string) => Keyframe;
+
+function animateLogo(logo: Element, play: Play, pose: Pose, out: string) {
+  const ink = logo.querySelector('.logo-ink')!;
   ink.setAttribute('mask', 'url(#pen)');
-  const strokes = [...logo.querySelectorAll('[data-start]')];
+  const strokes = [...logo.querySelectorAll<SVGGeometryElement>('[data-start]')];
   let inkEnd = 0;
   strokes.forEach(stroke => {
     const delay = Number(stroke.dataset.start);
     const duration = Number(stroke.dataset.time);
     inkEnd = Math.max(inkEnd, delay + duration);
     const length = Math.ceil(stroke.getTotalLength()) + 2;
-    stroke.style.strokeDasharray = length;
+    stroke.style.strokeDasharray = String(length);
     play(stroke, [{strokeDashoffset: length}, {strokeDashoffset: 0}], {
       delay, duration,
       easing: stroke.dataset.easing || 'linear',
@@ -33,12 +42,12 @@ function animateLogo(logo, play, pose, out) {
     });
   });
   // Clear any subpixel gaps in the trace once the flourish finishes.
-  play(logo.querySelector('.ink-finish'), [{opacity:0}, {opacity:1}], {delay: inkEnd, duration: 35, fill:'forwards'});
+  play(logo.querySelector('.ink-finish')!, [{opacity:0}, {opacity:1}], {delay: inkEnd, duration: 35, fill:'forwards'});
 
-  play(logo.querySelector('.logo-star'), [pose(0,0,-32,out), pose(.6,1.09,4,'ease-in-out'), pose(1,1,0,'linear')],
+  play(logo.querySelector('.logo-star')!, [pose(0,0,-32,out), pose(.6,1.09,4,'ease-in-out'), pose(1,1,0,'linear')],
     {delay: 85, duration: 390, fill:'backwards'});
 
-  play(logo.querySelector('.logo-cap'), [
+  play(logo.querySelector('.logo-cap')!, [
     {transform:'translateY(-36%) rotate(14deg)', opacity:0, easing:'cubic-bezier(.3,0,.6,1)'},
     {transform:'translateY(4%) rotate(-6deg) scale(1.04,.92)', opacity:1, offset:.38, easing:out},
     {transform:'translateY(-9%) rotate(5deg) scale(.98,1.04)', offset:.59, easing:'ease-in'},
@@ -47,7 +56,7 @@ function animateLogo(logo, play, pose, out) {
     {transform:'none'}
   ], {duration: 620, delay: 25, fill:'backwards'});
 
-  play(logo.querySelector('.logo-parcels'), [
+  play(logo.querySelector('.logo-parcels')!, [
     {opacity:0, transform:'translateY(30%) scale(.86)', easing:out},
     {opacity:1, transform:'translateY(-5%) scale(1.03)', offset:.62, easing:'ease-in-out'},
     {transform:'none'}
@@ -68,8 +77,8 @@ function animateLogo(logo, play, pose, out) {
 async function enterLogo() {
   const root = document.documentElement;
 
-  const logo = title.querySelector('.hero-logo');
-  const signup = hero.querySelector('.signup');
+  const logo = title.querySelector('.hero-logo')!;
+  const signup = hero.querySelector('.signup')!;
   if (!root.classList.contains('entering')) return;
   root.classList.remove('entering');
   if (scrollY || signup.matches(':focus-within')) return;
@@ -84,10 +93,10 @@ async function enterLogo() {
   const center = `${x}px ${y}px`;
   const glide = 'cubic-bezier(.65,0,.15,1)';
   const out = 'cubic-bezier(.18,.8,.25,1)';
-  const animations = [];
-  function play(element, frames, options = {}) {
+  const animations: Animation[] = [];
+  const play: Play = (element, frames, options = {}) => {
     animations.push(element.animate(frames, { duration, ...options }));
-  }
+  };
 
   play(title, [
     { translate: center, opacity: 0, easing: out },
@@ -95,7 +104,7 @@ async function enterLogo() {
     { translate: center, offset: .38, easing: glide },
     { translate: '0px 0px' }
   ]);
-  const pose = (offset, scale, angle, easing) => ({
+  const pose: Pose = (offset, scale, angle, easing) => ({
     offset, transform: `rotate(${angle}deg) scale(${scale})`, easing
   });
   play(logo, [
@@ -114,7 +123,7 @@ async function enterLogo() {
       {opacity:1, transform:'none'}
     ], {delay: start + i * 95, duration: 315, easing: out, fill:'backwards'});
   });
-  play(title.querySelector('.big'), [
+  play(title.querySelector('.big')!, [
     pose(0,.74,-9,out), pose(.62,1.07,2,'ease-in-out'), pose(1,1,0,'linear')
   ], {delay: start, duration: 325, fill:'backwards'});
   const finish = () => animations.forEach(animation => animation.finish());
@@ -129,15 +138,15 @@ async function enterLogo() {
 
 async function waitForHero() {
   clearTimeout(heroFallback);
-  const assets = [...hero.querySelectorAll('img')].map(image => image.decode());
+  const assets: Promise<unknown>[] = [...hero.querySelectorAll('img')].map(image => image.decode());
   for (const element of hero.querySelectorAll('.hero-tagline, .signup-bar input, .signup-bar button')) {
     const style = getComputedStyle(element);
     assets.push(document.fonts.load(`${style.fontStyle} ${style.fontWeight} 16px ${style.fontFamily}`));
   }
 
   // A failed asset shouldn't skip the others. All share one deadline.
-  let timer;
-  const timeout = new Promise(resolve => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>(resolve => {
     timer = setTimeout(resolve, Math.max(0, heroDeadline - performance.now()));
   });
   await Promise.race([Promise.allSettled(assets), timeout]);
@@ -267,10 +276,10 @@ new ResizeObserver(updateScales).observe(hero);
 
 if (!reduceMotion) {
   // Keep the hit area stationary while the ribbon and boxes move.
-  const giftTouch = title.querySelector('.gift-touch');
-  const parcels = title.querySelector('.logo-parcels');
+  const giftTouch = title.querySelector<HTMLButtonElement>('.gift-touch')!;
+  const parcels = title.querySelector('.logo-parcels')!;
   giftTouch.hidden = false;
-  function bounceGifts(event) {
+  const bounceGifts = (event: MouseEvent) => {
     if (playing || parcels.getAnimations().length) return;
     const box = giftTouch.getBoundingClientRect();
     const tilt = event.clientX > box.left + box.width / 2 ? -2 : 2;
@@ -314,8 +323,9 @@ if (!reduceMotion) {
 // =====================================================
 const makerName = document.querySelector('.maker-name');
 
-document.querySelectorAll('.makers li').forEach((person) => {
-  const show = () => { makerName.textContent = person.dataset.name; };
+document.querySelectorAll<HTMLElement>('.makers li').forEach((person) => {
+  if (!makerName) return;
+  const show = () => { makerName.textContent = person.dataset.name ?? ''; };
   const hide = () => { makerName.innerHTML = '&nbsp;'; };
   person.addEventListener('mouseenter', show);
   person.addEventListener('mouseleave', hide);
@@ -339,18 +349,26 @@ document.querySelectorAll('.makers li').forEach((person) => {
 
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  const edges = [...document.querySelectorAll('.puddle-svg path')].map((path) => {
-    const svg = path.ownerSVGElement;
-    const original = path.getAttribute('d');
+  type Point = [number, number];
+  interface Edge {
+    path: SVGPathElement; svg: SVGSVGElement; original: string;
+    pts: Point[]; normals: Point[]; count: number;
+    off: Float32Array; vel: Float32Array;
+    wasInside: boolean | null; active: boolean; maxOff?: number;
+  }
+
+  const edges = [...document.querySelectorAll<SVGPathElement>('.puddle-svg path')].map((path): Edge => {
+    const svg = path.ownerSVGElement!;
+    const original = path.getAttribute('d') ?? '';
     const len = path.getTotalLength();
     const count = Math.max(24, Math.round(len / SPACING));
-    const pts = [];
+    const pts: Point[] = [];
     for (let i = 0; i < count; i++) {
       const p = path.getPointAtLength((i / count) * len);
       pts.push([p.x, p.y]);
     }
     // outward direction at each point
-    const normals = pts.map((_, i) => {
+    const normals = pts.map((_, i): Point => {
       const a = pts[(i - 1 + count) % count], b = pts[(i + 1) % count];
       let nx = b[1] - a[1], ny = -(b[0] - a[0]);
       const l = Math.hypot(nx, ny) || 1;
@@ -369,7 +387,7 @@ document.querySelectorAll('.makers li').forEach((person) => {
   if (!edges.length) return;
 
   // mouse position -> the shape's own coordinates
-  function toShape(e, mx, my) {
+  function toShape(e: Edge, mx: number, my: number) {
     const r = e.svg.getBoundingClientRect();
     const vb = e.svg.viewBox.baseVal;
     const scale = Math.min(r.width / vb.width, r.height / vb.height);
@@ -379,7 +397,7 @@ document.querySelectorAll('.makers li').forEach((person) => {
     return { x: vb.x + (mx - ox) / scale, y: vb.y + (my - oy) / scale, scale, r };
   }
 
-  function smoothPath(pts) {
+  function smoothPath(pts: Point[]) {
     const n = pts.length;
     let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
     for (let i = 0; i < n; i++) {
@@ -392,7 +410,7 @@ document.querySelectorAll('.makers li').forEach((person) => {
     return d + 'Z';
   }
 
-  let lastX = null, lastY = null, running = false;
+  let lastX: number | null = null, lastY = 0, running = false;
 
   addEventListener('mousemove', (ev) => {
     const mx = ev.clientX, my = ev.clientY;
@@ -441,11 +459,12 @@ document.querySelectorAll('.makers li').forEach((person) => {
         vel[k] = (vel[k] - STIFFNESS * off[k] + SPREAD * (l + r - 2 * off[k])) * CALM;
       }
       for (let k = 0; k < count; k++) {
-        off[k] = Math.max(-e.maxOff, Math.min(e.maxOff, off[k] + vel[k]));
+        const max = e.maxOff ?? MAX_BULGE;
+        off[k] = Math.max(-max, Math.min(max, off[k] + vel[k]));
         if (Math.abs(off[k]) > 0.02 || Math.abs(vel[k]) > 0.02) moving = true;
       }
       if (moving) {
-        e.path.setAttribute('d', smoothPath(e.pts.map(([x, y], k) => [
+        e.path.setAttribute('d', smoothPath(e.pts.map(([x, y], k): Point => [
           x + e.normals[k][0] * off[k],
           y + e.normals[k][1] * off[k],
         ])));
@@ -475,12 +494,12 @@ document.querySelectorAll('.makers li').forEach((person) => {
 
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  const items = [...document.querySelectorAll('.pool-item')].map((el) => ({
+  const items = [...document.querySelectorAll<HTMLElement>('.pool-item')].map((el) => ({
     el, x: 0, y: 0, vx: 0, vy: 0, spin: 0, vspin: 0, lastHit: 0,
   }));
   if (!items.length) return;
 
-  let lastX = null, lastY = null, running = false;
+  let lastX: number | null = null, lastY = 0, running = false;
 
   addEventListener('mousemove', (e) => {
     const mx = e.clientX, my = e.clientY;
@@ -539,15 +558,17 @@ document.querySelectorAll('.makers li').forEach((person) => {
   const SPEED = [0.25, 0.9];// slowest and fastest fall, in px per frame
   const OPACITY = 0.7;      // how visible the biggest flakes are (0-1)
 
-  const canvas = document.querySelector('.hero .snow');
-  if (!canvas || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const ctx = canvas.getContext('2d');
-  const hero = canvas.parentElement;
-  let w = 0, h = 0, flakes = [], visible = true, running = false;
+  const found = document.querySelector<HTMLCanvasElement>('.hero .snow');
+  if (!found || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const canvas = found;
+  const ctx = canvas.getContext('2d')!;
+  const hero = canvas.parentElement!;
+  type Flake = ReturnType<typeof makeFlake>;
+  let w = 0, h = 0, flakes: Flake[] = [], visible = true, running = false;
 
-  const rand = (a, b) => a + Math.random() * (b - a);
+  const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
-  function makeFlake(anywhere) {
+  function makeFlake(anywhere: boolean) {
     const depth = Math.random();             // 0 = far away, 1 = close
     return {
       x: rand(0, w),
@@ -606,9 +627,10 @@ document.querySelectorAll('.makers li').forEach((person) => {
 // Speech bubble above the sign-up: shows one message, pops it away,
 // then pops back with the next one. Times are in milliseconds.
 (function bubbleMessages() {
-  const bubble = document.querySelector('.signup-bubble');
-  if (!bubble) return;
-  const messages = [...bubble.querySelectorAll('.bubble-msg')];
+  const found = document.querySelector('.signup-bubble');
+  if (!found) return;
+  const bubble = found;
+  const messages = [...bubble.querySelectorAll<HTMLElement>('.bubble-msg')];
   const SHOW = 6000;   // how long each message stays
   const HIDDEN = 600; // how long the bubble is gone between messages
   const FADE = 400;    // matches the transition in style.css

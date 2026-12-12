@@ -6,7 +6,7 @@
 
   /* Advent section background pattern: one square tile that repeats.
      Placeholder shapes for now. When your SVG is ready, swap this for:
-       --advent-pattern: url("assets/advent-pattern.svg");          */
+       --advent-pattern: url("/assets/advent-pattern.svg");          */
   --advent-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='%231c3112'%3E%3Cpath transform='translate(42 50) rotate(-14) scale(1.5)' d='M0,-18 L5.3,-7.3 17.1,-5.6 8.6,2.8 10.6,14.6 0,9 -10.6,14.6 -8.6,2.8 -17.1,-5.6 -5.3,-7.3Z'/%3E%3Cpath transform='translate(68 205) rotate(20) scale(0.8)' d='M0,-18 L5.3,-7.3 17.1,-5.6 8.6,2.8 10.6,14.6 0,9 -10.6,14.6 -8.6,2.8 -17.1,-5.6 -5.3,-7.3Z'/%3E%3Cg transform='translate(175 42) rotate(10)'%3E%3Cpath d='M0,-30 L14,-8 H7 L20,12 H10 L24,32 H-24 L-10,12 H-20 L-7,-8 H-14Z'/%3E%3Crect x='-4' y='32' width='8' height='9'/%3E%3C/g%3E%3Cg transform='translate(120 135) rotate(-18)'%3E%3Ccircle r='20'/%3E%3Crect x='-6' y='-27' width='12' height='8' rx='2'/%3E%3C/g%3E%3Cpath transform='translate(200 185) rotate(25)' d='M-4,28 V-14 a12,12 0 0 1 24,0 v4' fill='none' stroke='%231c3112' stroke-width='8' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E");
   --advent-pattern-size: 240px;  /* how big one tile is */
 
@@ -47,49 +47,49 @@
    ===================================================== */
 @font-face {
   font-family: 'Tropikal';
-  src: url('assets/fonts/Tropikal-Bold.otf') format('opentype');
+  src: url('/assets/fonts/Tropikal-Bold.otf') format('opentype');
   font-weight: 700;
   font-style: normal;
 }
 
 @font-face {
   font-family: 'Tarif';
-  src: url('assets/fonts/Tarif-ExtralightItalic.otf') format('opentype');
+  src: url('/assets/fonts/Tarif-ExtralightItalic.otf') format('opentype');
   font-weight: 200;
   font-style: italic;
 }
 
 @font-face {
   font-family: 'Tarif';
-  src: url('assets/fonts/Tarif-Light.otf') format('opentype');
+  src: url('/assets/fonts/Tarif-Light.otf') format('opentype');
   font-weight: 300;
   font-style: normal;
 }
 
 @font-face {
   font-family: 'Tarif';
-  src: url('assets/fonts/Tarif-LightItalic.otf') format('opentype');
+  src: url('/assets/fonts/Tarif-LightItalic.otf') format('opentype');
   font-weight: 300;
   font-style: italic;
 }
 
 @font-face {
   font-family: 'Tarif';
-  src: url('assets/fonts/Tarif-Book.otf') format('opentype');
+  src: url('/assets/fonts/Tarif-Book.otf') format('opentype');
   font-weight: 350;
   font-style: normal;
 }
 
 @font-face {
   font-family: 'Tarif';
-  src: url('assets/fonts/Tarif-BookItalic.otf') format('opentype');
+  src: url('/assets/fonts/Tarif-BookItalic.otf') format('opentype');
   unicode-range: U+0100-1FFF, U+2070-20AB, U+20AD-2121, U+2123-218F, U+2200-10FFFF;
   font-weight: 350;
   font-style: italic;
 }
 @font-face {
   font-family: 'Tarif';
-  src: url('assets/fonts/Tarif-BookItalic-latin.woff2') format('woff2');
+  src: url('/assets/fonts/Tarif-BookItalic-latin.woff2') format('woff2');
   font-weight: 350;
   font-style: italic;
   unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-21FF;
@@ -97,14 +97,14 @@
 
 @font-face {
   font-family: 'Tarif';
-  src: url('assets/fonts/Tarif-Regular.otf') format('opentype');
+  src: url('/assets/fonts/Tarif-Regular.otf') format('opentype');
   unicode-range: U+0100-1FFF, U+2070-20AB, U+20AD-2121, U+2123-218F, U+2200-10FFFF;
   font-weight: 400;
   font-style: normal;
 }
 @font-face {
   font-family: 'Tarif';
-  src: url('assets/fonts/Tarif-Regular-latin.woff2') format('woff2');
+  src: url('/assets/fonts/Tarif-Regular-latin.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-21FF;
@@ -112,28 +112,28 @@
 
 @font-face {
   font-family: 'Tarif';
-  src: url('assets/fonts/Tarif-Medium.otf') format('opentype');
+  src: url('/assets/fonts/Tarif-Medium.otf') format('opentype');
   font-weight: 500;
   font-style: normal;
 }
 
 @font-face {
   font-family: 'Tarif';
-  src: url('assets/fonts/Tarif-MediumItalic.woff2') format('woff2');
+  src: url('/assets/fonts/Tarif-MediumItalic.woff2') format('woff2');
   font-weight: 500;
   font-style: italic;
 }
 
 @font-face {
   font-family: 'Tarif';
-  src: url('assets/fonts/Tarif-Bold.otf') format('opentype');
+  src: url('/assets/fonts/Tarif-Bold.otf') format('opentype');
   unicode-range: U+0100-1FFF, U+2070-20AB, U+20AD-2121, U+2123-218F, U+2200-10FFFF;
   font-weight: 700;
   font-style: normal;
 }
 @font-face {
   font-family: 'Tarif';
-  src: url('assets/fonts/Tarif-Bold-latin.woff2') format('woff2');
+  src: url('/assets/fonts/Tarif-Bold-latin.woff2') format('woff2');
   font-weight: 700;
   font-style: normal;
   unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-21FF;
@@ -141,14 +141,14 @@
 
 @font-face {
   font-family: 'Tarif';
-  src: url('assets/fonts/Tarif-BoldItalic.otf') format('opentype');
+  src: url('/assets/fonts/Tarif-BoldItalic.otf') format('opentype');
   unicode-range: U+0100-1FFF, U+2070-20AB, U+20AD-2121, U+2123-218F, U+2200-10FFFF;
   font-weight: 700;
   font-style: italic;
 }
 @font-face {
   font-family: 'Tarif';
-  src: url('assets/fonts/Tarif-BoldItalic-latin.woff2') format('woff2');
+  src: url('/assets/fonts/Tarif-BoldItalic-latin.woff2') format('woff2');
   font-weight: 700;
   font-style: italic;
   unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-21FF;
@@ -1021,7 +1021,7 @@ h1, h2, h3 {
      trimmed off both sides. Nothing actually sticks out of the page,
      so it can't cause sideways scrolling. */
   aspect-ratio: 3920 / 1100;  /* the image's shape, at 110% width */
-  background: url("assets/divider-1600.webp") center / 110% 100% no-repeat;
+  background: url("/assets/divider-1600.webp") center / 110% 100% no-repeat;
   /* Vertical position. Margins in % are measured from the page width.
      These two must add up to -28% (the garland's height): make the top
      one bigger and the bottom one smaller to move it UP, or the other
@@ -1032,10 +1032,10 @@ h1, h2, h3 {
 }
 
 @media (min-width: 800px) {
-  .garland { background-image: url("assets/divider-2400.webp"); }
+  .garland { background-image: url("/assets/divider-2400.webp"); }
 }
 @media (min-width: 1800px) and (min-resolution: 1.5dppx) {
-  .garland { background-image: url("assets/divider.webp"); }
+  .garland { background-image: url("/assets/divider.webp"); }
 }
 
 /* phones: bigger dividers. The garland is drawn 40% wider than the page
@@ -1362,14 +1362,14 @@ h1, h2, h3 {
   position: absolute;
   inset: 0;
   right: -1.5%;
-  background: url("assets/reindeerrrr-1600.webp") center / 100% 100% no-repeat;
+  background: url("/assets/reindeerrrr-1600.webp") center / 100% 100% no-repeat;
 }
 
 @media (min-width: 800px) {
-  .sleigh::after { background-image: url("assets/reindeerrrr-2400.webp"); }
+  .sleigh::after { background-image: url("/assets/reindeerrrr-2400.webp"); }
 }
 @media (min-width: 1800px) and (min-resolution: 1.5dppx) {
-  .sleigh::after { background-image: url("assets/reindeerrrr.webp"); }
+  .sleigh::after { background-image: url("/assets/reindeerrrr.webp"); }
 }
 
 /* phones: bigger sleigh. The box gets 30% taller and the art is drawn
