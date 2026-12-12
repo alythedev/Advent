@@ -604,3 +604,126 @@ button.profile-logout {
     color: #c83f34;
   }
 }
+
+/* =====================================================
+   Middle: a cream sheet of paper, for pages that aren't the calendar
+   (a day's mission). Scrolls inside itself, so the page doesn't.
+   ===================================================== */
+.sheet {
+  max-width: calc(835 * var(--u));
+  height: calc(560 * var(--u));
+  margin: calc(15 * var(--u)) auto 0;
+  padding: calc(28 * var(--u)) calc(36 * var(--u));
+  overflow-y: auto;
+  background: #fbeedd;
+  border: calc(3 * var(--u)) solid #e3cdb5;
+  border-radius: 10px;
+  color: #7a5b46;
+  font-size: calc(16 * var(--u));
+  line-height: 1.5;
+}
+
+.sheet h1,
+.sheet h2 {
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  color: #c8101a;
+  line-height: 1.1;
+}
+.sheet h1 { margin: 0 0 calc(16 * var(--u)); font-size: calc(36 * var(--u)); }
+.sheet h2 { margin: calc(8 * var(--u)) 0; font-size: calc(24 * var(--u)); }
+
+.sheet-tag {
+  margin: 0;
+  font-size: calc(14 * var(--u));
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #9c7656;
+}
+
+.sheet-note { font-size: calc(14 * var(--u)); color: #9c7656; }
+.sheet a { color: #c83f34; }
+
+.sheet hr {
+  margin: calc(24 * var(--u)) 0;
+  border: 0;
+  border-top: calc(2 * var(--u)) dotted #b39275;
+}
+
+/* the mission's guide (written in Markdown by the organisers) */
+.guide img { max-width: 100%; height: auto; }
+.guide pre {
+  overflow-x: auto;
+  padding: calc(12 * var(--u));
+  background: #f2e2cc;
+  border-radius: 6px;
+}
+
+/* your project's review status */
+.status {
+  padding: calc(14 * var(--u)) calc(18 * var(--u));
+  border-radius: 8px;
+  background: #f2e2cc;
+}
+.status-approved { background: #e6f0d8; }
+.status-changes, .status-rejected { background: #f7dcd6; }
+.status blockquote {
+  margin: calc(8 * var(--u)) 0;
+  padding-left: calc(12 * var(--u));
+  border-left: calc(3 * var(--u)) solid #c83f34;
+}
+.status-links {
+  display: flex;
+  gap: calc(18 * var(--u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* the form to send your project */
+.submit-form {
+  display: grid;
+  gap: calc(14 * var(--u));
+  margin-top: calc(16 * var(--u));
+}
+.submit-form label { display: grid; gap: calc(4 * var(--u)); font-weight: 700; }
+.submit-form label.check { display: flex; align-items: center; gap: calc(8 * var(--u)); font-weight: 400; }
+.submit-form fieldset {
+  margin: 0;
+  padding: calc(8 * var(--u)) calc(12 * var(--u));
+  border: calc(2 * var(--u)) dotted #b39275;
+  border-radius: 6px;
+}
+.submit-form legend { font-weight: 700; }
+.submit-form input[type="url"],
+.submit-form textarea {
+  padding: calc(8 * var(--u)) calc(10 * var(--u));
+  border: calc(2 * var(--u)) solid #e3cdb5;
+  border-radius: 6px;
+  background: #fff;
+  color: #3b2a20;
+  font: inherit;
+  font-weight: 400;
+}
+.upload-status { font-weight: 400; font-size: calc(14 * var(--u)); }
+
+.form-error {
+  padding: calc(10 * var(--u)) calc(14 * var(--u));
+  border-radius: 6px;
+  background: #f7dcd6;
+  color: #a10d15;
+}
+
+.sheet-button {
+  justify-self: start;
+  padding: calc(10 * var(--u)) calc(22 * var(--u));
+  border: calc(3 * var(--u)) solid #a10d15;
+  border-radius: 8px;
+  background: #c8101a;
+  color: #fbeedd;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(20 * var(--u));
+  font-weight: 700;
+  cursor: pointer;
+}
+.sheet-button:disabled { opacity: .6; cursor: wait; }

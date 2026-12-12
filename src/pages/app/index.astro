@@ -7,15 +7,13 @@ import Platform from '../../layouts/Platform.astro';
 // rendered for each request: the frame shows the signed-in user
 export const prerender = false;
 
-// Placeholder data until missions are in: how many days you've done,
-// and which door is today's.
+// Placeholder until the calendar reads the missions: which door is today's.
 const totalDays = 10;
-const daysComplete = 3;
 const today = 1;
 
 const days = Array.from({ length: totalDays }, (_, i) => i + 1);
 ---
-<Platform title="Calendar" current="calendar" {daysComplete} {totalDays}>
+<Platform title="Calendar" current="calendar">
   <!-- ===== CALENDAR (all doors closed, no hover effects) ===== -->
   <div class="calendar">
     <img class="calendar-bg" src="/assets/calendar/calendar_background.webp" alt="Advent calendar">

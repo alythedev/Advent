@@ -1,0 +1,77 @@
+// Ari, Hack Club's review platform: every submission is sent there as a
+// "ship", and Ari tells us the reviewer's decision through a webhook
+// (src/pages/api/webhooks/ari.ts).
+import { Ari, AriApiError, AriInputError } from '@hackclub/ari';
+import { ARI_PROGRAM_ID, ARI_SIGNING_SECRET } from 'astro:env/server';
+import { eq } from 'drizzle-orm';
+import { db, missions, submissions, users } from '../db';
+
+let client: Ari | null = null;
+
+export function ariConfigured(): boolean {
+  return Boolean(ARI_PROGRAM_ID && ARI_SIGNING_SECRET);
+}
+
+function ari(): Ari {
+  client ??= new Ari({ programId: ARI_PROGRAM_ID!, signingSecret: ARI_SIGNING_SECRET! });
+  return client;
+}
+
+function describe(error: unknown): string {
+  if (error instanceof AriInputError) return `Ari refused ${error.field}: ${error.message}`.slice(0, 300);
+  if (error instanceof AriApiError) return `Ari refused it: ${error.code} (HTTP ${error.status})`.slice(0, 300);
+  return error instanceof Error ? error.message.slice(0, 300) : "Couldn't reach Ari.";
+}
+
+/** Send (or, after "changes", send again) a submission for review.
+ *  The outcome is saved on the submission: ariId, or ariError. */
+export async function sendToAri(submissionId: string, opts: { resend?: boolean } = {}): Promise<void> {
+  if (!ariConfigured()) {
+    await db.update(submissions).set({ ariError: 'Ari is not set up yet.' }).where(eq(submissions.id, submissionId));
+    return;
+  }
+  const [row] = await db
+    .select({ s: submissions, u: users, m: missions })
+    .from(submissions)
+    .innerJoin(users, eq(users.id, submissions.userId))
+    .innerJoin(missions, eq(missions.day, submissions.day))
+    .where(eq(submissions.id, submissionId))
+    .limit(1);
+  if (!row) throw new Error(`no submission ${submissionId}`);
+  const { s, u, m } = row;
+
+  try {
+    if (!u.email || !u.slackId) throw new Error('This account has no email or Slack ID from Hack Club Auth.');
+    const result = await ari().ships.create({
+      external_id: s.id,
+      title: `Advent day ${s.day}: ${m.title}`.slice(0, 200),
+      description: s.description,
+      maker: {
+        email: u.email,
+        name: u.name ?? u.email,
+        slack_id: u.slackId,
+        program_minutes: Math.round(s.hackatimeSeconds / 60),
+      },
+      repo_url: s.codeUrl,
+      demo_url: s.demoUrl,
+      thumbnail_url: s.screenshotUrl,
+      hackatime_projects: s.hackatimeProjects,
+      evidence: ['commits'],
+      shipped_at: s.submittedAt,
+      meta: {
+        advent_day: s.day,
+        mission_title: m.title,
+        window_start: s.windowStart.toISOString(),
+        window_end: s.windowEnd.toISOString(),
+        time_zone: u.timezone,
+      },
+      ...(opts.resend
+        ? { is_update: true, update_message: 'Sent again after the changes the reviewer asked for.' }
+        : {}),
+    });
+    await db.update(submissions).set({ ariId: result.id, ariError: null }).where(eq(submissions.id, s.id));
+  } catch (error) {
+    console.error('[ari] send failed', submissionId, error);
+    await db.update(submissions).set({ ariError: describe(error) }).where(eq(submissions.id, s.id));
+  }
+}

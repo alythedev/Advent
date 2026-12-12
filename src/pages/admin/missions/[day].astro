@@ -50,4 +50,5 @@ if (Astro.request.method === 'POST') {
     <label class="inline"><input type="checkbox" name="published" checked={mission.published}> Published (unpublished missions never open)</label>
     <button type="submit">Save</button>
   </form>
+  <p><a href={`/app/mission/${day}/`}>Preview it</a></p>
 </Admin>

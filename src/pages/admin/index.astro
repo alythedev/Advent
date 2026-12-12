@@ -1,13 +1,33 @@
 ---
-// Organisers' overview: the missions.
+// Organisers' overview: the missions, and every submission.
+import { desc, eq } from 'drizzle-orm';
 import Admin from '../../layouts/Admin.astro';
+import { db, submissions, users } from '../../db';
+import { ariConfigured, sendToAri } from '../../lib/ari';
 import { allMissions } from '../../lib/missions';
+import { formatDuration } from '../../lib/hackatime';
 
 export const prerender = false;
 
+// "Send to Ari again", for submissions Ari didn't take
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const id = String(form.get('resend') ?? '');
+  if (id) await sendToAri(id);
+  return Astro.redirect('/admin/', 303);
+}
+
 const missions = await allMissions();
+const rows = await db
+  .select({ s: submissions, u: users })
+  .from(submissions)
+  .innerJoin(users, eq(users.id, submissions.userId))
+  .orderBy(desc(submissions.submittedAt))
+  .limit(500);
 ---
 <Admin title="Overview">
+  {!ariConfigured() && <p class="notice">Ari isn't set up (ARI_PROGRAM_ID / ARI_SIGNING_SECRET), so submissions stay here unsent.</p>}
+
   <h2>Missions</h2>
   <table>
     <thead><tr><th>Day</th><th>Date</th><th>Title</th><th>Published</th><th></th></tr></thead>
@@ -18,7 +38,31 @@ const missions = await allMissions();
           <td>{m.date}</td>
           <td>{m.title}</td>
           <td>{m.published ? 'Yes' : <span class="muted">Draft</span>}</td>
-          <td><a href={`/admin/missions/${m.day}/`}>Edit</a></td>
+          <td><a href={`/admin/missions/${m.day}/`}>Edit</a> · <a href={`/app/mission/${m.day}/`}>Preview</a></td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+
+  <h2>Submissions ({rows.length})</h2>
+  <table>
+    <thead><tr><th>Day</th><th>Who</th><th>Links</th><th>Hackatime</th><th>Status</th><th>Ari</th></tr></thead>
+    <tbody>
+      {rows.map(({ s, u }) => (
+        <tr>
+          <td>{s.day}</td>
+          <td>{u.name ?? u.email}<br><span class="muted">{u.slackId} · {u.timezone}</span></td>
+          <td><a href={s.codeUrl} target="_blank" rel="noopener">code</a> · <a href={s.demoUrl} target="_blank" rel="noopener">demo</a> · <a href={s.screenshotUrl} target="_blank" rel="noopener">screenshot</a></td>
+          <td>{formatDuration(s.hackatimeSeconds)}<br><span class="muted">{s.hackatimeProjects.join(', ')}</span></td>
+          <td>{s.status}</td>
+          <td>
+            {s.ariId ? <span class="muted">{s.ariId}</span> : (
+              <form method="post">
+                {s.ariError && <span class="error">{s.ariError}</span>}
+                <button name="resend" value={s.id}>Send to Ari</button>
+              </form>
+            )}
+          </td>
         </tr>
       ))}
     </tbody>

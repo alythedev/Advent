@@ -5,18 +5,18 @@
 // content in the middle, where <slot /> is.
 import '../styles/style.css';
 import '../styles/platform.css';
+import { and, count, eq } from 'drizzle-orm';
+import { db, submissions } from '../db';
+import { TOTAL_DAYS } from '../lib/schedule';
 
 interface Props {
   /** the browser tab title, after "Advent: " */
   title: string;
-  /** which menu item is underlined */
-  current: 'calendar' | 'toyshop' | 'faq' | 'credits';
-  /** how many days this user has completed, and out of how many */
-  daysComplete: number;
-  totalDays: number;
+  /** which menu item is underlined (none on pages that aren't in the menu) */
+  current?: 'calendar' | 'toyshop' | 'faq' | 'credits';
 }
 
-const { title, current, daysComplete, totalDays } = Astro.props;
+const { title, current } = Astro.props;
 
 // the signed-in user (platform pages always have one: see src/middleware.ts)
 const me = Astro.locals.user!;
@@ -25,6 +25,14 @@ const user = {
   // their Slack photo, through Cachet
   avatar: me.slackId ? `https://cachet.dunkirk.sh/users/${me.slackId}/r` : '/assets/snowman-240.webp',
 };
+
+// days complete = missions a reviewer approved
+const [approved] = await db
+  .select({ n: count() })
+  .from(submissions)
+  .where(and(eq(submissions.userId, me.id), eq(submissions.status, 'approved')));
+const daysComplete = approved?.n ?? 0;
+const totalDays = TOTAL_DAYS;
 
 const menu = [
   { id: 'calendar', label: 'Calendar', href: '/app/' },
