@@ -1,0 +1,1366 @@
+/* =====================================================
+   Settings: sizes and shapes (colours are written directly where used)
+   ===================================================== */
+:root {
+  --band-height: 40px;
+
+  /* Advent section background pattern: one square tile that repeats.
+     Placeholder shapes for now. When your SVG is ready, swap this for:
+       --advent-pattern: url("assets/advent-pattern.svg");          */
+  --advent-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='%231c3112'%3E%3Cpath transform='translate(42 50) rotate(-14) scale(1.5)' d='M0,-18 L5.3,-7.3 17.1,-5.6 8.6,2.8 10.6,14.6 0,9 -10.6,14.6 -8.6,2.8 -17.1,-5.6 -5.3,-7.3Z'/%3E%3Cpath transform='translate(68 205) rotate(20) scale(0.8)' d='M0,-18 L5.3,-7.3 17.1,-5.6 8.6,2.8 10.6,14.6 0,9 -10.6,14.6 -8.6,2.8 -17.1,-5.6 -5.3,-7.3Z'/%3E%3Cg transform='translate(175 42) rotate(10)'%3E%3Cpath d='M0,-30 L14,-8 H7 L20,12 H10 L24,32 H-24 L-10,12 H-20 L-7,-8 H-14Z'/%3E%3Crect x='-4' y='32' width='8' height='9'/%3E%3C/g%3E%3Cg transform='translate(120 135) rotate(-18)'%3E%3Ccircle r='20'/%3E%3Crect x='-6' y='-27' width='12' height='8' rx='2'/%3E%3C/g%3E%3Cpath transform='translate(200 185) rotate(25)' d='M-4,28 V-14 a12,12 0 0 1 24,0 v4' fill='none' stroke='%231c3112' stroke-width='8' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E");
+  --advent-pattern-size: 240px;  /* how big one tile is */
+
+
+
+  /* Info section: minimum height. Increase to make it taller,
+     e.g. 700px. The cards stay centred inside it. */
+  --info-min-height: 610px;
+
+  /* Torn edge HEIGHT. The teeth get wider/thinner with the screen.
+     Height here is:
+     4.4% of the screen width, but never below 40px or above 70px
+     (so it doesn't swallow the hero on phones). */
+  --edge-height: clamp(40px, 4.4vw, 70px);
+
+  /* Torn edge WIDTH: how wide the whole torn shape is compared to the
+     screen. 110% = every tooth 10% wider (the extra is trimmed off
+     equally at both sides). */
+  --edge-width: 110%;
+
+  /* Torn edge shape and outline (drawn on a 1000 x 40 canvas that is
+     stretched to fit). Outline: light #a9c0e8 5.5px, dark #2a467a 6px. */
+  --torn-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 40' preserveAspectRatio='none'%3E%3Cpolygon fill='black' points='0,32.8 26.1,9.9 72.1,34.6 100.6,6.3 147.4,33.1 214.8,5.7 278.6,37.8 324.2,10.9 392.9,32.3 429.8,4.4 496.2,33 546.2,9.9 592.5,31.5 659,8 692.4,35.4 741.7,11.7 778.6,35.4 849,10.4 883.9,31.3 926.8,6.2 1000,34 1000,40 0,40'/%3E%3C/svg%3E");
+  --torn-outline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -10 1000 50' preserveAspectRatio='none'%3E%3Cdefs%3E%3CclipPath id='outside'%3E%3Cpolygon points='0,32.8 26.1,9.9 72.1,34.6 100.6,6.3 147.4,33.1 214.8,5.7 278.6,37.8 324.2,10.9 392.9,32.3 429.8,4.4 496.2,33 546.2,9.9 592.5,31.5 659,8 692.4,35.4 741.7,11.7 778.6,35.4 849,10.4 883.9,31.3 926.8,6.2 1000,34 1000,-100 0,-100'/%3E%3C/clipPath%3E%3C/defs%3E%3Cpolyline points='0,32.8 26.1,9.9 72.1,34.6 100.6,6.3 147.4,33.1 214.8,5.7 278.6,37.8 324.2,10.9 392.9,32.3 429.8,4.4 496.2,33 546.2,9.9 592.5,31.5 659,8 692.4,35.4 741.7,11.7 778.6,35.4 849,10.4 883.9,31.3 926.8,6.2 1000,34' fill='none' stroke='%232a467a' stroke-width='17.5' stroke-linejoin='round' vector-effect='non-scaling-stroke' clip-path='url%28%23outside%29'/%3E%3Cpolyline points='0,32.8 26.1,9.9 72.1,34.6 100.6,6.3 147.4,33.1 214.8,5.7 278.6,37.8 324.2,10.9 392.9,32.3 429.8,4.4 496.2,33 546.2,9.9 592.5,31.5 659,8 692.4,35.4 741.7,11.7 778.6,35.4 849,10.4 883.9,31.3 926.8,6.2 1000,34' fill='none' stroke='%23a9c0e8' stroke-width='5.5' stroke-linejoin='round' vector-effect='non-scaling-stroke' /%3E%3C/svg%3E");
+
+  /* Bottom torn edge: a different tear, teeth pointing down.
+     Outline: light #a9c0e8 5.5px, dark green #1c3112 6px (same green as
+     the advent pattern shapes, so it blends with that section). */
+  --torn-shape-bottom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 40' preserveAspectRatio='none'%3E%3Cpolygon fill='black' points='0,8.7 65.5,29 124.4,5.5 153.2,34.3 213.9,8.9 277.8,35.3 323.4,6.7 366.7,29.5 421.6,8 489.2,32.1 547.3,8.4 581.7,33.8 635.6,2.5 684.2,32.1 713.6,3.1 793.2,33.3 834.6,2.7 859.5,29.9 911.8,2.7 938.3,30.5 1000,8.5 1000,0 0,0'/%3E%3C/svg%3E");
+  --torn-outline-bottom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 50' preserveAspectRatio='none'%3E%3Cdefs%3E%3CclipPath id='outside'%3E%3Cpolygon points='0,8.7 65.5,29 124.4,5.5 153.2,34.3 213.9,8.9 277.8,35.3 323.4,6.7 366.7,29.5 421.6,8 489.2,32.1 547.3,8.4 581.7,33.8 635.6,2.5 684.2,32.1 713.6,3.1 793.2,33.3 834.6,2.7 859.5,29.9 911.8,2.7 938.3,30.5 1000,8.5 1000,140 0,140'/%3E%3C/clipPath%3E%3C/defs%3E%3Cpolyline points='0,8.7 65.5,29 124.4,5.5 153.2,34.3 213.9,8.9 277.8,35.3 323.4,6.7 366.7,29.5 421.6,8 489.2,32.1 547.3,8.4 581.7,33.8 635.6,2.5 684.2,32.1 713.6,3.1 793.2,33.3 834.6,2.7 859.5,29.9 911.8,2.7 938.3,30.5 1000,8.5' fill='none' stroke='%231c3112' stroke-width='17.5' stroke-linejoin='round' vector-effect='non-scaling-stroke' clip-path='url%28%23outside%29'/%3E%3Cpolyline points='0,8.7 65.5,29 124.4,5.5 153.2,34.3 213.9,8.9 277.8,35.3 323.4,6.7 366.7,29.5 421.6,8 489.2,32.1 547.3,8.4 581.7,33.8 635.6,2.5 684.2,32.1 713.6,3.1 793.2,33.3 834.6,2.7 859.5,29.9 911.8,2.7 938.3,30.5 1000,8.5' fill='none' stroke='%23a9c0e8' stroke-width='5.5' stroke-linejoin='round' vector-effect='non-scaling-stroke' /%3E%3C/svg%3E");
+}
+
+/* =====================================================
+   Fonts. All files go in assets/fonts/ with exactly these names
+   (capital letters matter once the site is online).
+   - Tropikal: headings
+   - Tarif: everything else
+   ===================================================== */
+@font-face {
+  font-family: 'Tropikal';
+  src: url('assets/fonts/Tropikal-Bold.otf') format('opentype');
+  font-weight: 700;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'Tarif';
+  src: url('assets/fonts/Tarif-ExtralightItalic.otf') format('opentype');
+  font-weight: 200;
+  font-style: italic;
+}
+
+@font-face {
+  font-family: 'Tarif';
+  src: url('assets/fonts/Tarif-Light.otf') format('opentype');
+  font-weight: 300;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'Tarif';
+  src: url('assets/fonts/Tarif-LightItalic.otf') format('opentype');
+  font-weight: 300;
+  font-style: italic;
+}
+
+@font-face {
+  font-family: 'Tarif';
+  src: url('assets/fonts/Tarif-Book.otf') format('opentype');
+  font-weight: 350;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'Tarif';
+  src: url('assets/fonts/Tarif-BookItalic.otf') format('opentype');
+  font-weight: 350;
+  font-style: italic;
+}
+
+@font-face {
+  font-family: 'Tarif';
+  src: url('assets/fonts/Tarif-Regular.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'Tarif';
+  src: url('assets/fonts/Tarif-Medium.otf') format('opentype');
+  font-weight: 500;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'Tarif';
+  src: url('assets/fonts/Tarif-MediumItalic.otf') format('opentype');
+  font-weight: 500;
+  font-style: italic;
+}
+
+@font-face {
+  font-family: 'Tarif';
+  src: url('assets/fonts/Tarif-Bold.otf') format('opentype');
+  font-weight: 700;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'Tarif';
+  src: url('assets/fonts/Tarif-BoldItalic.otf') format('opentype');
+  font-weight: 700;
+  font-style: italic;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  overflow-x: clip;  /* safety net: nothing can make the page scroll sideways */
+  font-family: 'Tarif', Georgia, serif;
+  background: #143370;
+}
+
+/* every underline on the site is squiggly. !important so that rules
+   further down (like "text-decoration: underline") can't turn it straight */
+* {
+  text-decoration-style: wavy !important;
+  text-underline-offset: 0.2em;  /* a little gap so the squiggle doesn't touch letters */
+}
+
+/* all headings use Tropikal */
+h1, h2, h3 {
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+}
+
+/* =====================================================
+   Hero
+   ===================================================== */
+.hero {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3920 / 2205; /* your art's size (script.js also sets this) */
+  overflow: hidden;
+  background: #143370;
+  isolation: isolate;  /* keeps the snow inside the hero, so the torn
+                          section below always sits on top of it */
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform-origin: center top; /* top edge stays pinned to the page top */
+  will-change: transform;
+  pointer-events: none;
+  user-select: none;
+}
+
+
+/* ----- Hero logo, tagline and sign-up -----
+   Everything here is sized in "cqw" (1% of the hero's width), so it
+   scales together with the art and stays in the same spot on it. */
+.hero {
+  container-type: inline-size;
+}
+
+/* Hack Club flag in the top-left corner */
+.hero-flag {
+  position: absolute;
+  left: 0;
+  top: 1.5cqw;
+  width: 19cqw;  /* flag size */
+  z-index: 6;
+}
+
+.hero-flag img {
+  display: block;
+  width: 90%;
+  height: auto;
+}
+
+.hero-title {
+  position: absolute;
+  left: 26.5cqw;   /* position on the art */
+  top: 7.5cqw;
+  width: 28.3cqw;  /* logo size, as % of the hero's width (matched to your
+                      screenshot). The tagline scales with it. */
+  z-index: 6;
+  pointer-events: none;
+  scale: 1.05;             /* logo + tagline together: 1.05 = 5% bigger */
+  transform-origin: center;  /* grows evenly from its middle */
+}
+
+.hero-logo {
+  display: block;
+  width: 100%;   /* fills .hero-title, so set the size there, not here */
+  height: auto;
+}
+
+.hero-tagline {
+  margin: -2.7cqw 0 0 11cqw;  /* nudge it under the right half of the logo */
+  font-size: 1.7cqw;
+  font-weight: 700;
+  font-style: italic;
+  line-height: 1;
+  white-space: nowrap;  /* only breaks where the <br> is */
+  color: #c83f34;
+  /* cream outline, drawn behind the letters */
+  -webkit-text-stroke: 0.28em #ffffff;  /* thickness grows with the text */
+  paint-order: stroke fill;
+}
+
+.hero-tagline .big {
+  font-size: 1.6em;  /* the big "10" */
+}
+
+/* the sign-up group, bottom right of the hero */
+.signup {
+  position: absolute;
+  will-change: translate;  /* lets the browser move it smoothly when scrolling */
+  right: 1.5cqw;
+  bottom: 10.5cqw;
+  width: 30.5cqw;
+  margin: 0;
+  z-index: 6;
+  --drift-gap: 8px;  /* after scrolling, it stops this far above the torn edge */
+  bottom: max(calc(var(--edge-height) + 2.5cqw), calc(56.25cqw - 100vh + 20px));
+}
+
+/* the icons sit in a row behind the bar, with their bottoms hidden */
+.signup-icons {
+  position: absolute;
+  right: 0.9cqw;
+  bottom: calc(100% - 2.6cqw);  /* how much of them hides behind the bar */
+  display: flex;
+  align-items: flex-end;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.signup-icons li {
+  width: 7cqw;           /* icon size */
+  margin-left: -3.6cqw;  /* overlap each other a little */
+}
+
+.signup-icons img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transition: translate 0.35s cubic-bezier(0.25, 0.8, 0.2, 1);  /* slower, soft ease-out */}
+
+/* each icon: z-index = layer (higher = in front),
+   top = height (+ lower, - higher), plus its tilt */
+.signup-icons li { position: relative; }
+
+.signup-icons li:nth-child(1) { z-index: 3; top: 0.6cqw; }                /* bauble: in front of the tree, sits low */
+.signup-icons li:nth-child(2) { z-index: 1; top: -0.6cqw; }               /* tree: at the back, tallest */
+.signup-icons li:nth-child(3) { z-index: 2; top: 0.85cqw; }                /* cookie: behind the snowman, lowest */
+.signup-icons li:nth-child(4) { z-index: 4; top: 0cqw; width: 7.6cqw; } /* snowman: in front of everything, a bit bigger */
+.signup-icons li:nth-child(5) { z-index: 2; top: 0.3cqw; }                /* present: behind the snowman's arm */
+
+.signup-icons li:nth-child(1) img { rotate: 8deg; }
+.signup-icons li:nth-child(2) img { rotate: 2deg; }
+.signup-icons li:nth-child(3) img { rotate: -15deg; }
+.signup-icons li:nth-child(4) img { rotate: -25deg; }
+.signup-icons li:nth-child(5) img { rotate: 24deg; }
+
+/* hover: the icon pokes up */
+.signup-icons li:hover img {
+  translate: 0 -1.4cqw;
+}
+
+/* Hit areas follow each icon's shape, not its square box.
+   Only the pictures react to the mouse, and each one is trimmed to an
+   outline traced around its art (a little loose, so it's easy to hit).
+   The outline only trims see-through parts, so nothing visible changes.
+   Matched by file name, so the order of the icons doesn't matter. */
+.signup-icons li  { pointer-events: none; }
+.signup-icons img { pointer-events: auto; }
+.signup-icons img[src$="bauble.png"] { clip-path: polygon(58.5% 4.8%, 54.0% 5.5%, 51.5% 8.5%, 48.8% 9.2%, 46.0% 13.5%, 36.8% 15.8%, 30.5% 19.0%, 26.0% 22.5%, 18.5% 31.5%, 15.2% 38.2%, 13.2% 46.2%, 13.0% 55.0%, 14.0% 61.3%, 16.5% 68.2%, 20.2% 74.8%, 26.2% 81.2%, 31.8% 85.2%, 37.5% 88.0%, 46.8% 90.2%, 53.8% 90.2%, 61.0% 88.8%, 67.8% 86.0%, 73.8% 82.0%, 79.2% 76.5%, 82.8% 71.5%, 85.8% 65.0%, 87.5% 58.5%, 87.5% 44.5%, 85.5% 37.5%, 83.2% 32.8%, 80.0% 27.8%, 74.2% 21.8%, 64.0% 15.5%, 64.0% 12.5%, 62.5% 10.5%, 61.8% 6.8%); }
+.signup-icons img[src$="tree.png"] { clip-path: polygon(41.5% 2.0%, 39.8% 2.5%, 37.2% 5.5%, 35.2% 9.8%, 35.0% 12.5%, 31.0% 14.5%, 29.0% 17.0%, 29.0% 19.8%, 30.2% 22.5%, 33.2% 25.2%, 33.2% 29.2%, 30.5% 35.8%, 25.0% 43.0%, 25.5% 45.8%, 30.2% 49.5%, 29.5% 55.2%, 25.8% 61.3%, 26.2% 64.2%, 30.2% 68.5%, 29.2% 76.5%, 26.0% 83.0%, 26.0% 84.5%, 29.5% 88.8%, 34.8% 91.5%, 41.8% 92.0%, 50.0% 91.2%, 52.0% 96.2%, 53.2% 97.2%, 56.0% 97.5%, 73.2% 91.0%, 74.8% 89.0%, 74.5% 82.8%, 85.2% 77.8%, 88.2% 75.0%, 91.2% 69.8%, 92.2% 64.0%, 90.8% 62.0%, 85.0% 58.5%, 81.0% 54.0%, 79.5% 51.5%, 79.5% 47.2%, 78.8% 45.8%, 73.8% 43.0%, 70.5% 40.0%, 70.5% 36.2%, 71.8% 33.0%, 71.2% 29.8%, 62.3% 24.8%, 56.2% 19.2%, 56.5% 12.2%, 55.2% 9.0%, 53.5% 7.5%, 48.0% 7.5%, 44.2% 2.5%); }
+.signup-icons img[src$="cookie.png"] { clip-path: polygon(92.0% 34.5%, 89.5% 32.2%, 85.8% 30.8%, 72.0% 29.0%, 68.0% 14.2%, 66.5% 11.2%, 63.2% 9.2%, 60.5% 9.5%, 58.5% 10.8%, 37.8% 30.0%, 27.8% 30.5%, 14.0% 32.8%, 11.8% 35.5%, 12.2% 41.5%, 14.8% 48.5%, 20.5% 58.0%, 20.5% 61.5%, 14.0% 77.2%, 13.2% 80.5%, 14.0% 84.0%, 15.5% 85.8%, 17.2% 86.2%, 24.8% 85.2%, 33.2% 81.5%, 41.8% 75.5%, 45.5% 75.5%, 58.2% 84.8%, 62.3% 84.8%, 65.2% 78.5%, 65.2% 73.2%, 68.8% 72.8%, 70.8% 70.8%, 73.8% 70.2%, 75.0% 68.5%, 74.2% 59.8%, 83.0% 53.5%, 89.8% 45.8%, 92.5% 38.5%); }
+.signup-icons img[src$="present.png"] { clip-path: polygon(66.8% 5.2%, 60.8% 5.8%, 55.5% 7.8%, 49.0% 14.2%, 41.8% 14.5%, 35.2% 12.2%, 30.0% 12.5%, 24.0% 14.2%, 21.5% 17.2%, 21.5% 26.5%, 14.0% 29.0%, 11.8% 31.8%, 11.8% 36.5%, 14.2% 48.2%, 17.8% 53.5%, 23.8% 82.5%, 25.8% 87.0%, 29.8% 90.2%, 34.5% 90.2%, 84.5% 79.2%, 88.8% 77.8%, 91.0% 74.8%, 90.8% 68.0%, 85.2% 43.0%, 85.2% 38.5%, 86.8% 35.2%, 86.8% 33.2%, 84.0% 20.8%, 82.5% 17.8%, 79.2% 15.2%, 72.5% 15.2%, 69.2% 8.0%); }
+
+/* the pill-shaped bar */
+.signup-bar {
+  position: relative;  /* sits on top of the icons */
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.6cqw;
+  background: repeating-linear-gradient(
+    45deg,
+    #e8dcde 0 8px,
+    #e1d3d5 8px 16px
+  );  
+  border: 0.3cqw solid #c83f34;
+  border-radius: 18px;
+  padding: 0.55cqw 0.55cqw 0.55cqw 0.9cqw;
+}
+
+.signup-bar input {
+  flex: 1;
+  min-width: 0;
+  height: 2.6cqw;
+  border: 0;
+  border-radius: 0.6cqw;
+  background: #f6f1f2;
+  padding: 0 0.9cqw;
+  font: inherit;
+  font-size: 1.15cqw;
+  color: #c83f34;
+}
+
+.signup-bar input::placeholder {
+  color: #c83f34;
+  opacity: 0.4;
+}
+
+.signup-bar input:focus {
+  outline: 0.15cqw solid #c83f34;
+}
+
+.signup-bar button {
+  border: 0;
+  background: none;
+  padding: 0 0.8cqw 0 0.2cqw;
+  font: inherit;
+  font-size: 1.35cqw;
+  font-style: italic;
+  font-weight: 500;
+  color: #c83f34;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.signup-bar button:hover {
+  text-decoration: underline;
+}
+
+/* ----- Phones & narrow screens (700px wide or less) -----
+   The hero gets taller (portrait), so the art is cropped to its middle,
+   and the logo, flag and sign-up get bigger so they're readable and
+   tappable. All sizes are still % of the hero's width (cqw). */
+@media (max-width: 700px) {
+  .hero {
+    /* !important because script.js sets the shape from the art.
+       4 / 5 = a bit taller than wide. 1 / 1 = square (shows more art). */
+    aspect-ratio: 4 / 5 !important;
+  }
+
+  /* show the LEFT side of the art (the right side is cropped off).
+     "center" = the middle, "right" = the right side. */
+  .layer {
+    object-position: right center;
+  }
+
+  .hero-flag {
+    width: 34cqw;
+    top: 3cqw;
+  }
+
+  /* logo + tagline: centred near the top, about 2.4x the desktop size */
+  .hero-title {
+    width: 68cqw;
+    left: calc(50% - 34cqw);   /* half of the width, so it's centred */
+    top: 20cqw;
+    scale: 1;
+  }
+
+  .hero-tagline {
+    margin: -6.5cqw 0 0 26.4cqw;
+    font-size: 4.1cqw;
+  }
+
+  /* sign-up: across the bottom, centred, never wider than 460px.
+     Sizes here are in px so it stays comfortable to tap. */
+  .signup {
+    left: 4cqw;
+    right: 4cqw;
+    width: auto;
+    max-width: 460px;
+    margin: 0 auto;            /* centres it when it hits 460px */
+    bottom: calc(var(--edge-height) + 40px);  /* 40px = gap above the torn edge */
+    translate: none !important;  /* doesn't move when scrolling on phones
+                                    (!important beats the script) */
+  }
+
+  .signup-icons {
+    right: 12px;
+    bottom: calc(100% - 22px);  /* how much of them hides behind the bar */
+  }
+
+  .signup-icons li              { width: min(16cqw, 72px); margin-left: max(-8cqw, -36px); }
+  .signup-icons li:nth-child(4) { width: min(17.5cqw, 78px); }
+  .signup-icons li:hover img    { translate: 0 -10px; }
+
+  .signup-bar {
+    gap: 6px;
+    border-width: 2px;
+    padding: 5px 5px 5px 8px;
+  }
+
+  .signup-bar input {
+    height: 40px;
+    border-radius: 8px;
+    padding: 0 10px;
+    font-size: 16px;   /* 16px stops iPhones zooming in when you tap it */
+  }
+
+  .signup-bar button {
+    font-size: 16px;
+    padding: 0 8px 0 2px;
+  }
+}
+
+/* falling snow over the hero art (drawn by script.js) */
+.snow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* =====================================================
+   Torn edges (reusable)
+   Wrap a <section> in <div class="torn torn-top">, "torn torn-bottom"
+   or "torn torn-top torn-bottom", with the matching outline divs inside:
+     <div class="torn-line top"></div>  /  <div class="torn-line bottom"></div>
+   ===================================================== */
+.torn {
+  position: relative;
+  z-index: 2; /* teeth sit on top of the neighbouring sections */
+  /* untorn by default: a plain solid strip */
+  --mask-top: linear-gradient(#000, #000);
+  --mask-bottom: linear-gradient(#000, #000);
+}
+
+.torn-top {
+  --mask-top: var(--torn-shape);
+  margin-top: calc(var(--edge-height) * -1);    /* overlap the section above */
+}
+
+.torn-bottom {
+  --mask-bottom: var(--torn-shape-bottom);
+  margin-bottom: calc(var(--edge-height) * -1); /* overlap the section below */
+}
+
+.torn > section {
+  /* three strips: top edge, solid middle, bottom edge */
+  -webkit-mask-image: var(--mask-top), linear-gradient(#000, #000), var(--mask-bottom);
+          mask-image: var(--mask-top), linear-gradient(#000, #000), var(--mask-bottom);
+  -webkit-mask-size:
+    var(--edge-width) var(--edge-height),
+    100% calc(100% - var(--edge-height) * 2 + 2px),
+    var(--edge-width) var(--edge-height);
+          mask-size:
+    var(--edge-width) var(--edge-height),
+    100% calc(100% - var(--edge-height) * 2 + 2px),
+    var(--edge-width) var(--edge-height);
+  -webkit-mask-position: center top, center, center bottom;
+          mask-position: center top, center, center bottom;
+  -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
+}
+
+/* outlines are a little taller than the edge, so the thick
+   outer line beyond the tips has room */
+.torn-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: calc(var(--edge-height) * 1.25);
+  pointer-events: none;
+}
+.torn-line.top {
+  top: calc(var(--edge-height) * -0.25);
+  background: var(--torn-outline) center top / var(--edge-width) 100% no-repeat;
+}
+.torn-line.bottom {
+  bottom: calc(var(--edge-height) * -0.25);
+  background: var(--torn-outline-bottom) center top / var(--edge-width) 100% no-repeat;
+}
+
+/* =====================================================
+   Info section
+   ===================================================== */
+.info {
+  min-height: var(--info-min-height);
+  display: grid;
+  align-content: center;  /* keeps the cards centred when it's taller */
+  padding: calc(var(--edge-height) + 50px) 20px calc(var(--edge-height) + 60px);
+  background: repeating-linear-gradient(
+    90deg,
+    #12306f 0 14px,
+    #173573 14px 28px
+  );
+}
+
+/* Everything in the info cards is sized in "em", relative to this
+   one font size, so the whole layout scales together with the screen.
+   Change 1.24vw (or the min/max) to make it all bigger or smaller. */
+.info-grid {
+  width: min(60vw, 920px);
+  margin: 0 auto;
+  font-size: clamp(13px, 1.24vw, 19px);
+  display: grid;
+  grid-template-columns: 2.1fr 1fr;  /* left column : right column */
+  gap: 0.9em;
+  align-items: start;
+}
+
+.info-col {
+  display: grid;
+  gap: 1.8em;  /* space between the two left cards (room for the label) */
+}
+
+/* the lavender cards */
+.card {
+  position: relative;
+  background: #bfcbff;
+  color: #1c2c6e;
+  border-radius: 0.25em;
+  padding: 1em 1.15em 1.15em;
+  font-size: 1em;
+  line-height: 1.5;
+}
+
+.card h2 {
+  margin: 0 0 0.1em;
+  font-size: 1.85em;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.card p { margin: 0; }
+
+/* the second left card sits a little further in */
+.card-indent {
+  margin-left: 1em;
+}
+
+/* the right card starts a little lower */
+.card-why {
+  margin-top: 0.6em;
+  padding-top: 1.4em;
+}
+
+/* the white labels that overlap the cards' edges */
+.tag {
+  position: absolute;
+  background: #f3f4fb;
+  color: #1c2c6e;
+  padding: 0.3em 0.75em;
+  font-size: 1em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* label sitting on the bottom edge of the first card */
+.tag-bottom {
+  left: 1.9em;
+  bottom: -0.9em;
+}
+
+/* extra room under the first card's text for that label */
+.card:has(.tag-bottom) {
+  padding-bottom: 1.9em;
+}
+
+/* tilted label on top of the "why" card */
+.tag-top {
+  top: -1em;
+  right: 0.9em;
+  rotate: 3deg;
+}
+
+@media (max-width: 700px) {
+  .info-grid { width: 100%; grid-template-columns: 1fr; gap: 1em; font-size: 15px; }  /* gap: space above the "But.. why?" card */
+  .card-indent { margin-left: 0; }
+  .tag { white-space: normal; }
+  .tag-bottom { left: 16px; right: 16px; }
+  .card:has(.tag-bottom) { padding-bottom: 3.4em; } /* the label wraps to 2 lines */
+}
+
+/* =====================================================
+   Diagonal striped band
+   ===================================================== */
+.stripe-band {
+  height: var(--band-height);
+  background: repeating-linear-gradient(
+    45deg,
+    #463b37 0 22px,
+    #3c3230 22px 44px
+  );
+}
+
+/* =====================================================
+   Advent calendar
+   ===================================================== */
+.advent {
+  background:
+    var(--advent-pattern) 0 0 / var(--advent-pattern-size) repeat,
+    #233a17;
+  /* top padding leaves room for the torn edge hanging over it */
+  padding: calc(var(--edge-height) + 70px) 20px 140px;
+  color: #fbeedd;
+}
+
+/* the whole calendar: never wider than 800px */
+.calendar {
+  position: relative;
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+/* the background with the empty boxes */
+.calendar-bg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* each door covers one box. Its position and size are a percentage
+   of the background, so the calendar scales as one piece. */
+.door {
+  scale: 1.01;
+  overflow: hidden;  
+  position: absolute;
+  transition: transform 0.25s ease;
+}
+
+/* the outline: a frame laid over the door's art, just inside its edge.
+   Change 2px for thickness. Each door's colour is set with "color"
+   further down (currentColor picks it up). */
+.door::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid currentColor;
+  pointer-events: none;
+}
+
+/* the door images have empty space around the art, so each image
+   is made bigger than its box and shifted so the art lands on it.
+   pointer-events: none means only the box itself reacts to the mouse. */
+.door img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  pointer-events: none;
+}
+
+/* hover: the door grows a little from its centre, so it grows over
+   its box evenly on all sides and the box behind never shows */
+.door:hover {
+  transform: scale(1.03);
+}
+
+/* where each door sits (left / top / width / height of its box)
+   and its outline colour (color: a darker shade of the door's own colour:
+   red #a63b26, green #354e3c, yellow #c8a369, white #d9d2c5),
+   then how its image lines up inside it. Measured from the art,
+   so you shouldn't need to touch these. */
+.door-1  { left: 2.05%; top: 6.53%; width: 19.84%; height: 29.4%; color: #a63b26; }
+.door-1 img { width: 137.49%; left: -20.84%; top: -13.95%; }
+.door-2  { left: 23.35%; top: 5.52%; width: 19.41%; height: 51.17%; color: #354e3c; }
+.door-2 img { width: 202%; left: -51.5%; top: -3.87%; }
+.door-3  { left: 43.96%; top: 3.23%; width: 32.44%; height: 21.73%; color: #a63b26; }
+.door-3 img { width: 106.82%; left: -3.5%; top: -55.2%; }
+.door-4  { left: 78.34%; top: 5.44%; width: 18.9%; height: 28.19%; color: #c8a369; }
+.door-4 img { width: 123.08%; left: -14.2%; top: -4.1%; }
+.door-5  { left: 77.45%; top: 37.18%; width: 20.92%; height: 13.67%; color: #354e3c; }
+.door-5 img { width: 107.65%; left: -3.62%; top: -50.85%; }
+.door-6  { left: 77.02%; top: 53.55%; width: 19.27%; height: 42.14%; color: #a63b26; }
+.door-6 img { width: 162.71%; left: -33.47%; top: -2.41%; }
+.door-7  { left: 46.01%; top: 69.92%; width: 28.05%; height: 24.92%; color: #c8a369; }
+.door-7 img { width: 106.58%; left: -3.28%; top: -29.96%; }
+.door-8  { left: 22.52%; top: 59.44%; width: 21.09%; height: 31.09%; color: #a63b26; }
+.door-8 img { width: 145.07%; left: -26.82%; top: -14.14%; }
+.door-9  { left: 3.91%; top: 39.64%; width: 15.71%; height: 56.57%; color: #c8a369; }
+.door-9 img { width: 269.28%; left: -98.53%; top: -2.51%; }
+.door-10 { left: 45.13%; top: 28.35%; width: 30.36%; height: 38.95%; color: #d9d2c5; }
+.door-10 img { width: 108.78%; left: -4.28%; top: -6.96%; }
+
+/* box 8 (no door): the bauble and present sitting inside it.
+   The box is the same spot door 8 used. Inside it, each item's
+   width / left / bottom are % of the box, so they scale with it. */
+.box-8 {
+  position: absolute;
+  left: 22.52%; top: 59.44%; width: 21.09%; height: 31.09%;
+  pointer-events: none;
+}
+
+.box-8 img {
+  position: absolute;
+  height: auto;
+}
+
+.box-bauble  { width: 56%; left: 5%; bottom: 0; rotate: -8deg; }
+.box-present { width: 56%; left: 38%; bottom: 1%; rotate: 18deg; }
+/* calendar on the left, the steps on the right */
+.advent-layout {
+  max-width: 1300px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1.7fr 1fr;  /* calendar : steps */
+  gap: 60px;
+  align-items: center;
+}
+
+/* ----- How it works: speech bubbles ----- */
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0 50px 0 0;  /* room on the right for the bubble tails */
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+
+.step {
+  position: relative;
+  background: #e8dcde;
+  color: #c83f34;
+  border-radius: 4px;
+  padding: 10px 16px 12px;
+  font-size: 1.1rem;
+  line-height: 1.45;
+}
+
+.step h3 {
+  margin: 0;
+  font-size: 2.1rem;
+  font-style: italic;   /* Tropikal italic (browser-slanted, no italic file) */
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.step p { margin: 0; }
+
+.step a { color: inherit; text-decoration: none; }
+.step a:hover { text-decoration: underline; }
+
+/* each bubble's tail (your vectors, one per bubble), stuck to the
+   bubble's right edge. Each is shown at its original size.
+   "top" moves a tail up/down along its bubble. */
+.step::after {
+  content: "";
+  position: absolute;
+  left: calc(100% - 1px);  /* -1px so there's no hairline gap */
+  background: center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+/* the staircase look: how far in each bubble starts, then its tail */
+.step-1 { margin-left: 60px; max-width: 340px; }
+.step-1::after { top: 35%; width: 79px; height: 54px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 79 54'%3E%3Cpath fill='%23e8dcde' d='M74.5 7.5C46.26 8.29307 30.0059 6.65763 0 0V53.5C32.5 53.5 96 3.5 74.5 7.5Z'/%3E%3C/svg%3E"); }
+
+.step-2 { margin-left: 25px; max-width: 410px; }
+.step-2::after { top: 17%; width: 64px; height: 64px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='36 113 64 64'%3E%3Cpath fill='%23e8dcde' d='M95 173.5C108 193 95 122 36 113V148.5C62.1767 148.764 88.5 159.5 95 173.5Z'/%3E%3C/svg%3E"); }
+
+.step-3 { margin-left: 100px; max-width: 320px; }
+.step-3::after { top: 0; width: 43px; height: 56px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='18 240 43 56'%3E%3Cpath fill='%23e8dcde' d='M59.5 241C58.5 236 45.5 258 18 258V296C48 286.5 63.5 254.5 59.5 241Z'/%3E%3C/svg%3E"); }
+
+.step-4 { margin-left: 0; max-width: 460px; }
+.step-4::after { top: 58%; width: 49px; height: 25px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 49 25'%3E%3Cpath fill='%23e8dcde' d='M48 2.8917C45.5 0.891981 18 2.8917 0 0V24.9093L0.532114 24.7294C21.059 17.7882 53.0844 6.95867 48 2.8917Z'/%3E%3C/svg%3E"); }
+
+/* smaller screens: calendar on top, then the steps as a zig-zag chat:
+   steps 1 & 3 on the left with their tail on the right,
+   steps 2 & 4 on the right with their tail flipped onto the left. */
+@media (max-width: 900px) {
+  .advent-layout { grid-template-columns: 1fr; }
+
+  .steps {
+    max-width: 620px;
+    margin: 0 auto;
+    padding: 0 8px;
+    gap: 18px;
+  }
+
+  .step {
+    width: calc(100% - 80px);   /* leaves room for the tail beside it */
+    max-width: 460px;
+    margin-left: 0;
+  }
+
+  /* odd steps: left side, tail on the right (as on desktop) */
+  .step-1, .step-3 { justify-self: start; }
+
+  /* even steps: right side, tail mirrored onto the left */
+  .step-2, .step-4 { justify-self: end; }
+  .step-2::after,
+  .step-4::after {
+    left: auto;
+    right: calc(100% - 1px);
+    scale: -1 1;               /* flips the tail to face left */
+  }
+}
+
+/* phones: less space under the last speech bubble */
+@media (max-width: 700px) {
+  .advent { padding-bottom: 80px; }
+}
+
+/* =====================================================
+   Shared section headings
+   ===================================================== */
+.prizes h2 {
+  margin: 0 0 32px;
+  font-size: clamp(2.3rem, 4.4vw, 3.4rem);
+  font-weight: 500;
+  /* gold outline. The outline is drawn behind the letters
+     (paint-order), so a thicker outline doesn't eat into them. */
+  -webkit-text-stroke: 5px #2e2947;  /* about half of this shows */
+  paint-order: stroke fill;
+}
+
+/* the curved version of the heading (an SVG inside the h2).
+   It scales with the page, up to 760px wide. */
+.prizes h2.curved-title svg {
+  display: block;
+  width: min(100%, 760px);
+  margin: 0 auto;
+  overflow: visible;
+}
+
+.prizes h2.curved-title text {
+  font-size: 58px;           /* in the SVG's own units: bigger = larger text */
+  fill: currentColor;
+  -webkit-text-stroke: 0;    /* the outline below replaces it */
+  stroke: #2e2947;           /* outline colour */
+  stroke-width: 5px;         /* about half of this shows */
+  stroke-linejoin: round;
+  paint-order: stroke fill;  /* outline behind the letters */
+}
+
+/* =====================================================
+   Garland divider (assets/divider.png, used as-is)
+   Stretches across the full width and keeps its own shape.
+   ===================================================== */
+.garland {
+  position: relative;
+  z-index: 3;
+  /* The garland is drawn 10% wider than the page and the extra is
+     trimmed off both sides. Nothing actually sticks out of the page,
+     so it can't cause sideways scrolling. */
+  aspect-ratio: 3920 / 1100;  /* the image's shape, at 110% width */
+  background: url("assets/divider.png") center / 110% 100% no-repeat;
+  /* Vertical position. Margins in % are measured from the page width.
+     These two must add up to -28% (the garland's height): make the top
+     one bigger and the bottom one smaller to move it UP, or the other
+     way round to move it down. */
+  margin-top: -16%;
+  margin-bottom: -12%;
+  pointer-events: none;
+}
+
+/* phones: bigger dividers. The garland is drawn 40% wider than the page
+   (instead of 10%), so it's taller and its ends are trimmed; the torn
+   edges get taller, wider teeth. The margins/paddings are the desktop
+   ones scaled up to match (1400 / 1100 = 1.27x). */
+@media (max-width: 700px) {
+  :root {
+    --edge-height: 50px;   /* torn edge height (was 40px on phones) */
+    --edge-width: 150%;    /* wider teeth (was 110%) */
+  }
+
+  .garland {
+    aspect-ratio: 3920 / 1400;
+    background-size: 180%;
+    margin-top: -20.4%;
+    margin-bottom: -15.3%;
+  }
+
+  /* room under the bigger garland for its hanging bows */
+  .prizes,
+  .site-footer {
+    padding-top: calc(10.2% + 40px);
+  }
+}
+
+/* =====================================================
+   Night sky wrapper: Prizes + the sky behind the sleigh share one
+   starry background, so the stars run on without a join.
+   ===================================================== */
+.night {
+  position: relative;
+  background: #27233a;
+}
+
+/* very subtle stars, drawn on top of the night background
+   (used by both the prizes area and the footer). Two star tiles of
+   different sizes overlap, so the pattern doesn't look like a grid. */
+.night::before,
+.site-footer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #363050;  /* star colour: closer to #27233a = fainter */
+  -webkit-mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='419' height='419' viewBox='0 0 419 419'%3E%3Cg fill='black'%3E%3Cpath transform='translate(142 76) rotate(-17) scale(1.5)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(338 48) rotate(17) scale(0.6)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(373 96) rotate(-15) scale(0.6)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(178 108) rotate(15) scale(1.0)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(37 235) rotate(-6) scale(1.0)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(259 383) rotate(16) scale(1.2)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(169 395) rotate(-18) scale(1.1)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(349 128) rotate(-11) scale(1.1)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(61 135) rotate(-9) scale(1.1)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(242 265) rotate(3) scale(0.6)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(229 35) rotate(-17) scale(0.6)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Ccircle cx='208' cy='222' r='1.4'/%3E%3Ccircle cx='79' cy='324' r='1.6'/%3E%3Ccircle cx='128' cy='208' r='0.9'/%3E%3Ccircle cx='189' cy='254' r='1.1'/%3E%3Ccircle cx='214' cy='72' r='0.9'/%3E%3Ccircle cx='387' cy='177' r='1.1'/%3E%3Ccircle cx='327' cy='339' r='1.8'/%3E%3Ccircle cx='290' cy='32' r='1.1'/%3E%3Ccircle cx='132' cy='241' r='1.5'/%3E%3Ccircle cx='187' cy='298' r='1.5'/%3E%3Ccircle cx='123' cy='307' r='1.7'/%3E%3Ccircle cx='380' cy='208' r='1.2'/%3E%3Ccircle cx='61' cy='181' r='1.0'/%3E%3Ccircle cx='294' cy='408' r='1.4'/%3E%3Ccircle cx='39' cy='67' r='1.5'/%3E%3Ccircle cx='10' cy='345' r='1.5'/%3E%3Ccircle cx='356' cy='394' r='1.0'/%3E%3Ccircle cx='307' cy='192' r='1.5'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 419px 419px repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='263' height='263' viewBox='0 0 263 263'%3E%3Cg fill='black'%3E%3Cpath transform='translate(154 247) rotate(-10) scale(0.45)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(240 214) rotate(8) scale(0.7)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(121 73) rotate(-8) scale(0.7)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(204 63) rotate(-7) scale(0.6)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(193 196) rotate(-15) scale(0.7)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Ccircle cx='168' cy='103' r='1.6'/%3E%3Ccircle cx='213' cy='100' r='1.6'/%3E%3Ccircle cx='143' cy='49' r='1.8'/%3E%3Ccircle cx='147' cy='211' r='1.0'/%3E%3Ccircle cx='203' cy='137' r='1.7'/%3E%3Ccircle cx='141' cy='23' r='1.7'/%3E%3Ccircle cx='110' cy='188' r='1.3'/%3E%3Ccircle cx='44' cy='225' r='1.1'/%3E%3Ccircle cx='117' cy='248' r='1.7'/%3E%3C/g%3E%3C/svg%3E") 131px 77px / 263px 263px repeat;
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='419' height='419' viewBox='0 0 419 419'%3E%3Cg fill='black'%3E%3Cpath transform='translate(142 76) rotate(-17) scale(1.5)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(338 48) rotate(17) scale(0.6)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(373 96) rotate(-15) scale(0.6)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(178 108) rotate(15) scale(1.0)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(37 235) rotate(-6) scale(1.0)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(259 383) rotate(16) scale(1.2)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(169 395) rotate(-18) scale(1.1)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(349 128) rotate(-11) scale(1.1)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(61 135) rotate(-9) scale(1.1)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(242 265) rotate(3) scale(0.6)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(229 35) rotate(-17) scale(0.6)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Ccircle cx='208' cy='222' r='1.4'/%3E%3Ccircle cx='79' cy='324' r='1.6'/%3E%3Ccircle cx='128' cy='208' r='0.9'/%3E%3Ccircle cx='189' cy='254' r='1.1'/%3E%3Ccircle cx='214' cy='72' r='0.9'/%3E%3Ccircle cx='387' cy='177' r='1.1'/%3E%3Ccircle cx='327' cy='339' r='1.8'/%3E%3Ccircle cx='290' cy='32' r='1.1'/%3E%3Ccircle cx='132' cy='241' r='1.5'/%3E%3Ccircle cx='187' cy='298' r='1.5'/%3E%3Ccircle cx='123' cy='307' r='1.7'/%3E%3Ccircle cx='380' cy='208' r='1.2'/%3E%3Ccircle cx='61' cy='181' r='1.0'/%3E%3Ccircle cx='294' cy='408' r='1.4'/%3E%3Ccircle cx='39' cy='67' r='1.5'/%3E%3Ccircle cx='10' cy='345' r='1.5'/%3E%3Ccircle cx='356' cy='394' r='1.0'/%3E%3Ccircle cx='307' cy='192' r='1.5'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 419px 419px repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='263' height='263' viewBox='0 0 263 263'%3E%3Cg fill='black'%3E%3Cpath transform='translate(154 247) rotate(-10) scale(0.45)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(240 214) rotate(8) scale(0.7)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(121 73) rotate(-8) scale(0.7)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(204 63) rotate(-7) scale(0.6)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Cpath transform='translate(193 196) rotate(-15) scale(0.7)' d='M0,-10 C1,-2 2,-1 10,0 C2,1 1,2 0,10 C-1,2 -2,1 -10,0 C-2,-1 -1,-2 0,-10Z'/%3E%3Ccircle cx='168' cy='103' r='1.6'/%3E%3Ccircle cx='213' cy='100' r='1.6'/%3E%3Ccircle cx='143' cy='49' r='1.8'/%3E%3Ccircle cx='147' cy='211' r='1.0'/%3E%3Ccircle cx='203' cy='137' r='1.7'/%3E%3Ccircle cx='141' cy='23' r='1.7'/%3E%3Ccircle cx='110' cy='188' r='1.3'/%3E%3Ccircle cx='44' cy='225' r='1.1'/%3E%3Ccircle cx='117' cy='248' r='1.7'/%3E%3C/g%3E%3C/svg%3E") 131px 77px / 263px 263px repeat;
+  pointer-events: none;
+}
+
+/* keep the prizes and the footer content in front of the stars */
+.prizes,
+.site-footer,
+.footer-left,
+.footer-right {
+  position: relative;
+}
+
+/* =====================================================
+   Prizes
+   ===================================================== */
+.prizes {
+  color: #fbeedd;
+  /* top: room for the garland's hanging bows (grows with screen width) */
+  padding: calc(8% + 40px) 20px 120px;
+  text-align: center;
+}
+
+/* ----- Puddles (the shapes behind the prizes) -----
+   Each shape is shown at its original size; the items sit on top. */
+.puddle {
+  position: relative;
+  margin: 0 auto;
+}
+
+.puddle-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.puddle-svg path {
+  fill: #2e2947;  /* puddle colour */
+}
+
+/* the main pool: as wide as the page allows, up to 1100px, keeping
+   the shape's proportions. Change 1100px to make it bigger/smaller. */
+.puddle-main {
+  width: min(1100px, 100%);
+  aspect-ratio: 701 / 338;
+  container-type: inline-size;  /* lets items size themselves in cqw */
+}
+
+/* the items, centred inside the main pool */
+.pool-items {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  align-items: center;
+  gap: 1.4cqw 2cqw;
+}
+
+.pool-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* one prize picture */
+.pool-item {
+  position: relative;
+  display: block;
+  height: auto;
+  max-width: 100%;
+  transition: scale 0.2s ease;
+}
+
+.pool-item:hover {
+  scale: 1.15;  /* the little pop */
+  z-index: 2;
+}
+
+/* ----- Bottom row: bonus stickers + reward tiers ----- */
+.prizes-bottom {
+  max-width: 900px;
+  margin: 20px auto 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 30px 60px;
+  align-items: start;
+}
+
+.bonus {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.puddle-small {
+  width: 260px;
+  aspect-ratio: 197 / 119;
+  display: grid;
+  place-items: center;
+}
+
+.puddle-small .pool-item {
+  margin: 0 auto;
+}
+
+/* curved text (SVG). Font sizes are in the SVG's own units */
+.curved {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  overflow: visible;
+}
+
+.curved text {
+  fill: #fbeedd;
+  font-family: inherit;
+  font-style: italic;
+  font-weight: 350;  /* Tarif Book Italic (not bold) */
+}
+
+.curve-big   { font-size: 21px; }
+.curve-small { font-size: 15px; }
+
+.tiers {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0px;
+}
+
+.tier-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 290px;
+  display: grid;
+  gap: 8px;
+  translate: -18px 0;
+
+}
+
+.tier-list li {
+  border: 2px solid #3f3861;
+  border-radius: 15px;
+  padding: 6px 16px;
+  text-align: left;
+  font-weight: 400;
+}
+
+/* phones: the prize pool fills the whole screen width (so the prizes
+   are bigger), and the bottom row stacks with room between the curved
+   texts so they don't overlap */
+@media (max-width: 700px) {
+  .puddle-main {
+    width: calc(100% + 120px);  /* wider than the screen: the sides are cut off */
+    margin: 0 -60px;            /* half of the 120px, so it stays centred */
+  }
+
+  .prizes {
+    overflow-x: clip;     /* trims the blob's sides at the screen edge */
+    padding-bottom: 40px; /* space under the tiers (120px on desktop) */
+  }
+
+  .prizes-bottom {
+    grid-template-columns: 1fr;
+    gap: 0;                    /* spacing is set on each part below */
+    margin-top: 30px;
+  }
+
+  .tier-list { translate: 0 0; }   /* centred (the desktop nudge is off) */
+
+  /* "+ so much more to pick from!" moves above the stickers blob:
+     the tiers box is opened up so its two parts can be ordered separately */
+  .tiers { display: contents; }
+  .curved-more { order: -1; justify-self: center; margin-top: 10px; }
+  .bonus       { order: 0; }
+  .tier-list   { order: 1; justify-self: center; margin-top: 45px; }  /* room for the curved bonus text */
+}
+
+/* =====================================================
+   Sleigh art (assets/reindeerrrr.png, used as-is)
+   Full width, keeps its own shape. Behind it, the colour switches
+   from the prizes plum to the FAQ red under the clouds.
+   ===================================================== */
+.sleigh {
+  position: relative;
+  z-index: 1;
+  width: 100%;                /* keep at 100%: wider makes the page scroll sideways */
+  aspect-ratio: 3920 / 2000;  /* the image's own size */
+  margin-top: -20%;            /* empty sky at the top overlaps the prizes section */
+  overflow: hidden;            /* trims the slightly-wider art below to this box */
+}
+
+/* the FAQ red (with its stripes) behind the lower clouds. Where it turns
+   from plum to red (top: 59%) is hidden behind solid cloud. */
+.sleigh::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 60%;
+  bottom: 0;
+  /* same stripes as the FAQ, lined up with it so they run on seamlessly */
+  background: linear-gradient(45deg, #c8101a 25%, #c11019 25% 50%, #c8101a 50% 75%, #c11019 75%) left bottom / 56px 56px;
+}
+
+/* the artwork itself, on top. It's 1.5% wider than the box (right: -1.5%),
+   so the straight edge on its right side is pushed out and trimmed off. */
+.sleigh::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  right: -1.5%;
+  background: url("assets/reindeerrrr.png") center / 100% 100% no-repeat;
+}
+
+/* phones: bigger sleigh. The box gets 30% taller and the art is drawn
+   30% wider than the page, so its sides are trimmed off (mostly the right).
+   To change size: 1.3x -> aspect-ratio 3920/2600, margin-top -26%, and
+   left + right must add up to -31.5% (e.g. 1.2x = 3920/2400, -24%, -21.5% total). */
+@media (max-width: 700px) {
+  .sleigh {
+    aspect-ratio: 3920 / 2600;
+    margin-top: -26%;
+  }
+  .sleigh::after {
+    left: -6%;      /* trims a little off the left (reindeer side)... */
+    right: -25.5%;  /* ...and more off the right (24%, plus 1.5% for the straight edge) */
+  }
+}
+
+.placeholder-label {
+  padding: 8px 14px;
+  border: 2px dashed rgba(255, 255, 255, 0.5);
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* =====================================================
+   FAQ (colourful boxes, answers always visible)
+   ===================================================== */
+.faq {
+  /* subtle diagonal stripes: the two reds, and the tile size below
+     (bigger = wider stripes) */
+  background: linear-gradient(45deg, #c8101a 25%, #c11019 25% 50%, #c8101a 50% 75%, #c11019 75%) 0 0 / 56px 56px;
+  color: #fbeedd;
+  padding: 30px 20px 135px;
+}
+
+.faq-head,
+.faq-grid {
+  max-width: 1100px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.faq-head h2 {
+  margin: 0;
+  font-size: clamp(3.5rem, 8vw, 5rem);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.faq-head p {
+  margin: 0px 0 25px;
+  font-size: 1.15rem;
+  font-weight: 400;
+}
+
+.faq a { color: inherit; text-decoration: none; }
+.faq a:hover { text-decoration: underline; }
+
+.faq-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+.faq-box {
+  background: rgb(161 13 21 / 26%);            /* see-through: the red stripes show inside */
+  color: #fbeedd;
+  border: 4px dashed #a10d15;  /* darker red dashes */
+  border-radius: 4px;
+  padding: 20px 20px 30px;
+  transition: scale 0.3s cubic-bezier(0.05, 0.8, 0.25, 1);  /* soft, smooth grow */
+
+}
+
+.faq-box:hover {
+  scale: 1.02;
+  background: rgb(161 13 21 / 40%);            /* see-through: the red stripes show inside */
+
+}
+
+.faq-box h3 {
+  margin: 0 0 15px;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.faq-box p {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.faq-box a { font-weight: 700; text-decoration: none; }  /* bold links */
+.faq-box a:hover { text-decoration: underline; }
+
+
+@media (max-width: 860px) {
+  .faq-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 520px) {
+  .faq-grid { grid-template-columns: 1fr; gap: 18px; }
+}
+
+/* phones: less red under the last FAQ box */
+@media (max-width: 700px) {
+  .faq { padding-bottom: 80px; }
+}
+
+/* =====================================================
+   Footer: logo + links on the left, text + makers on the right,
+   with the whole group centred on the page
+   ===================================================== */
+.site-footer {
+  background: #27233a;
+  color: #fbeedd;
+  /* top: room for the garland's hanging bows */
+  padding: calc(8% + 40px) 20px 60px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 800px); /* right column max width */
+  justify-content: center;  /* centres the two columns together */
+  gap: 40px 60px;
+  font-size: 0.95rem;
+}
+
+.footer-logo {
+  display: block;
+  width: 240px;   /* logo size: change this, the height follows */
+  height: auto;
+  margin-bottom: 16px;
+  margin-top: -50px;
+}
+
+.footer-links {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 6px 28px;
+  justify-self: center;
+}
+.footer-links a {
+  font-size: 18px;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  color: #fbeedd;
+  opacity: 0.8;
+  text-decoration: none;
+}
+.footer-links a:hover { opacity: 1; text-decoration: underline; }
+
+.footer-about {
+  font-size: 16px;
+  margin: 0 0 15px;
+  line-height: 1.6;
+}
+
+.footer-about a { font-weight: 700; text-decoration: none; color: #fbeedd;}  /* bold links */
+.footer-about a:hover { text-decoration: underline; }
+
+
+/* "made with <3 by", the name and the circles are centred in their column */
+.made-by,
+.maker-name {
+  text-align: center;
+}
+
+.made-by {
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: 18px;
+  margin: 0;
+}
+
+/* the hovered person's name */
+.maker-name {
+  margin: 4px 0 4px;
+  min-height: 1.5em;  /* keeps its space even when empty, so nothing jumps */
+  font-size: 16px;
+  font-weight: 400;
+  color: #ffd27a;
+}
+
+.makers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.makers li {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid #fbeedd;              /* normal outline */
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.makers li:hover,
+.makers li:focus-visible {
+  transform: scale(1.05);
+  border-color: #ffd27a;                  /* outline when hovered */
+  outline: none;
+}
+
+.makers img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* phones: stack the two columns, everything centred */
+@media (max-width: 760px) {
+  .site-footer {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+  .footer-links { justify-content: center; }
+  .footer-logo { margin-top: 0px; }  /* space above the logo */
+}

@@ -1,0 +1,428 @@
+// =====================================================
+// Hero parallax: mouse movement + scrolling
+// =====================================================
+
+const hero = document.querySelector('.hero');
+const layers = [...hero.querySelectorAll('.layer')];
+// anything else in the hero with data-scroll (e.g. the sign-up bar) also
+// lags behind while scrolling, like the layers. No mouse movement.
+const scrollers = [...hero.querySelectorAll('[data-scroll]:not(.layer)')];
+// how far each of those may drift before it would reach the torn edge of
+// the next section (worked out in updateScales, on load and resize)
+let room = scrollers.map(() => Infinity);
+const tornBelow = document.querySelector('.torn-top');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---- Settings ----
+const VERTICAL = 0.5; // up/down mouse movement, compared to left/right
+const SAFETY = 6;     // extra pixels of cover on each edge, just in case
+const EASE = 0.08;    // how quickly layers follow the mouse (0-1)
+
+// ---- State ----
+// Mouse position from -1 to 1. Y rests at -1 (= top), where the top
+// of the art is fully visible.
+let targetX = 0, targetY = -1;
+let currentX = 0, currentY = -1;
+let scrolled = 0;                  // px scrolled past the top of the hero
+let scales = layers.map(() => 1);  // zoom per layer (see updateScales)
+let running = false;
+
+// ---- Size the hero to the shape of the art (taken from the sky layer) ----
+function fitToArt() {
+  const sky = layers[0];
+  if (sky.naturalWidth) {
+    hero.style.aspectRatio = `${sky.naturalWidth} / ${sky.naturalHeight}`;
+  }
+  updateScales();
+}
+
+// A layer that moves needs a tiny bit of zoom so its edge never slides
+// into view. This works out the smallest zoom each layer needs.
+function updateScales() {
+  const w = hero.clientWidth, h = hero.clientHeight;
+  if (!w || !h) return;
+  // room below each drifting element: hero bottom, minus the torn edge
+  // that overlaps it, minus a small gap. offsetTop/offsetHeight ignore the
+  // drift itself, so this is measured from the element's resting spot.
+  const edge = tornBelow ? -parseFloat(getComputedStyle(tornBelow).marginTop) || 0 : 0;
+  room = scrollers.map((el) =>
+    Math.max(0, h - edge - (el.offsetTop + el.offsetHeight) - 8));
+
+  scales = layers.map((layer) => {
+    if (reduceMotion) return 1;
+    const depth = Number(layer.dataset.depth);
+    const side = depth + SAFETY;               // room to move left & right
+    const bottom = depth * VERTICAL + SAFETY;  // room to move up
+    return 1 + Math.max((2 * side) / w, bottom / h);
+  });
+  render();
+}
+
+// ---- Draw the layers in their current positions ----
+function render() {
+  layers.forEach((layer, i) => {
+    const depth = Number(layer.dataset.depth);
+    const lag = Number(layer.dataset.scroll || 0);
+
+    const x = -currentX * depth;
+    // mouse: layers only ever move UP from the top edge, never down
+    const mouseY = -((currentY + 1) / 2) * depth * VERTICAL;
+    // scroll: far layers rise more slowly than the page. Their top edge
+    // is above the screen by then, so no gap can show.
+    const scrollY = scrolled * lag;
+
+    layer.style.transform =
+      `translate3d(${x}px, ${mouseY + scrollY}px, 0) scale(${scales[i]})`;
+  });
+
+  // (data-max = the furthest it may drift, in px)
+  scrollers.forEach((el, i) => {
+    // drift, but never past data-max or into the torn edge below
+    const y = Math.min(scrolled * Number(el.dataset.scroll), Number(el.dataset.max || Infinity), room[i]);
+    const value = `0 ${Math.round(y)}px`;
+    if (el.style.translate !== value) el.style.translate = value;  // only touch it when it changes
+  });
+}
+
+// ---- Animation loop (only runs while something is moving) ----
+function tick() {
+  currentX += (targetX - currentX) * EASE;
+  currentY += (targetY - currentY) * EASE;
+  render();
+
+  const moving =
+    Math.abs(targetX - currentX) > 0.001 || Math.abs(targetY - currentY) > 0.001;
+  if (moving) requestAnimationFrame(tick);
+  else running = false;
+}
+
+function start() {
+  if (!running) {
+    running = true;
+    requestAnimationFrame(tick);
+  }
+}
+
+// ---- Wire everything up ----
+layers.forEach((layer) => {
+  if (layer.complete) fitToArt();
+  else layer.addEventListener('load', fitToArt);
+});
+new ResizeObserver(updateScales).observe(hero);
+
+if (!reduceMotion) {
+  hero.addEventListener('mousemove', (e) => {
+    const rect = hero.getBoundingClientRect();
+    targetX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+    targetY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+    start();
+  });
+
+  hero.addEventListener('mouseleave', () => {
+    targetX = 0;
+    targetY = -1;
+    start();
+  });
+
+  addEventListener('scroll', () => {
+    // only matters while the hero is on screen
+    const s = Math.min(Math.max(scrollY, 0), hero.offsetHeight);
+    if (s !== scrolled) {
+      scrolled = s;
+      start();
+    }
+  }, { passive: true });
+}
+
+// =====================================================
+// Footer: show a maker's name when hovering their picture
+// =====================================================
+const makerName = document.querySelector('.maker-name');
+
+document.querySelectorAll('.makers li').forEach((person) => {
+  const show = () => { makerName.textContent = person.dataset.name; };
+  const hide = () => { makerName.innerHTML = '&nbsp;'; };
+  person.addEventListener('mouseenter', show);
+  person.addEventListener('mouseleave', hide);
+  person.addEventListener('focus', show);  // keyboard users too
+  person.addEventListener('blur', hide);
+});
+
+// =====================================================
+// Puddle edges: where the mouse crosses the edge of a pool shape,
+// that part of the edge wobbles slightly and settles. The rest of the
+// shape stays exactly as drawn.
+// =====================================================
+(function edgeWobble() {
+  const SPLASH = 0.12;      // how strongly the edge reacts to the mouse
+  const MAX_BULGE = 7;      // biggest dent/bulge, in px
+  const SPLASH_WIDTH = 28;  // how much of the edge one hit moves, in px
+  const STIFFNESS = 0.06;   // how strongly it pulls back into shape
+  const SPREAD = 0.2;       // how much the wobble travels along the edge
+  const CALM = 0.9;         // how quickly it settles (closer to 1 = longer)
+  const SPACING = 5;        // distance between edge points (smaller = smoother)
+
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const edges = [...document.querySelectorAll('.puddle-svg path')].map((path) => {
+    const svg = path.ownerSVGElement;
+    const original = path.getAttribute('d');
+    const len = path.getTotalLength();
+    const count = Math.max(24, Math.round(len / SPACING));
+    const pts = [];
+    for (let i = 0; i < count; i++) {
+      const p = path.getPointAtLength((i / count) * len);
+      pts.push([p.x, p.y]);
+    }
+    // outward direction at each point
+    const normals = pts.map((_, i) => {
+      const a = pts[(i - 1 + count) % count], b = pts[(i + 1) % count];
+      let nx = b[1] - a[1], ny = -(b[0] - a[0]);
+      const l = Math.hypot(nx, ny) || 1;
+      nx /= l; ny /= l;
+      // make sure it points outwards
+      const test = new DOMPoint(pts[i][0] + nx * 2, pts[i][1] + ny * 2);
+      if (path.isPointInFill(test)) { nx = -nx; ny = -ny; }
+      return [nx, ny];
+    });
+    return {
+      path, svg, original, pts, normals, count,
+      off: new Float32Array(count), vel: new Float32Array(count),
+      wasInside: null, active: false,
+    };
+  });
+  if (!edges.length) return;
+
+  // mouse position -> the shape's own coordinates
+  function toShape(e, mx, my) {
+    const r = e.svg.getBoundingClientRect();
+    const vb = e.svg.viewBox.baseVal;
+    const scale = Math.min(r.width / vb.width, r.height / vb.height);
+    // the shape is centred in its box (default SVG fitting)
+    const ox = r.left + (r.width - vb.width * scale) / 2;
+    const oy = r.top + (r.height - vb.height * scale) / 2;
+    return { x: vb.x + (mx - ox) / scale, y: vb.y + (my - oy) / scale, scale, r };
+  }
+
+  function smoothPath(pts) {
+    const n = pts.length;
+    let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[(i - 1 + n) % n], p1 = pts[i];
+      const p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+      d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)},${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)}` +
+           ` ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)},${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)}` +
+           ` ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+    }
+    return d + 'Z';
+  }
+
+  let lastX = null, lastY = null, running = false;
+
+  addEventListener('mousemove', (ev) => {
+    const mx = ev.clientX, my = ev.clientY;
+    if (lastX === null) { lastX = mx; lastY = my; return; }
+    const mvx = mx - lastX, mvy = my - lastY;
+    lastX = mx; lastY = my;
+    if (!mvx && !mvy) return;
+
+    edges.forEach((e) => {
+      const { x, y, scale, r } = toShape(e, mx, my);
+      if (r.bottom < -50 || r.top > innerHeight + 50) return; // off screen
+      const inside = e.path.isPointInFill(new DOMPoint(x, y));
+      const crossed = e.wasInside !== null && inside !== e.wasInside;
+      e.wasInside = inside;
+      if (!crossed) return;
+
+      // nearest edge point
+      let best = 0, bestD = Infinity;
+      e.pts.forEach(([px, py], k) => {
+        const d = (px - x) ** 2 + (py - y) ** 2;
+        if (d < bestD) { bestD = d; best = k; }
+      });
+      // push along the mouse direction: going in dents, coming out bulges
+      const [nx, ny] = e.normals[best];
+      const hit = (mvx * nx + mvy * ny) * SPLASH / scale;
+      const width = SPLASH_WIDTH / (SPACING * scale);
+      const reach = Math.ceil(width * 2.5);
+      for (let k = -reach; k <= reach; k++) {
+        const i = (best + k + e.count) % e.count;
+        e.vel[i] += hit * Math.exp(-(k * k) / (2 * width * width));
+      }
+      e.maxOff = MAX_BULGE / scale;
+      e.active = true;
+      if (!running) { running = true; requestAnimationFrame(animate); }
+    });
+  }, { passive: true });
+
+  function animate() {
+    let busy = false;
+    edges.forEach((e) => {
+      if (!e.active) return;
+      const { off, vel, count } = e;
+      let moving = false;
+      for (let k = 0; k < count; k++) {
+        const l = off[(k - 1 + count) % count], r = off[(k + 1) % count];
+        vel[k] = (vel[k] - STIFFNESS * off[k] + SPREAD * (l + r - 2 * off[k])) * CALM;
+      }
+      for (let k = 0; k < count; k++) {
+        off[k] = Math.max(-e.maxOff, Math.min(e.maxOff, off[k] + vel[k]));
+        if (Math.abs(off[k]) > 0.02 || Math.abs(vel[k]) > 0.02) moving = true;
+      }
+      if (moving) {
+        e.path.setAttribute('d', smoothPath(e.pts.map(([x, y], k) => [
+          x + e.normals[k][0] * off[k],
+          y + e.normals[k][1] * off[k],
+        ])));
+        busy = true;
+      } else {
+        // settled: put the exact original shape back
+        off.fill(0); vel.fill(0);
+        e.path.setAttribute('d', e.original);
+        e.active = false;
+      }
+    });
+    if (busy) requestAnimationFrame(animate);
+    else running = false;
+  }
+})();
+
+// =====================================================
+// Prizes: items swiped through quickly give a little jiggle and
+// spring back to their spot.
+// =====================================================
+(function prizeJiggle() {
+  const KNOCK_SPEED = 10;   // how fast the mouse must move to push an item
+  const PUSH = 0.05;        // how hard a push is
+  const SPRING = 0.04;      // how strongly items pull back (lower = slower)
+  const DRAG = 0.88;        // how long they glide (closer to 1 = longer)
+  const MAX_DRIFT = 14;     // furthest an item can be pushed, in px
+
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const items = [...document.querySelectorAll('.pool-item')].map((el) => ({
+    el, x: 0, y: 0, vx: 0, vy: 0, spin: 0, vspin: 0, lastHit: 0,
+  }));
+  if (!items.length) return;
+
+  let lastX = null, lastY = null, running = false;
+
+  addEventListener('mousemove', (e) => {
+    const mx = e.clientX, my = e.clientY;
+    if (lastX === null) { lastX = mx; lastY = my; return; }
+    const mvx = mx - lastX, mvy = my - lastY;
+    const speed = Math.hypot(mvx, mvy);
+    lastX = mx; lastY = my;
+    if (speed <= KNOCK_SPEED) return;
+
+    const now = performance.now();
+    items.forEach((it) => {
+      const r = it.el.getBoundingClientRect();
+      if (mx < r.left || mx > r.right || my < r.top || my > r.bottom) return;
+      if (now - it.lastHit < 300) return; // one push per swipe
+      it.lastHit = now;
+      const force = Math.min(speed, 50) * PUSH;
+      it.vx += (mvx / speed) * force;
+      it.vy += (mvy / speed) * force;
+      // a little spin, depending on where it was hit
+      const ox = (mx - (r.left + r.width / 2)) / (r.width / 2);
+      const oy = (my - (r.top + r.height / 2)) / (r.height / 2);
+      it.vspin += (ox * mvy - oy * mvx) / speed * force * 0.8;
+    });
+
+    if (!running) { running = true; requestAnimationFrame(animate); }
+  }, { passive: true });
+
+  function animate() {
+    let busy = false;
+    items.forEach((it) => {
+      it.vx = (it.vx - it.x * SPRING) * DRAG;
+      it.vy = (it.vy - it.y * SPRING) * DRAG;
+      it.vspin = (it.vspin - it.spin * SPRING) * DRAG;
+      it.x += it.vx; it.y += it.vy; it.spin += it.vspin;
+      const dist = Math.hypot(it.x, it.y);
+      if (dist > MAX_DRIFT) { it.x *= MAX_DRIFT / dist; it.y *= MAX_DRIFT / dist; }
+      const moving = Math.abs(it.x) + Math.abs(it.y) + Math.abs(it.spin) +
+                     Math.abs(it.vx) + Math.abs(it.vy) > 0.05;
+      it.el.style.transform = moving
+        ? `translate(${it.x.toFixed(1)}px, ${it.y.toFixed(1)}px) rotate(${it.spin.toFixed(2)}deg)`
+        : '';
+      if (moving) busy = true;
+    });
+    if (busy) requestAnimationFrame(animate);
+    else running = false;
+  }
+})();
+
+// =====================================================
+// Snow: a subtle snowfall over the hero
+// =====================================================
+(function snow() {
+  const DENSITY = 0.00006;  // flakes per pixel of hero area (more = busier)
+  const MAX_FLAKES = 160;   // cap, so huge screens don't get too many
+  const SIZE = [0.8, 2.6];  // smallest and biggest flake radius, in px
+  const SPEED = [0.25, 0.9];// slowest and fastest fall, in px per frame
+  const OPACITY = 0.7;      // how visible the biggest flakes are (0-1)
+
+  const canvas = document.querySelector('.hero .snow');
+  if (!canvas || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const ctx = canvas.getContext('2d');
+  const hero = canvas.parentElement;
+  let w = 0, h = 0, flakes = [], visible = true, running = false;
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  function makeFlake(anywhere) {
+    const depth = Math.random();             // 0 = far away, 1 = close
+    return {
+      x: rand(0, w),
+      y: anywhere ? rand(0, h) : rand(-20, -5),
+      r: SIZE[0] + depth * (SIZE[1] - SIZE[0]),
+      vy: SPEED[0] + depth * (SPEED[1] - SPEED[0]),
+      sway: rand(0, Math.PI * 2),            // where it is in its side-to-side drift
+      swaySpeed: rand(0.005, 0.02),
+      swayWidth: rand(0.2, 0.7),
+      alpha: OPACITY * (0.35 + depth * 0.65),
+    };
+  }
+
+  function resize() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    w = hero.clientWidth; h = hero.clientHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const count = Math.min(MAX_FLAKES, Math.round(w * h * DENSITY));
+    while (flakes.length < count) flakes.push(makeFlake(true));
+    flakes.length = count;
+  }
+
+  function frame() {
+    if (!visible) { running = false; return; }
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#ffffff';
+    for (const f of flakes) {
+      f.sway += f.swaySpeed;
+      f.x += Math.sin(f.sway) * f.swayWidth;
+      f.y += f.vy;
+      if (f.y > h + 5 || f.x < -10 || f.x > w + 10) Object.assign(f, makeFlake(false));
+      ctx.globalAlpha = f.alpha;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function start() {
+    if (!running && visible) { running = true; requestAnimationFrame(frame); }
+  }
+
+  new ResizeObserver(resize).observe(hero);
+  // only animate while the hero is on screen (saves battery)
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    start();
+  }).observe(hero);
+  resize();
+  start();
+})();

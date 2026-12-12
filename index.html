@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advent</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="style.css">
+  <!-- "defer" = downloads alongside the page, runs once the HTML is ready -->
+  <script src="script.js" defer></script>
+</head>
+<body>
+
+  <!-- ===== HERO =====
+       data-depth  = mouse parallax: max pixels the layer moves.
+                     Far layers move a little, near layers more.
+       data-scroll = scroll parallax: how much the layer lags behind the page
+                     (0 = moves with the page, 0.4 = 40% slower). -->
+  <header class="hero">
+    <img class="layer" data-depth="4"  data-scroll="0.2"  src="assets/bg.png"            alt="">
+    <img class="layer" data-depth="8"  data-scroll="0.15" src="assets/midground.png"     alt="">
+    <img class="layer" data-depth="14" data-scroll="0.1"  src="assets/midforeground.png" alt="">
+    <img class="layer" data-depth="24" data-scroll="0"    src="assets/foreground.png"    alt="">
+
+    <!-- falling snow, drawn by script.js -->
+    <canvas class="snow" aria-hidden="true"></canvas>
+
+    <!-- Hack Club 2026 flag, top left -->
+    <a class="hero-flag" href="https://hackclub.com/" target="_blank">
+      <img src="https://assets.hackclub.com/banners/2026.svg" alt="Hack Club 2026">
+    </a>
+
+    <!-- logo + tagline -->
+    <div class="hero-title">
+      <img class="hero-logo" src="assets/logo_cool.png" alt="Advent">
+      <p class="hero-tagline"><span class="big">10</span> days till Haxmas,<br>&nbsp;&nbsp;&nbsp;10 daily missions!</p>
+    </div>
+
+    <!-- email sign-up (not hooked up yet: it does nothing when submitted).
+         The little icons peek out from behind the bar. -->
+    <form class="signup" data-scroll="0.15" data-max="40" onsubmit="return false">
+      <ul class="signup-icons" aria-hidden="true">
+        <li><img src="assets/bauble.png"></li>
+        <li><img src="assets/tree.png" ></li>
+        <li><img src="assets/cookie.png"></li>
+        <li><img src="assets/snowman.png"></li>
+        <li><img src="assets/present.png"></li>
+      </ul>
+      <div class="signup-bar">
+        <input type="email" placeholder="your@email.com" aria-label="Your email">
+        <button type="submit">Get started! &gt;</button>
+      </div>
+    </form>
+  </header>
+
+  <!-- ===== INFO (torn at the top and bottom) ===== -->
+  <div class="torn torn-top torn-bottom">
+    <section class="info">
+      <div class="info-grid">
+        <!-- left column -->
+        <div class="info-col">
+          <div class="card">
+            <h2>What is this?</h2>
+            <p>Advent is a series of daily missions running from Dec 15 to 24, 2026!
+               Each day, a new mission and matching guide is released, each created
+               by a different member of Hack Club!</p>
+            <span class="tag tag-bottom">Advent is both 100% beginner friendly, and open to experts!</span>
+          </div>
+          <div class="card card-indent">
+            <p>The more daily missions you complete, the more prizes you&rsquo;ll be able
+               to pick from a pool of prizes at the end! Complete all 10 days, and
+               you&rsquo;ll get a <em>super cool</em> bonus reward!</p>
+          </div>
+        </div>
+
+        <!-- right column -->
+        <div class="card card-why">
+          <span class="tag tag-top">Ending Dec 24!</span>
+          <h2>But.. why?</h2>
+          <p>Making things is <em>fun</em>, so let's make the most of the last 10 days till Haxmas! 
+            <br><br> Each mission is designed to take ~2 hours to complete, so by the end of Advent you could have 10 mini projects spanning web-dev, software, hardware, and CAD! </p>
+                        
+        </div>
+      </div>
+    </section>
+    <div class="torn-line top" aria-hidden="true"></div>
+    <div class="torn-line bottom" aria-hidden="true"></div>
+  </div>
+
+  <!-- ===== ADVENT CALENDAR =====
+       The background has 10 empty boxes, and each door image sits on top of its box.
+       Where each door goes is set in style.css (.door-1 to .door-10). -->
+  <section class="advent">
+   <div class="advent-layout">
+    <div class="calendar">
+      <img class="calendar-bg" src="assets/calendar/calendar_background.png" alt="Advent calendar">
+      <div class="door door-1"><img src="assets/calendar/door_1.png" alt="Day 1"></div>
+      <div class="door door-2"><img src="assets/calendar/door_2.png" alt="Day 2"></div>
+      <div class="door door-3"><img src="assets/calendar/door_3.png" alt="Day 3"></div>
+      <div class="door door-4"><img src="assets/calendar/door_4.png" alt="Day 4"></div>
+      <div class="door door-5"><img src="assets/calendar/door_5.png" alt="Day 5"></div>
+      <div class="door door-6"><img src="assets/calendar/door_6.png" alt="Day 6"></div>
+      <div class="door door-7"><img src="assets/calendar/door_7.png" alt="Day 7"></div>
+      <!-- day 8 has no door: the box is open, with a bauble and a present inside -->
+      <div class="box-8" aria-hidden="true">
+        <img class="box-present" src="assets/present.png" alt="">
+        <img class="box-bauble" src="assets/bauble.png" alt="">
+
+      </div>
+      <div class="door door-9"><img src="assets/calendar/door_9.png" alt="Day 9"></div>
+      <div class="door door-10"><img src="assets/calendar/door_10.png" alt="Day 10"></div>
+    </div>
+
+    <!-- how it works: four speech bubbles -->
+    <ol class="steps">
+      <li class="step step-1">
+        <h3>Step 1:</h3>
+        <p>Log into the Advent platform and join <a href="https://hackclub.enterprise.slack.com/archives/C0CPEUY6RQV" target="_blank">#advent</a> on Slack.</p>
+      </li>
+      <li class="step step-2">
+        <h3>Step 2:</h3>
+        <p>Start a daily mission and follow its guide, then make the project your own!</p>
+      </li>
+      <li class="step step-3">
+        <h3>Step 3:</h3>
+        <p>Submit! Each mission is only open for 24 hours.</p>
+      </li>
+      <li class="step step-4">
+        <h3>Step 4:</h3>
+        <p>Repeat the next day &amp; get prizes at the end!</p>
+      </li>
+    </ol>
+   </div>
+  </section>
+
+  <!-- ===== GARLAND ===== -->
+  <div class="garland" aria-hidden="true"></div>
+
+  <!-- Prizes + sleigh share one night-sky background -->
+  <div class="night">
+
+    <!-- ===== PRIZES ===== -->
+    <section class="prizes">
+      <!-- curved heading. The curve is the path's "Q" point:
+           a smaller middle number (40) = a stronger arch, 90 = flat. -->
+      <h2 class="curved-title">
+        <svg viewBox="0 0 800 110" role="img" aria-label="Did someone say prizes?">
+          <path id="curve-prizes" d="M40,100 Q400,55 760,100" fill="none"/>
+          <text><textPath href="#curve-prizes" startOffset="50%" text-anchor="middle">Did someone say prizes?</textPath></text>
+        </svg>
+      </h2>
+
+      <!-- ===== THE PRIZE POOL =====
+           The pool shape scales with the page, and so does everything in it.
+           Sizes use "cqw" = 1% of the pool's width, so the layout stays the
+           same on any screen.
+           Each item: <img class="pool-item" src="..." alt="..." style="...">
+             width:      how big it is, e.g. 10cqw = 10% of the pool's width
+             rotate:     its tilt
+             translate:  nudge it (sideways, then up/down), e.g. 0 -2cqw
+           Put items inside a <div class="pool-stack"> to stack them. -->
+      <div class="puddle puddle-main">
+        <!-- the pool shape (your SVG). Swap the paths to change it. -->
+        <svg class="puddle-svg" viewBox="0 0 701 338" aria-hidden="true">
+          <path d="M187.849 69.6679C154.849 91.6679 47.8489 36.6679 5.34895 170.168C-24.3106 258.671 76.3489 307.168 135.849 307.168C148.849 309.168 165.849 305.168 182.849 312.168C194.849 316.168 220.551 313.309 236.849 320.168C282.349 345.168 389.349 340.168 409.849 320.168C425.349 301.168 499.849 307.8 524.349 313.168C613.349 332.668 620.849 300.168 638.849 298.168C662.349 292.168 673.849 247.668 695.349 221.168C714.349 183.168 675.849 175.668 691.349 133.168C707.849 62.6679 615.849 40.6679 492.849 97.6679C441.349 111.168 430.349 78.1679 395.349 48.1679C335.842 -7.61443 290.705 -3.79536 187.849 69.6679Z"/>
+          <path d="M452.849 76.1678C428.849 69.6678 425.849 36.6679 437.349 28.1679C448.849 19.6679 450.349 25.1679 471.849 5.16786C485.349 -2.3321 494.849 0.0865184 503.349 1.66786C524.849 5.66786 534.849 13.1679 536.349 42.1679C536.349 55.1679 521.349 76.7393 500.349 74.1678C475.849 71.1678 468.349 84.6678 452.849 76.1678Z"/>
+        </svg>
+        <div class="pool-items">
+          <img class="pool-item" src="assets/steam.png" alt="Steam gift card"
+               style="width: 7cqw; rotate: 4deg; translate: 0 2.6cqw;">
+          <img class="pool-item" src="assets/zombo.png" alt="Zombo.com"
+               style="width: 8cqw; rotate: -6deg; translate: 0 5cqw;">
+          <img class="pool-item" src="assets/nesquik.png" alt="Nesquik hot chocolate"
+               style="width: 11.5cqw; rotate: 8deg; translate: 0 -1.7cqw;">
+          <img class="pool-item" src="assets/sweater.png" alt="Christmas sweater"
+               style="width: 21.5cqw; rotate: -2deg;">
+          <div class="pool-stack">
+            <img class="pool-item" src="assets/soldering-iron.png" alt="Soldering iron"
+                 style="width: 8.5cqw; rotate: 10deg; translate: -2cqw 0.9cqw;">
+            <img class="pool-item" src="assets/shark.png" alt="Shark plushie"
+                 style="width: 23cqw; rotate: -4deg;">
+          </div>
+        </div>
+      </div>
+
+      <div class="prizes-bottom">
+        <!-- bonus stickers (left) -->
+        <div class="bonus">
+          <div class="puddle puddle-small">
+            <svg class="puddle-svg" viewBox="37 315 197 119" aria-hidden="true">
+              <path d="M60.8165 334.194C104.526 295.162 120.716 330.185 141.263 329.628C154.1 332.358 168.675 327.376 179.125 331.351C219.275 343.135 238.632 364.568 232.538 392.819C225.136 427.135 192.21 436.57 168.726 432.9C117.027 418.496 97.9261 433.45 71.7571 428.07C55.3374 424.695 47.9009 414.387 43.2355 399.278C28.3366 351.025 45.5989 347.783 60.8165 334.194Z"/>
+            </svg>
+            <img class="pool-item" src="assets/stickers.png" alt="Hack Club sticker sheet"
+                 style="width: 160px; rotate: -4deg;">
+          </div>
+          <svg class="curved" viewBox="0 0 320 50" style="margin-top: -15px;" aria-label="Bonus free sticker sheet for completing more than 1 day!">
+            <path id="curve-bonus-1" d="M15,35 Q250,70 350,-10" fill="none"/>
+            <path id="curve-bonus-2" d="M15,45 Q200,100 350,15" fill="none"/>            <text class="curve-big"><textPath href="#curve-bonus-1" startOffset="50%" text-anchor="middle">+ bonus <tspan class="em">FREE</tspan> sticker sheet</textPath></text>
+            <text class="curve-small"><textPath href="#curve-bonus-2" startOffset="50%" text-anchor="middle">for completing >1 day!</textPath></text>
+          </svg>
+        </div>
+
+        <!-- "so much more" + reward tiers (right) -->
+        <div class="tiers">
+          <svg class="curved curved-more" viewBox="25 50 330 40" aria-label="So much more to pick from!">
+            <path id="curve-more" d="M10,40 Q170,10 330,48" fill="none"/>
+            <text class="curve-big"><textPath href="#curve-more" startOffset="50%" text-anchor="middle">+ so much more to pick from!</textPath></text>
+          </svg>
+          <ul class="tier-list">
+            <li>Complete 3 days = pick 1 prize!</li>
+            <li>Complete 5 days = pick 2 prizes!</li>
+            <li>Complete 8 days = pick 3 prizes!</li>
+            <li>Complete 10 days = surprise bonus!</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== SLEIGH ART ===== -->
+    <div class="sleigh" role="img" aria-label="Reindeer pulling a sleigh over the clouds"></div>
+
+  </div>
+
+  <!-- ===== FAQ (each box is wrapped like a gift) ===== -->
+  <section class="faq">
+    <div class="faq-head">
+      <h2>FAQ</h2>
+      <p>If you still have questions, ask in <a href="#">#advent</a>!</p>
+    </div>
+    <div class="faq-grid">
+      <div class="faq-box">
+        <h3><i>Who is eligible?</i></h3>
+        <p>Advent is open to all teens aged 13-18 (inclusive). To participate, you'll have to join the <a href="#">Hack Club Slack</a>.</p>
+      </div>
+      <div class="faq-box">
+        <h3><i>Is this free?</i></h3>
+        <p>Yes! Advent is 100% free to participate in, and there is no cost to winning prizes!</p>
+      </div>
+      <div class="faq-box">
+        <h3><i>Do I have to ship all 10 days?</i></h3>
+        <p>Nope! You can complete as many <i>(or as few)</i> days as you'd like, but the more you complete the more prizes you get!</p>
+      </div>
+      <div class="faq-box">
+        <h3><i>What if I'm an expert?</i></h3>
+        <p>If you've already made projects similar to a day's mission, you don't have to follow the guide! Instead, make a custom project that fits the mission!</p>
+      </div>
+      <div class="faq-box">
+        <h3><i>Is this double-dippable?</i></h3>
+        <p>Nope, you can't submit your shipped Advent projects to other Hack Club programs for more prizes.</p>
+      </div>
+            <div class="faq-box">
+        <h3><i>When does this end?</i></h3>
+        <p>December 25, 2026!</p>
+      </div>
+
+    </div>
+  </section>
+
+  <div class="garland" aria-hidden="true"></div>
+
+  <!-- ===== FOOTER ===== -->
+  <footer class="site-footer">
+    <div class="footer-left">
+      <img class="footer-logo" src="assets/logo_cool.png" alt="Advent">
+      <nav class="footer-links">
+        <a href="https://hackclub.com/" target="_blank">Hack Club</a>
+        <a href="https://hackathons.hackclub.com/" target="_blank">Hackathons</a>
+        <a href="https://slack.hackclub.com/">Slack</a>
+        <a href="https://forms.hackclub.com/bounty">Fulfillment Bounty</a>
+        <a href="https://hackclub.com/clubs">Clubs</a>
+      </nav>
+    </div>
+
+    <div class="footer-right">
+      <p class="footer-about">Hack Club is a 501(c)(3) nonprofit and network of 100k+ technical high schoolers. We believe you learn best by building so we're creating community and providing grants so you can make awesome projects. In the past few years, we've partnered with NASA to run the <a href="https://stardance.hackclub.com/" target="_blank">Stardance Challenge</a>, flew 200+ teenagers to a <a href="https://www.youtube.com/watch?v=dTGFOKblRc4" target="_blank">7-day hardware hackathon in Shenzhen</a>, and ran hackathons in <a href="https://haven.hackclub.com/" target="_blank">190 cities around the world</a> on the same weekend!.</p>
+
+      <p class="made-by"><i>Advent is made with ❤︎ by</i></p>
+      <!-- the hovered person's name appears here (filled in by script.js) -->
+      <p class="maker-name" aria-live="polite">&nbsp;</p>
+
+      <!-- One <li> per person: set data-name to their name and src to their photo -->
+      <ul class="makers">
+          <li tabindex="0" data-name="@aly"><img src="https://cachet.dunkirk.sh/users/U08AFJFPRJ7/r"></li>
+          <li tabindex="0" data-name="@anson"><img src="https://cachet.dunkirk.sh/users/U06P19MEXEZ/r"></li>          
+          <li tabindex="0" data-name="@lamparter"><img src="https://cachet.dunkirk.sh/users/U0A9B38F413/r"></li>          
+          <li tabindex="0" data-name="@javi"><img src="https://cachet.dunkirk.sh/users/U0BBF2VMG5R/r"></li>          
+          <li tabindex="0" data-name="@safia"><img src="https://cachet.dunkirk.sh/users/U081UEKSFFE/r"></li>          
+          <li tabindex="0" data-name="@alex"><img src="https://cachet.dunkirk.sh/users/U09MY3SS6CV/r"></li>          
+          <li tabindex="0" data-name="@normalperson543"><img src="https://cachet.dunkirk.sh/users/U098F6EJ34J/r"></li>          
+          <li tabindex="0" data-name="@alisha"><img src="https://cachet.dunkirk.sh/users/U0A7R8V0ZC0/r"></li>          
+          <li tabindex="0" data-name="@taran"><img src="https://cachet.dunkirk.sh/users/U07NXNK171N/r"></li>          
+          <li tabindex="0" data-name="@placeholder"><img src="https://cachet.dunkirk.sh/users/X/r"></li>          
+          <li tabindex="0" data-name="@fireentity"><img src="https://cachet.dunkirk.sh/users/U07A0D5K3T2/r"></li>          
+          <li tabindex="0" data-name="@noct"><img src="https://cachet.dunkirk.sh/users/U09GCBM0Z1Q/r"></li>          
+      </ul>
+    </div>
+  </footer>
+
+</body>
+</html>
