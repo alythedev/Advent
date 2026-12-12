@@ -1,0 +1,598 @@
+/* =====================================================
+   Platform pages (calendar.html, and later the toy shop, FAQ, credits).
+   Loaded after style.css, which provides the fonts, the torn edges and
+   the calendar door positions. Colours are written where they're used.
+   ===================================================== */
+
+/* One screen, no scrolling (on screens wider than 900px).
+   Every size on this page is written as "N * var(--u)". --u is 1px when
+   the window is big enough for the full design (1490 x ~800), and shrinks
+   when it isn't, so the whole page scales down together to fit. */
+body.platform {
+  --base: min(
+    1px,
+    calc((100vh - var(--edge-height) - 70px) / 650),       /* fit the height */
+    calc(100vw / 1490)                                    /* fit the width */
+  );
+  --u: var(--base);
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  /* same green pattern as the advent section on the front page */
+  background:
+    var(--advent-pattern) 0 0 / var(--advent-pattern-size) repeat,
+    #233a17;
+}
+
+/* the blue striped strip along the top, torn at the bottom */
+.top-strip {
+  height: calc(var(--edge-height) + 30px);   /* 30px of blue above the teeth */
+  background: repeating-linear-gradient(
+    90deg,
+    #12306f 0 14px,
+    #173573 14px 28px
+  );
+}
+
+/* its own simpler torn mask (the shared one needs a taller section):
+   solid blue, then the torn teeth along the bottom */
+.torn > .top-strip {
+  -webkit-mask-image: linear-gradient(#000, #000), var(--torn-shape-bottom);
+          mask-image: linear-gradient(#000, #000), var(--torn-shape-bottom);
+  -webkit-mask-size: 100% calc(100% - var(--edge-height) + 1px), var(--edge-width) var(--edge-height);
+          mask-size: 100% calc(100% - var(--edge-height) + 1px), var(--edge-width) var(--edge-height);
+  -webkit-mask-position: center top, center bottom;
+          mask-position: center top, center bottom;
+  -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
+}
+
+/* =====================================================
+   Layout: left column | calendar | right column
+   ===================================================== */
+.dash {
+  display: grid;
+  grid-template-columns: calc(247.5 * var(--u)) minmax(0, 1fr) calc(247.5 * var(--u));  /* side columns: 225, x1.1 */
+  gap: calc(34 * var(--u));
+  align-items: start;
+  flex: 1;                 /* fills the screen under the strip */
+  align-content: center;   /* content sits in the middle of it */
+  padding: calc(var(--edge-height) + calc(36 * var(--u))) calc(28 * var(--u)) calc(30 * var(--u));
+}
+
+.dash-left,
+.dash-right {
+  display: flex;
+  flex-direction: column;
+  gap: calc(22 * var(--u));
+}
+
+.dash-left,
+.dash-right {
+  align-self: end;
+  --u: calc(var(--base) * 1.1);   /* sidebars 10% bigger: change 1.1 to resize them */
+}   /* both side columns end at the same line at the bottom */
+
+/* ----- Calendar ----- */
+.dash-center {
+  position: relative;
+  padding: 0 calc(60 * var(--u));
+}
+
+
+.dash-center .calendar {
+  max-width: calc(835 * var(--u));   /* calendar size */
+  margin-top: calc(15 * var(--u));   /* moves the calendar down */
+}
+
+/* doors: no hover grow or animation on this page, just the outlines */
+.platform .door,
+.platform .door:hover {
+  transform: none;
+  transition: none;
+}
+
+/* ----- Today's door (class "door-today") -----
+   A light shine sweeps across it from top-left to bottom-right, over and
+   over, to show it can be clicked. Clicking fades the door away and shows
+   the mission link behind it. The other doors can't be clicked. */
+.door-today { cursor: pointer; }
+
+.door-today::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    /* the shine: a soft glow of light that glides across */
+    linear-gradient(
+      135deg,
+      transparent 38%,
+      rgba(225, 236, 255, 0.25) 45%,
+      rgba(240, 246, 255, 0.85) 50%,
+      rgba(225, 236, 255, 0.25) 55%,
+      transparent 62%
+    ) 100% 100% / 300% 300% no-repeat;
+  mix-blend-mode: screen;     /* light only ever brightens the door, like a real gleam */
+  animation: door-shine 4s ease-in-out infinite;   /* 4s = one glide + a short rest */
+}
+
+/* the glow glides from the top-left corner to the bottom-right, rests,
+   then starts again. */
+@keyframes door-shine {
+  0%   { background-position: 100% 100%; }
+  75%  { background-position: 0% 0%; }
+  100% { background-position: 0% 0%; }
+}
+
+/* people who've turned off animations: a still glow instead of the sweep */
+@media (prefers-reduced-motion: reduce) {
+  .door-today::before { animation: none; background-position: 50% 50%; }
+}
+
+/* opening: the door art and its outline fade out, the shine stops */
+.door-today > img,
+.door-today::after { transition: opacity 0.6s ease; }
+.door-today.opened > img,
+.door-today.opened::after { opacity: 0; }
+.door-today.opened::before { display: none; }
+.door-today.opened { cursor: auto; }
+
+/* what's behind the door: a link to the day's mission (placeholder present) */
+.door-prize {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4%;
+  opacity: 0;
+  pointer-events: none;           /* can't be clicked until the door is open */
+  transition: opacity 0.5s ease 0.35s, scale 0.25s ease;
+  text-decoration: none;
+}
+.door-today.opened .door-prize { opacity: 1; pointer-events: auto; }
+.door-today.opened .door-prize:hover { scale: 1.06; }
+
+.platform .door .door-prize img {   /* undoes the door-image sizing from style.css */
+  position: static;
+  width: 55%;
+  left: auto;
+  top: auto;
+  height: auto;
+  rotate: 8deg;
+}
+
+.door-prize span {
+  padding: calc(3 * var(--u)) calc(10 * var(--u));
+  background: #c83f34;
+  border-radius: 999px;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(15 * var(--u));
+  font-weight: 700;
+  color: #fbeedd;
+  white-space: nowrap;
+}
+
+/* =====================================================
+   Left: days complete + snowman
+   ===================================================== */
+.progress-card {
+  position: relative;
+  margin-top: calc(95 * var(--u));   /* room for the snowman above */
+  padding: calc(30 * var(--u)) calc(16 * var(--u)) calc(14 * var(--u));
+  background: linear-gradient(45deg, #c8101a 25%, #c11019 25% 50%, #c8101a 50% 75%, #c11019 75%) 0 0 / calc(40 * var(--u)) calc(40 * var(--u));
+  border: calc(3 * var(--u)) solid #a10d15;
+  border-radius: 10px;
+  color: #fbeedd;
+}
+
+/* the snow sitting on top of the card (with drips over its edge).
+   translate: -48% pulls it up so its bottom half overlaps the card's top */
+.snow-cap {
+  position: absolute;
+  left: calc(-10 * var(--u));
+  top: 0;
+  width: calc(100% + calc(20 * var(--u)));   /* a little wider than the card */
+  height: auto;
+  translate: 0 -48%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* the snowman on the snow, and what he says when poked (hover / tap) */
+.snowman {
+  position: absolute;
+  left: calc(4 * var(--u));
+  bottom: calc(100% + calc(16 * var(--u)));   /* sits on the snow: bigger = higher */
+  width: calc(92 * var(--u));    /* snowman size */
+}
+
+.snowman img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform-origin: 50% 100%;
+}
+
+.snowman-talk {
+  position: absolute;
+  left: 100%;
+  top: calc(8 * var(--u));
+  margin-left: calc(6 * var(--u));
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(14 * var(--u));
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.snowman:hover .snowman-talk,
+.snowman:active .snowman-talk { opacity: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .snowman:hover img,
+  .snowman:active img { animation: snowman-wobble 0.5s ease-in-out; }
+}
+
+@keyframes snowman-wobble {
+  0%, 100% { rotate: 0deg; }
+  25%      { rotate: -8deg; }
+  50%      { rotate: 6deg; }
+  75%      { rotate: -3deg; }
+}
+
+.progress-count {
+  position: relative;  /* in front of the snow drips */
+  margin: 0;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(48 * var(--u));
+  font-weight: 700;
+  line-height: 1;
+}
+
+.progress-label {
+  position: relative;
+  margin: calc(4 * var(--u)) 0 0;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(22 * var(--u));
+  font-weight: 700;
+}
+
+/* =====================================================
+   Left: music player
+   ===================================================== */
+.player {
+  padding: calc(10 * var(--u)) calc(12 * var(--u)) calc(14 * var(--u));
+  background: repeating-linear-gradient(
+    45deg,
+    #e8dcde 0 8px,
+    #e1d3d5 8px 16px
+  );  
+  border: calc(3 * var(--u)) solid #c83f34;
+  border-radius: 10px;
+  color: #c83f34;
+  text-align: center;
+}
+
+.player-tag {
+  display: table;   /* sits on its own line, left */
+  padding: calc(2 * var(--u)) calc(8 * var(--u));
+  background: #c83f34;
+  color: #fbeedd;
+  border-radius: 4px;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(17 * var(--u));
+  font-weight: 700;
+}
+
+.player-track {
+  margin: calc(14 * var(--u)) 0 0;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(14 * var(--u));
+  font-weight: 700;
+}
+
+.player-artist {
+  margin: 0;
+  font-size: calc(13 * var(--u));
+  font-weight: 400;
+}
+
+/* progress bar: the span's width is how far through the song */
+.player-bar {
+  position: relative;
+  height: calc(4 * var(--u));
+  margin: calc(18 * var(--u)) calc(2 * var(--u)) calc(16 * var(--u));
+  background: #e2a8a3;
+  border-radius: 2px;
+}
+
+.player-bar span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: #c83f34;
+  border-radius: 2px;
+}
+
+.player-bar span::after {   /* the round knob */
+  content: "";
+  position: absolute;
+  right: calc(-7 * var(--u));
+  top: 50%;
+  width: calc(14 * var(--u));
+  height: calc(14 * var(--u));
+  translate: 0 -50%;
+  background: #c83f34;
+  border-radius: 50%;
+}
+
+.player-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: calc(26 * var(--u));
+}
+
+.player-controls button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+}
+
+.player-controls svg {
+  height: calc(20 * var(--u));
+  width: auto;
+  fill: #c83f34;
+}
+
+/* =====================================================
+   Right: menu
+   ===================================================== */
+.menu {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: calc(24 * var(--u)) 0;    /* space above the first / below the last item */
+  background: linear-gradient(45deg, #c8101a 25%, #c11019 25% 50%, #c8101a 50% 75%, #c11019 75%) 0 0 / calc(40 * var(--u)) calc(40 * var(--u));
+  border: calc(3 * var(--u)) solid #a10d15;
+  border-radius: 10px;
+}
+
+.menu-bow {
+  position: absolute;
+  top: calc(-26 * var(--u));
+  right: calc(-35 * var(--u));
+  width: calc(95 * var(--u));    /* bow size */
+  height: auto;
+  rotate: -1deg;
+  pointer-events: none;
+}
+
+.menu a {
+  padding: calc(6 * var(--u)) calc(22 * var(--u));   /* 6 = space above/below each item, 22 = from the left edge */
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(22 * var(--u));
+  font-weight: 700;
+  color: #fbeedd;
+  text-decoration: none;
+}
+
+/* the page you're on: a darker red band (stays put) */
+.menu a.current {
+  background: #a10d15;
+}
+
+/* the other items: wavy underline on hover (not the current page) */
+.menu a:not(.current):hover { text-decoration: underline; }
+
+/* =====================================================
+   Right: community events (a cream ticket)
+   ===================================================== */
+.events {
+  position: relative;
+  padding: calc(30 * var(--u)) calc(14 * var(--u)) calc(32 * var(--u));
+  color: #7a5b46;
+}
+
+/* the zigzag paper shape behind */
+.events-shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.events-shape path {
+  fill: #fbeedd;
+  stroke: #e3cdb5;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.events h2,
+.events-list,
+.events-button { position: relative; }  /* in front of the paper */
+
+.events h2 {
+  margin: 0 0 calc(12 * var(--u));
+  text-align: center;
+  font-size: calc(21 * var(--u));
+  font-weight: 700;
+  color: #9c7656;
+}
+
+.events-list {
+  list-style: none;
+  margin: 0;
+  padding: calc(8 * var(--u)) 0;
+  border-top: calc(2 * var(--u)) dotted #b39275;
+  border-bottom: calc(2 * var(--u)) dotted #b39275;
+}
+
+.events-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(8 * var(--u));
+  font-size: calc(14 * var(--u));
+  line-height: 1.75;
+}
+
+.events-button {
+  display: block;
+  margin: calc(16 * var(--u)) calc(2 * var(--u)) 0;
+  padding: calc(6 * var(--u));
+  background: #eadbc6;
+  border-radius: 10px;
+  text-align: center;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(19 * var(--u));
+  font-weight: 700;
+  color: #9c7656;
+  text-decoration: none;
+}
+
+.events-button:hover { text-decoration: underline; }  /* wavy (set in style.css) */
+
+/* =====================================================
+   Right: signed-in user
+   Everything inside is placed by hand (measured from your reference),
+   so the card has a fixed height.
+   ===================================================== */
+.profile {
+  position: relative;
+  height: calc(79 * var(--u));
+  background: repeating-linear-gradient(
+    45deg,
+    #e8dcde 0 8px,
+    #e1d3d5 8px 16px
+  );  
+
+  border: calc(3 * var(--u)) solid #c83f34;
+  border-radius: 10px;
+}
+
+/* the red name band: it starts behind the photo circle */
+.profile-name {
+  position: absolute;
+  left: calc(40 * var(--u));
+  right: calc(34 * var(--u));      /* gap between its end and the card's right edge */
+  top: calc(11 * var(--u));
+  height: calc(30 * var(--u));
+  margin: 0;
+  padding-left: calc(40 * var(--u));   /* the part hidden behind the circle + gap before the name: bigger = name further right */
+  background: #c83f34;
+  border-radius: 10px;
+  text-align: center;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(23 * var(--u));   /* name size */
+  font-weight: 700;
+  line-height: calc(30 * var(--u));
+  color: #e8dcde;
+  /* a name too long to fit ends in "…" instead of spilling out */
+  padding-right: calc(10 * var(--u));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* the photo circle, in front of the band */
+.profile-pic {
+  position: absolute;
+  left: calc(8 * var(--u));
+  top: calc(5 * var(--u));
+  width: calc(60 * var(--u));
+  height: calc(60 * var(--u));
+  background: #f6f1f2;               /* shows while the photo loads */
+  border: calc(3 * var(--u)) solid #c83f34;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* the Santa hat on top of the circle (left/top move it, width sizes it) */
+.profile-hat {
+  position: absolute;
+  left: calc(23 * var(--u));
+  top: calc(-14 * var(--u));
+  width: calc(53 * var(--u));
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.profile-logout {
+  position: absolute;
+  right: calc(12 * var(--u));
+  bottom: calc(8 * var(--u));
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(16 * var(--u));
+  font-weight: 700;
+  color: #c83f34;
+  text-decoration: none;
+}
+
+.profile-logout:hover { text-decoration: underline; }
+
+/* =====================================================
+   Small screens: the platform is for computers only.
+   At 900px wide or less the page is hidden and a message is shown instead
+   (change 900px in both places below to move that point).
+   ===================================================== */
+.small-screen { display: none; }
+
+@media (max-width: 900px) {
+  body.platform { --base: 1px; }
+  .dash { display: none; }
+
+  .small-screen {
+    display: block;
+    max-width: 340px;
+    margin: auto;   /* centred in the space under the strip */
+    padding: 22px 22px 20px;
+    background: repeating-linear-gradient(
+      45deg,
+      #e8dcde 0 8px,
+      #e1d3d5 8px 16px
+    );
+    border: 3px solid #c83f34;
+    border-radius: 10px;
+    text-align: center;
+    color: #c83f34;
+  }
+
+  .small-screen img {
+    display: block;
+    width: 90px;
+    height: auto;
+    margin: -70px auto 8px;   /* the snowman peeks over the top */
+  }
+
+  .small-screen h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    line-height: 1.15;
+  }
+
+  .small-screen p {
+    margin: 0 0 16px;
+    font-size: 16px;
+    line-height: 1.45;
+  }
+
+  .small-screen a {
+    font-family: 'Tropikal', 'Tarif', Georgia, serif;
+    font-weight: 700;
+    color: #c83f34;
+  }
+}

@@ -392,7 +392,11 @@ h1, h2, h3 {
   right: 1.5cqw;
   bottom: calc(100% + 7cqw);   /* height above the bar */
   padding: 0.8cqw 1.6cqw 0.9cqw 1.3cqw;
-  background: #e8dcde;
+    background: repeating-linear-gradient(
+    45deg,
+    #e8dcde 0 8px,
+    #e1d3d5 8px 16px
+  );  
   border: 0.3cqw solid #c83f34;
   border-radius: 1.2cqw;
   z-index: 6;
@@ -1214,60 +1218,84 @@ h1, h2, h3 {
   gap: 0px;
 }
 
-/* A perforated prize ticket, sized to its column. */
+/* ----- Reward ticket -----
+   A cream paper ticket with zigzag top and bottom edges, tilted a little.
+   Everything inside is sized in "cqw" (1% of the ticket's width), so the
+   whole ticket scales as one piece. Change 361px to make it bigger/smaller. */
 .reward-ticket {
+  position: relative;
   container-type: inline-size;
-  width: min(100%, 380px);
+  width: min(100%, 361px);
+  rotate: -2deg;           /* the tilt */
   scroll-margin-top: 22vh;
-  rotate: -2deg;
-  filter: drop-shadow(0 6px 0 #19162a70);
 }
-.reward-ticket table {
-  width: 100%;
-  table-layout: fixed;
-  border-spacing: 0;
-  background: #ffefd4;
-  color: #37243b;
-  text-align: left;
-  font-size: 5.4cqw;
-  line-height: 1;
-  mask: radial-gradient(circle at 0 50%, transparent 1cqw, black 1.15cqw) left / 51% 4cqw repeat-y,
-        radial-gradient(circle at 100% 50%, transparent 1cqw, black 1.15cqw) right / 51% 4cqw repeat-y;
-}
-.reward-ticket th:first-child {
-  width: 34%;
-  text-align: center;
-  border-right: .45cqw dashed #bb715875;
-}
-.reward-ticket thead th {
-  height: 10cqw;
-  font-size: 3.6cqw;
-  font-style: italic;
-  color: #823438;
-  border-bottom: .75cqw double #bb7158;
-}
-.reward-ticket th + * { padding-left: 4cqw; }
-.reward-ticket tbody th { color: #ab3034; font-size: 6.4cqw; }
-.reward-ticket td { position: relative; height: 13cqw; }
-.reward-ticket tbody tr + tr > * { border-top: 1px solid #b2604438; }
-.reward-ticket tbody tr:last-child > * {
-  height: 16cqw;
-  background: #a62939;
-  color: #fff1cf;
-  font-weight: 700;
-  border-color: #ffdfac85;
-}
-.reward-ticket td svg {
+
+/* the paper shape behind the table */
+.ticket-shape {
   position: absolute;
-  right: 2cqw;
-  top: 50%;
-  translate: 0 -50%;
-  width: 20cqw;
-  color: #b93239;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .reward-ticket td svg { transition: transform .25s ease-out; }
-  .reward-ticket tr:hover svg { transform: translateY(-7%) rotate(5deg); }
+.ticket-shape path {
+  fill: #fbeedd;                 /* paper colour */
+  stroke: #e3cdb5;               /* outline colour */
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;  /* outline stays 3px however it's stretched */
+}
+
+/* the dotted line between the two columns */
+.reward-ticket::after {
+  content: "";
+  position: absolute;
+  left: 37%;
+  top: 7.3cqw;
+  bottom: 3.7cqw;
+  border-left: 0.74cqw dotted #cfa98a;
+  pointer-events: none;
+}
+
+.reward-ticket table {
+  position: relative;      /* in front of the paper shape */
+  width: 100%;
+  margin: 8.5cqw 0;        /* room for the zigzag teeth above and below */
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.reward-ticket th,
+.reward-ticket td {
+  padding: 0 0 0 4.4cqw;
+  height: 10.2cqw;          /* row height */
+  font-size: 6.59cqw;      /* row text size */
+  font-style: italic;
+  font-weight: 500;
+  color: #c83f34;
+  white-space: nowrap;
+}
+
+.reward-ticket th:first-child { width: 37%; }  /* left column width (match left: 37% above) */
+
+/* the small headings at the top */
+.reward-ticket thead th {
+  height: 7.9cqw;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: 4.5cqw;
+  font-style: normal;
+  font-weight: 700;
+  color: #c9a27e;
+  vertical-align: bottom;
+}
+
+/* the last row: a red band across the whole ticket */
+.reward-ticket .ticket-bonus th,
+.reward-ticket .ticket-bonus td {
+  height: 11.6cqw;
+  background: #c83f34;
+  color: #fbeedd;
 }
 
 /* phones: the prize pool fills the whole screen width (so the prizes

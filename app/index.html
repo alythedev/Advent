@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advent: Calendar</title>
+  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <!-- This page lives at app/index.html, so it opens at advent.hackclub.com/app.
+       Paths start with "../" (= go up out of the app folder), so it works
+       both online and when you open the file straight from your computer.
+       style.css: fonts, the torn edges and the calendar door positions,
+       shared with the front page. platform.css: everything for this page. -->
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../platform.css">
+</head>
+<body class="platform">
+
+  <!-- blue striped strip along the top, torn at the bottom -->
+  <div class="torn torn-bottom">
+    <section class="top-strip"></section>
+    <div class="torn-line bottom" aria-hidden="true"></div>
+  </div>
+
+  <!-- shown instead of the page on phones and small screens (see platform.css) -->
+  <div class="small-screen">
+    <img src="../assets/snowman-240.webp" alt="">
+    <h1>This needs a bigger screen!</h1>
+    <p>The Advent platform works on laptops and computers. Open it there to do your daily missions.</p>
+    <a href="../">Back to the home page</a>
+  </div>
+
+  <main class="dash">
+
+    <!-- ===== LEFT COLUMN ===== -->
+    <aside class="dash-left">
+
+      <!-- days complete, with the snowman sitting on the snow on top -->
+      <div class="progress-card">
+        <div class="snowman">
+          <img src="../assets/snowman-240.webp" alt="">
+          <span class="snowman-talk">hey stop that</span>
+        </div>
+        <!-- the snow on top of the card (your vector) -->
+        <svg class="snow-cap" viewBox="0 0 385 104" aria-hidden="true">
+          <path d="M46.0126 7.15409C9.5126 7.15409 18.5126 22.653 8.01273 30.153C-10.4874 36.653 13.0126 59.1529 46.0126 57.6529C73.0126 53.6529 101.013 62.6529 126.513 57.6529C165.044 52.5255 194.513 70.1529 221.013 61.6529C234.013 53.1529 254.513 49.6529 259.513 55.1529C273.93 67.1737 269.013 104.153 282.513 102.153C291.013 102.153 289.513 67.6529 299.513 61.6529C309.513 55.6529 308.013 85.153 315.513 85.153C325.513 87.153 323.013 57.6529 330.513 55.1529C339.013 43.6529 409.013 69.1538 372.513 41.6538C365.244 36.1773 375.27 28.647 342.513 24.6538C322.013 22.1549 312.513 4.65357 259.513 10.6538C222.013 19.1549 163.013 -10.3459 46.0126 7.15409Z" fill="#F2F1F8" stroke-width="3" stroke="#D0CEDD"/>
+        </svg>
+        <p class="progress-count"><span>3</span>/10</p>
+        <p class="progress-label">Days complete</p>
+      </div>
+
+      <!-- music player (looks only for now: the buttons do nothing) -->
+      <div class="player">
+        <span class="player-tag">NOW PLAYING</span>
+        <p class="player-track">startup tune</p>
+        <p class="player-artist">nuphory, Pizza Hotline</p>
+        <div class="player-bar"><span style="width: 38%"></span></div>
+        <div class="player-controls">
+          <button type="button" aria-label="Previous">
+            <svg viewBox="0 0 36 20"><path d="M18 0V20L0 10ZM36 0V20L18 10Z"/></svg>
+          </button>
+          <button type="button" aria-label="Pause">
+            <svg viewBox="0 0 20 22"><path d="M1 0H8V22H1ZM12 0H19V22H12Z"/></svg>
+          </button>
+          <button type="button" aria-label="Next">
+            <svg viewBox="0 0 36 20"><path d="M0 0V20L18 10ZM18 0V20L36 10Z"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ===== CALENDAR (all doors closed, no hover effects) ===== -->
+    <section class="dash-center">
+      <div class="calendar">
+        <img class="calendar-bg" src="../assets/calendar/calendar_background.webp" alt="Advent calendar">
+        <!-- today's door: add class "door-today" to the door that can be opened
+             (the backend can set this). Inside it, the link that shows once
+             it's opened: point href at that day's mission/guide. -->
+        <div class="door door-1 door-today" role="button" tabindex="0" aria-label="Open day 1">
+          <img src="../assets/calendar/door_1.webp" alt="Day 1">
+          <a class="door-prize" href="mission/?day=1" tabindex="-1">
+            <img src="../assets/present-240.webp" alt="">
+            <span>Day 1 mission</span>
+          </a>
+        </div>
+        <div class="door door-2"><img src="../assets/calendar/door_2.webp" alt="Day 2"></div>
+        <div class="door door-3"><img src="../assets/calendar/door_3.webp" alt="Day 3"></div>
+        <div class="door door-4"><img src="../assets/calendar/door_4.webp" alt="Day 4"></div>
+        <div class="door door-5"><img src="../assets/calendar/door_5.webp" alt="Day 5"></div>
+        <div class="door door-6"><img src="../assets/calendar/door_6.webp" alt="Day 6"></div>
+        <div class="door door-7"><img src="../assets/calendar/door_7.webp" alt="Day 7"></div>
+        <div class="door door-8"><img src="../assets/calendar/door_8.webp" alt="Day 8"></div>
+        <div class="door door-9"><img src="../assets/calendar/door_9.webp" alt="Day 9"></div>
+        <div class="door door-10"><img src="../assets/calendar/door_10.webp" alt="Day 10"></div>
+      </div>
+    </section>
+
+    <!-- ===== RIGHT COLUMN ===== -->
+    <aside class="dash-right">
+
+      <!-- menu. class="current" marks the page you're on -->
+      <nav class="menu">
+        <img class="menu-bow" src="../assets/bow.png" alt="">
+        <a class="current" href="./">Calendar</a>
+        <a href="toyshop/">Toy shop</a>
+        <a href="faq/">FAQ</a>
+        <a href="credits/">Credits</a>
+      </nav>
+
+      <!-- community events (looks only for now: will pull from Luma later) -->
+      <div class="events">
+        <svg class="events-shape" viewBox="0 0 225 245" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0,14 L22,2 L45,14 L67,2 L90,14 L112,2 L135,14 L157,2 L180,14 L202,2 L225,14
+                   L225,231 L202,243 L180,231 L157,243 L135,231 L112,243 L90,231 L67,243 L45,231 L22,243 L0,231 Z"/>
+        </svg>
+        <h2>Community Events</h2>
+        <ul class="events-list">
+          <li><span>Bingo!</span><span>5pm EST, 16/12</span></li>
+          <li><span>Show &amp; Tell</span><span>3pm EST, 17/12</span></li>
+          <li><span>Lock-in</span><span>8pm EST, 18/12</span></li>
+        </ul>
+        <a class="events-button" href="#">View all &amp; RSVP</a>
+      </div>
+
+      <!-- signed-in user. Picture: your Slack photo as a placeholder for now
+           (Cachet: cachet.dunkirk.sh/users/SLACK_ID/r).
+           The hat is the one from the Advent logo, flipped. -->
+      <div class="profile">
+        <p class="profile-name">orpheus</p>
+        <img class="profile-pic" src="https://cachet.dunkirk.sh/users/U08AFJFPRJ7/r" alt="">
+        <svg class="profile-hat" viewBox="52 20 378 292" aria-hidden="true">
+          <!-- red outline round the part of the hat that sticks out above the
+               card. radius = thickness (13.7 here; 21 would match the card's
+               3px border).
+               The clip's height (209) makes the outline stop in the middle of
+               the card's top border, so it joins it cleanly. It matches
+               top: -14 on .profile-hat: if you move the hat, change it too
+               (hat 1px lower = about 7 less here). -->
+          <defs>
+            <filter id="hat-outline" x="-20%" y="-20%" width="140%" height="140%">
+              <feMorphology in="SourceAlpha" operator="dilate" radius="13.7" result="grown"/>
+              <feFlood flood-color="#c83f34"/>
+              <feComposite in2="grown" operator="in"/>
+            </filter>
+            <clipPath id="hat-above-card">
+              <rect x="0" y="-100" width="600" height="209"/>
+            </clipPath>
+          </defs>
+          <g clip-path="url(#hat-above-card)">
+            <use href="#hat-art" filter="url(#hat-outline)"/>
+          </g>
+          <g id="hat-art" transform="translate(482 0) scale(-1 1)">
+            <path d="M183.414 34.2281C188.571 31.2353 192.721 29.9572 198.226 28.027C206.813 25.0157 212.836 23.0034 222.089 24.2998C247.057 27.7984 270.511 39.6442 292.044 52.244C299.049 56.3427 306.497 59.8416 313.437 64.063C331.145 75.3859 348.694 89.7771 363.564 104.567C368.029 109.008 376.119 117.408 379.646 122.611C369.124 122.616 354.803 124.636 346.621 131.661C337.991 136.534 331.598 139.948 324.149 146.708C300.296 137.632 275.953 138.117 252.517 148.569C235.029 156.209 220.957 170.004 212.972 187.333C192.104 183.05 173.966 190.258 160.653 207.058C155.605 213.429 152.924 219.578 149.745 226.96C139.559 224.583 128.353 227.996 119.094 232.245C120.267 222.849 121.786 211.857 123.789 202.674C109.456 219.026 96.1463 237.558 82.3007 254.391C80.2054 253.679 76.3923 252.806 74.8862 251.629C70.3 246.72 65.8177 250.312 60.8125 253.067C60.8768 225.652 66.8969 197.028 76.9735 171.714C79.8686 164.442 82.129 157.109 85.4519 149.976C85.5494 149.731 85.6463 149.486 85.7433 149.241C91.5552 135.627 98.5616 122.555 106.681 110.178C122.36 86.2525 156.833 45.1828 183.414 34.2281Z" fill="#B42D30"/>
+            <path d="M74.8867 251.629C78.4797 243.876 82.8235 236.611 86.3562 229.084C101.845 196.077 119.928 165.252 140.255 135.058C143.622 130.055 147.035 114.286 149.71 107.899C153.489 98.8754 154.994 88.5838 161.352 80.3701L162.889 81.0243C162.948 82.9518 145.966 127.346 143.585 133.984C135.372 156.872 130.652 179.67 123.79 202.675C109.456 219.026 96.1469 237.558 82.3012 254.392C80.206 253.68 76.3929 252.806 74.8867 251.629Z" fill="#682021"/>
+            <path d="M85.4521 149.976C85.5496 149.731 85.6465 149.486 85.7435 149.241C91.5554 135.628 98.5618 122.555 106.682 110.178C122.36 86.2529 156.834 45.1832 183.414 34.2285C180.57 39.1916 166.751 46.5902 162.085 50.493C141.479 67.7274 121.675 89.6233 107.59 112.439C102.851 120.257 98.3145 128.195 93.9855 136.247C92.3854 139.189 87.8679 148.773 85.4521 149.976Z" fill="#682021"/>
+            <path d="M379.647 122.611C397.73 125.698 406.301 131.687 417.179 146.127C417.56 147.69 419.594 152.509 420.402 154.118C429.012 171.268 418.726 194.564 399.577 198.182C390.906 199.82 383.683 201.941 375.239 204.026C361.496 207.418 346.638 206.507 333.331 201.335L332.75 201.716C326.283 206.009 321.683 211.462 315.896 215.82C296.678 230.295 283.252 237.722 259.752 240.632C248.991 257.993 239.239 270.817 217.668 277.624C215.502 278.308 207.328 279.261 206.33 279.855C204.385 279.268 197.878 279.481 195.168 279.297C191.62 286.633 179.056 295.988 172.113 300.659C170.023 301.892 167.878 303.029 165.685 304.069C157.126 308.085 148.778 309.585 139.377 308.676C125.345 307.32 117.799 304.125 111.959 291.069C105.87 288.376 103.965 286.677 100.38 281.133C97.1571 274.534 96.7386 267.046 98.4471 259.99C101.641 246.795 107.979 239.241 119.094 232.245C128.353 227.996 139.559 224.583 149.746 226.96C152.925 219.578 155.605 213.429 160.653 207.058C173.966 190.259 192.104 183.051 212.972 187.333C220.957 170.004 235.029 156.209 252.518 148.569C275.954 138.117 300.297 137.632 324.149 146.708C331.598 139.948 337.991 136.534 346.622 131.661C354.803 124.636 369.124 122.616 379.647 122.611Z" fill="#FEFEFE"/>
+            <path d="M379.647 122.611C397.73 125.698 406.301 131.687 417.179 146.127C417.56 147.69 419.594 152.509 420.402 154.118C429.012 171.268 418.726 194.564 399.577 198.182C390.906 199.82 383.683 201.941 375.239 204.026C361.496 207.418 346.638 206.507 333.331 201.335L332.75 201.716C326.283 206.009 321.683 211.462 315.896 215.82C296.678 230.295 283.252 237.722 259.752 240.632C248.991 257.993 239.239 270.817 217.668 277.624C215.502 278.308 207.328 279.261 206.33 279.855C204.385 279.268 197.878 279.481 195.168 279.297C191.62 286.633 179.056 295.988 172.113 300.659C170.023 301.892 167.878 303.029 165.685 304.069C157.126 308.085 148.778 309.585 139.377 308.676C125.345 307.32 117.799 304.125 111.959 291.069C105.87 288.376 103.965 286.677 100.38 281.133C97.1571 274.534 96.7386 267.046 98.4471 259.99C101.641 246.795 107.979 239.241 119.094 232.245C128.353 227.996 139.559 224.583 149.746 226.96C152.925 219.578 155.605 213.429 160.653 207.058C173.966 190.259 192.104 183.051 212.972 187.333C220.957 170.004 235.029 156.209 252.518 148.569C275.954 138.117 300.297 137.632 324.149 146.708C323.677 147.167 323.159 147.606 322.663 148.043C311.267 144.032 300.607 143.33 288.695 144.218C276.203 145.149 266.139 144.641 254.318 150.282C236.19 158.931 222.48 170.741 215.396 189.998C186.136 186.678 161.268 200.389 151.149 228.52C135.324 227.822 112.752 234.73 105.113 249.695C97.3188 264.963 97.4489 280.237 113.775 288.979C115.724 293.316 116.236 294.949 119.639 298.464C125.469 304.485 139.681 306.857 147.526 306.971C158.408 307.131 174.417 295.707 182.641 288.789C185.176 286.656 191.965 279.033 194.667 276.165C222.919 281.937 246.483 257.13 260.774 236.023C262.447 236.071 264.12 236.089 265.792 236.077C286.475 235.858 318.631 211.3 332.582 197.065C339.144 200.011 343.696 201.351 350.892 202.398C367.202 204.77 375.252 202.904 389.698 195.355C391.845 195.618 395.334 195.756 397.454 195.309C403.687 193.845 413.158 187.434 416.44 181.937C427.128 164.03 414.153 142.045 399.106 132.337C388.182 125.26 374.727 123.264 362.218 126.865C357.454 128.211 351.824 130.57 347.147 131.554L346.622 131.661C354.803 124.636 369.124 122.616 379.647 122.611Z" fill="#92B3CF"/>
+            <path d="M60.8126 253.067C65.8178 250.313 70.3001 246.72 74.8863 251.629C76.3924 252.806 80.2055 253.68 82.3008 254.392C88.7423 259.029 89.4135 261.894 88.9728 269.672C89.1425 276.12 83.0853 282.664 76.525 282.638C72.2529 282.187 66.0324 285.586 62.4795 284.993C48.661 282.688 48.4807 269.112 58.1297 261.818C58.2559 257.57 58.5284 256.603 60.8126 253.067Z" fill="#92B3CF"/>
+            <path d="M67.3101 250.652C73.5414 250.263 71.8859 252.671 77.2581 254.532C88.6212 258.469 91.8788 275.257 79.38 279.988C76.9183 280.92 75.2484 279.927 73.1418 278.825C68.8385 283.038 63.0736 285.529 58.018 280.709C56.1063 278.896 55.0606 276.352 55.1432 273.719C55.258 270.124 56.9486 268.013 59.3288 265.663C60.1434 261.527 60.3804 259.812 60.639 255.58C63.1572 253.924 65.0853 252.738 67.3101 250.652Z" fill="#FEFEFE"/>
+          </g>
+        </svg>
+        <a class="profile-logout" href="#">Log out</a>
+      </div>
+    </aside>
+
+  </main>
+
+  <script>
+    // Today's door: click (or Enter / Space) to open it. The door fades away
+    // and the link to the day's mission behind it becomes clickable.
+    document.querySelectorAll('.door-today').forEach((door) => {
+      const prize = door.querySelector('.door-prize');
+      function open() {
+        if (door.classList.contains('opened')) return;
+        door.classList.add('opened');
+        door.removeAttribute('role');
+        door.removeAttribute('tabindex');
+        prize.tabIndex = 0;
+      }
+      door.addEventListener('click', open);
+      door.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+      });
+    });
+  </script>
+
+</body>
+</html>
