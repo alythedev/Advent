@@ -1,0 +1,35 @@
+/* The organisers' pages (/admin). Plain on purpose: just readable. */
+body.admin {
+  margin: 0;
+  background: #fbeedd;
+  color: #3b2a20;
+  font-family: 'Tarif', Georgia, serif;
+  font-size: 16px;
+}
+.admin-nav {
+  display: flex;
+  gap: 24px;
+  padding: 14px 32px;
+  background: #c8101a;
+}
+.admin-nav a { color: #fbeedd; font-weight: 700; text-decoration: none; }
+.admin-nav a:hover { text-decoration: underline; }
+.admin main { max-width: 1100px; margin: 0 auto; padding: 24px 32px 64px; }
+.admin h1, .admin h2 { font-family: 'Tropikal', 'Tarif', Georgia, serif; color: #a10d15; }
+.admin table { width: 100%; border-collapse: collapse; margin-bottom: 40px; }
+.admin th, .admin td { padding: 8px 10px; border-bottom: 1px solid #e3cdb5; text-align: left; vertical-align: top; }
+.admin th { font-size: 13px; text-transform: uppercase; color: #7a5b46; }
+.admin .muted { color: #9c7656; font-size: 14px; }
+.admin .error { color: #c83f34; }
+.admin form.stack { display: grid; gap: 14px; max-width: 760px; }
+.admin label { display: grid; gap: 4px; font-weight: 700; }
+.admin label.inline { display: flex; align-items: center; gap: 8px; }
+.admin input[type="text"], .admin input[type="date"], .admin textarea {
+  font: inherit; font-weight: 400; padding: 8px; border: 2px solid #e3cdb5; border-radius: 6px; background: #fff;
+}
+.admin textarea { min-height: 360px; font-family: ui-monospace, monospace; font-size: 14px; }
+.admin button {
+  justify-self: start; padding: 8px 16px; border: 0; border-radius: 6px;
+  background: #c8101a; color: #fbeedd; font: inherit; font-weight: 700; cursor: pointer;
+}
+.admin .notice { padding: 10px 14px; border-radius: 6px; background: #e6f0d8; }

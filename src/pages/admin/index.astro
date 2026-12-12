@@ -1,0 +1,26 @@
+---
+// Organisers' overview: the missions.
+import Admin from '../../layouts/Admin.astro';
+import { allMissions } from '../../lib/missions';
+
+export const prerender = false;
+
+const missions = await allMissions();
+---
+<Admin title="Overview">
+  <h2>Missions</h2>
+  <table>
+    <thead><tr><th>Day</th><th>Date</th><th>Title</th><th>Published</th><th></th></tr></thead>
+    <tbody>
+      {missions.map((m) => (
+        <tr>
+          <td>{m.day}</td>
+          <td>{m.date}</td>
+          <td>{m.title}</td>
+          <td>{m.published ? 'Yes' : <span class="muted">Draft</span>}</td>
+          <td><a href={`/admin/missions/${m.day}/`}>Edit</a></td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</Admin>
