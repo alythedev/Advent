@@ -1,9 +1,16 @@
 ---
-// The landing page (advent.hackclub.com). It's prerendered: built once
-// into plain HTML, so it loads as fast as the old static page.
+// The landing page (advent.hackclub.com). It's rendered for each visit, so
+// people who are already signed in get a "Continue" button instead of the
+// email box (the rest of the page is the same for everyone).
 // style.css holds the fonts, torn edges and calendar door positions,
 // shared with the platform.
 import '../styles/style.css';
+
+export const prerender = false;
+
+// first name of whoever is signed in (null for everyone else)
+const user = Astro.locals.user;
+const firstName = user ? user.name?.split(' ')[0] || 'you' : null;
 ---
 <!DOCTYPE html>
 <html lang="en">
@@ -182,11 +189,19 @@ import '../styles/style.css';
         <li><img src="/assets/snowman-240.webp" alt=""></li>
         <li><img src="/assets/present-240.webp" alt=""></li>
       </ul>
-      <div class="signup-bar">
-        <input type="email" name="email" placeholder="your@email.com" aria-label="Your email">
-        <input type="hidden" name="tz">
-        <button type="submit">Get started! &gt;</button>
-      </div>
+      <!-- signed in: no email needed, just a way back into the platform -->
+      {firstName ? (
+        <div class="signup-bar">
+          <p class="signup-who">Welcome back, {firstName}!</p>
+          <a class="signup-continue" href="/app/">Continue &gt;</a>
+        </div>
+      ) : (
+        <div class="signup-bar">
+          <input type="email" name="email" placeholder="your@email.com" aria-label="Your email">
+          <input type="hidden" name="tz">
+          <button type="submit">Get started! &gt;</button>
+        </div>
+      )}
     </form>
   </header>
 
