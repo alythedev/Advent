@@ -1,12 +1,51 @@
 // @ts-check
-import { defineConfig } from 'astro/config';
+import { defineConfig, envField } from 'astro/config';
 import node from '@astrojs/node';
 
+const secret = { context: 'server', access: 'secret' };
+
 // Pages are prerendered to plain HTML by default (the landing page).
-// Platform pages that need the logged-in user opt out with
+// Platform pages that need the signed-in user opt out with
 // `export const prerender = false` and are rendered by the Node server.
 export default defineConfig({
   site: 'https://advent.hackclub.com',
   adapter: node({ mode: 'standalone' }),
   trailingSlash: 'ignore',
+
+  // Every setting the server reads, checked on startup. Values come from
+  // the environment (or .env when developing; see .env.example).
+  env: {
+    schema: {
+      DATABASE_URL: envField.string({ ...secret }),
+
+      // Hack Club Auth (auth.hackclub.com): an app registered at
+      // https://auth.hackclub.com/developer/apps
+      HCA_ISSUER: envField.string({ ...secret, default: 'https://auth.hackclub.com', url: true }),
+      HCA_CLIENT_ID: envField.string({ ...secret }),
+      HCA_CLIENT_SECRET: envField.string({ ...secret }),
+      HCA_SCOPE: envField.string({ ...secret, default: 'openid email name slack_id verification_status' }),
+
+      // comma-separated Slack IDs who can use /admin
+      ADMIN_SLACK_IDS: envField.string({ ...secret, default: '' }),
+
+      // Hackatime: coding time needed inside a mission's 24 hours to submit
+      HACKATIME_URL: envField.string({ ...secret, default: 'https://hackatime.hackclub.com', url: true }),
+      HACKATIME_MIN_MINUTES: envField.number({ ...secret, default: 30, int: true, gte: 0 }),
+
+      // Ari (Hack Club's review platform). Leave unset to keep
+      // submissions in Advent without sending them for review.
+      ARI_PROGRAM_ID: envField.string({ ...secret, optional: true }),
+      ARI_SIGNING_SECRET: envField.string({ ...secret, optional: true }),
+      ARI_WEBHOOK_SECRET: envField.string({ ...secret, optional: true }),
+
+      // S3-compatible bucket for screenshots (Cloudflare R2, MinIO...)
+      S3_ENDPOINT: envField.string({ ...secret, optional: true, url: true }),
+      S3_REGION: envField.string({ ...secret, default: 'auto' }),
+      S3_BUCKET: envField.string({ ...secret, optional: true }),
+      S3_ACCESS_KEY_ID: envField.string({ ...secret, optional: true }),
+      S3_SECRET_ACCESS_KEY: envField.string({ ...secret, optional: true }),
+      // public address of the bucket, e.g. https://cdn.example.com
+      S3_PUBLIC_URL: envField.string({ ...secret, optional: true, url: true }),
+    },
+  },
 });

@@ -1,0 +1,15 @@
+# Local services for development: `docker compose up -d`
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: advent
+      POSTGRES_PASSWORD: advent
+      POSTGRES_DB: advent
+    ports:
+      - "5433:5432"
+    volumes:
+      - db:/var/lib/postgresql/data
+
+volumes:
+  db:

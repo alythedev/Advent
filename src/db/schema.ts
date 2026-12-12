@@ -1,0 +1,117 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  date,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+const timestamps = {
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+};
+
+/** Someone who signed in with Hack Club Auth. */
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /** Hack Club Auth's public ID ("ident!...") */
+  hcaId: text('hca_id').notNull().unique(),
+  slackId: text('slack_id'),
+  email: text('email'),
+  name: text('name'),
+  /** IANA time zone, e.g. "Europe/London". Missions open at local midnight
+   *  here, so it's set once at sign-up and only admins change it. */
+  timezone: text('timezone').notNull(),
+  /** from Hack Club Auth's verification_status scope */
+  verificationStatus: text('verification_status'),
+  yswsEligible: boolean('ysws_eligible').notNull().default(false),
+  bannedAt: timestamp('banned_at', { withTimezone: true }),
+  ...timestamps,
+});
+
+/** A signed-in browser. The cookie holds a random token; only its SHA-256 is stored. */
+export const sessions = pgTable('sessions', {
+  id: text('id').primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One door of the calendar. Edited by admins at /admin/missions. */
+export const missions = pgTable('missions', {
+  day: integer('day').primaryKey(),
+  /** the calendar date it runs; it opens at local midnight that day */
+  date: date('date').notNull(),
+  title: text('title').notNull().default(''),
+  /** the guide, in Markdown */
+  guide: text('guide').notNull().default(''),
+  /** unpublished missions never open, even on their date */
+  published: boolean('published').notNull().default(false),
+  ...timestamps,
+});
+
+export const submissionStatus = pgEnum('submission_status', [
+  'in_review', // waiting for (or being) reviewed in Ari
+  'changes', // the reviewer asked for changes: it can be sent again
+  'approved',
+  'rejected',
+]);
+
+/** Someone's project for one day's mission. One per person per day. */
+export const submissions = pgTable(
+  'submissions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    day: integer('day')
+      .notNull()
+      .references(() => missions.day),
+    codeUrl: text('code_url').notNull(),
+    demoUrl: text('demo_url').notNull(),
+    screenshotUrl: text('screenshot_url').notNull(),
+    description: text('description').notNull(),
+    hackatimeProjects: text('hackatime_projects')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** coding time in those projects inside the mission's window, at submit time */
+    hackatimeSeconds: integer('hackatime_seconds').notNull(),
+    /** the mission's 24 hours for this person (their local midnight to midnight) */
+    windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
+    windowEnd: timestamp('window_end', { withTimezone: true }).notNull(),
+    status: submissionStatus('status').notNull().default('in_review'),
+    /** Ari's ID for this submission, once it was sent */
+    ariId: text('ari_id'),
+    /** why it couldn't be sent to Ari, if it couldn't */
+    ariError: text('ari_error'),
+    /** the reviewer's note to the participant */
+    reviewNote: text('review_note'),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }).notNull().defaultNow(),
+    ...timestamps,
+  },
+  (t) => [unique('submissions_user_day').on(t.userId, t.day)],
+);
+
+/** Ari webhook deliveries already handled, so a resend isn't applied twice. */
+export const ariDeliveries = pgTable('ari_deliveries', {
+  deliveryId: text('delivery_id').primaryKey(),
+  event: text('event').notNull(),
+  receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type User = typeof users.$inferSelect;
+export type Mission = typeof missions.$inferSelect;
+export type Submission = typeof submissions.$inferSelect;
