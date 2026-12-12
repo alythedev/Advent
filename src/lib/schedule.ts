@@ -1,0 +1,69 @@
+// When each mission is open for one person: from midnight to midnight
+// on the mission's date, in that person's own time zone.
+
+/** Program dates and length. Missions are seeded with these dates; admins
+ *  can change each one at /admin/missions. */
+export const TOTAL_DAYS = 10;
+export const FIRST_DATE = '2026-12-15';
+
+/** "2026-12-15" + 2 days = "2026-12-17" */
+export function addDays(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export function isValidTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** How far ahead of UTC the zone's clocks are at that instant, in ms. */
+function offsetAt(instant: number, timeZone: string): number {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    })
+      .formatToParts(new Date(instant))
+      .map((p) => [p.type, p.value]),
+  );
+  const asUtc = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
+  return asUtc - Math.floor(instant / 1000) * 1000;
+}
+
+/** The instant the clocks in `timeZone` read 00:00 on `isoDate`. */
+export function localMidnight(isoDate: string, timeZone: string): Date {
+  const naive = Date.parse(`${isoDate}T00:00:00Z`);
+  let guess = naive - offsetAt(naive, timeZone);
+  // once more, in case a clock change sits between the two
+  guess = naive - offsetAt(guess, timeZone);
+  return new Date(guess);
+}
+
+export interface MissionWindow {
+  start: Date;
+  end: Date;
+}
+
+/** A mission's 24 hours (well, one local day) for someone in `timeZone`. */
+export function missionWindow(isoDate: string, timeZone: string): MissionWindow {
+  return {
+    start: localMidnight(isoDate, timeZone),
+    end: localMidnight(addDays(isoDate, 1), timeZone),
+  };
+}
+
+export type WindowState = 'upcoming' | 'open' | 'closed';
+
+export function windowState(w: MissionWindow, now = new Date()): WindowState {
+  if (now < w.start) return 'upcoming';
+  if (now >= w.end) return 'closed';
+  return 'open';
+}

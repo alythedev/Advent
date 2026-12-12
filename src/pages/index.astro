@@ -159,9 +159,10 @@ import '../styles/style.css';
       <p class="hero-tagline"><span class="tag-line"><span class="big">10</span> days till Haxmas,</span><span class="tag-line">&nbsp;&nbsp;&nbsp;10 daily missions!</span></p>
     </div>
 
-    <!-- email sign-up (not hooked up yet: it does nothing when submitted).
+    <!-- email sign-up: starts signing in with Hack Club Auth (src/pages/auth/login.ts),
+         sending the email and the browser's time zone (filled in by landing.ts).
          The little icons peek out from behind the bar. -->
-    <form class="signup" data-scroll="0.15" data-max="40" onsubmit="return false">
+    <form class="signup" data-scroll="0.15" data-max="40" action="/auth/login" method="get">
       <!-- speech bubble above the sign-up. It shows one message at a time
            and cycles through them (script.js). Add or remove
            <div class="bubble-msg"> blocks to change the messages. -->
@@ -182,7 +183,8 @@ import '../styles/style.css';
         <li><img src="/assets/present-240.webp" alt=""></li>
       </ul>
       <div class="signup-bar">
-        <input type="email" placeholder="your@email.com" aria-label="Your email">
+        <input type="email" name="email" placeholder="your@email.com" aria-label="Your email">
+        <input type="hidden" name="tz">
         <button type="submit">Get started! &gt;</button>
       </div>
     </form>

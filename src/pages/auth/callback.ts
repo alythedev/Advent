@@ -1,0 +1,42 @@
+// Hack Club Auth sends people back here after they sign in.
+import type { APIRoute } from 'astro';
+import { db, users } from '../../db';
+import { exchangeCode, fetchIdentity } from '../../lib/hca';
+import { startSession } from '../../lib/session';
+
+export const prerender = false;
+
+export const GET: APIRoute = async ({ url, cookies, redirect }) => {
+  const state = cookies.get('advent_oauth_state')?.value;
+  const timezone = cookies.get('advent_tz')?.value ?? 'UTC';
+  cookies.delete('advent_oauth_state', { path: '/auth' });
+  cookies.delete('advent_tz', { path: '/auth' });
+
+  const code = url.searchParams.get('code');
+  if (!code || !state || url.searchParams.get('state') !== state) {
+    return new Response('That sign-in link expired. Go back and try again.', { status: 400 });
+  }
+
+  const accessToken = await exchangeCode({
+    code,
+    redirectUri: new URL('/auth/callback', url).toString(),
+  });
+  const identity = await fetchIdentity(accessToken);
+
+  const details = {
+    slackId: identity.slack_id ?? null,
+    email: identity.primary_email ?? null,
+    name: [identity.first_name, identity.last_name].filter(Boolean).join(' ') || null,
+    verificationStatus: identity.verification_status ?? null,
+    yswsEligible: identity.ysws_eligible === true,
+  };
+  const [user] = await db
+    .insert(users)
+    // the time zone is only set the first time: it decides when missions open
+    .values({ hcaId: identity.id, timezone, ...details })
+    .onConflictDoUpdate({ target: users.hcaId, set: details })
+    .returning();
+
+  await startSession(cookies, user!.id);
+  return redirect('/app/');
+};

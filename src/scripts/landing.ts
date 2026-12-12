@@ -650,3 +650,10 @@ document.querySelectorAll<HTMLElement>('.makers li').forEach((person) => {
 
   setTimeout(next, 600);  // first pop-in, shortly after the page loads
 })();
+
+// =====================================================
+// Sign-up form: send the browser's time zone along, so each mission
+// opens at the participant's own midnight.
+// =====================================================
+const tzField = document.querySelector<HTMLInputElement>('.signup input[name="tz"]');
+if (tzField) tzField.value = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';

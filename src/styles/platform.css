@@ -542,6 +542,14 @@ body.platform {
   text-decoration: none;
 }
 
+/* it's a button (signing out is a form, so other sites can't do it for you),
+   made to look like the link it was */
+button.profile-logout {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
 .profile-logout:hover { text-decoration: underline; }
 
 /* =====================================================

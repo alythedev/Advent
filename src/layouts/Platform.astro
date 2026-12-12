@@ -14,11 +14,17 @@ interface Props {
   /** how many days this user has completed, and out of how many */
   daysComplete: number;
   totalDays: number;
-  /** the signed-in user */
-  user: { name: string; avatar: string };
 }
 
-const { title, current, daysComplete, totalDays, user } = Astro.props;
+const { title, current, daysComplete, totalDays } = Astro.props;
+
+// the signed-in user (platform pages always have one: see src/middleware.ts)
+const me = Astro.locals.user!;
+const user = {
+  name: me.name?.split(' ')[0] || 'you',
+  // their Slack photo, through Cachet
+  avatar: me.slackId ? `https://cachet.dunkirk.sh/users/${me.slackId}/r` : '/assets/snowman-240.webp',
+};
 
 const menu = [
   { id: 'calendar', label: 'Calendar', href: '/app/' },
@@ -161,7 +167,9 @@ const menu = [
             <path d="M67.3101 250.652C73.5414 250.263 71.8859 252.671 77.2581 254.532C88.6212 258.469 91.8788 275.257 79.38 279.988C76.9183 280.92 75.2484 279.927 73.1418 278.825C68.8385 283.038 63.0736 285.529 58.018 280.709C56.1063 278.896 55.0606 276.352 55.1432 273.719C55.258 270.124 56.9486 268.013 59.3288 265.663C60.1434 261.527 60.3804 259.812 60.639 255.58C63.1572 253.924 65.0853 252.738 67.3101 250.652Z" fill="#FEFEFE"/>
           </g>
         </svg>
-        <a class="profile-logout" href="#">Log out</a>
+        <form method="post" action="/auth/logout">
+          <button class="profile-logout" type="submit">Log out</button>
+        </form>
       </div>
     </aside>
 
