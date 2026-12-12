@@ -47,6 +47,18 @@
     <!-- email sign-up (not hooked up yet: it does nothing when submitted).
          The little icons peek out from behind the bar. -->
     <form class="signup" data-scroll="0.15" data-max="40" onsubmit="return false">
+      <!-- speech bubble above the sign-up. It shows one message at a time
+           and cycles through them (script.js). Add or remove
+           <div class="bubble-msg"> blocks to change the messages. -->
+      <div class="signup-bubble" aria-hidden="true">
+        <div class="bubble-msg">
+          <span class="bubble-big">17</span>
+          <p>other teens already joined,<br>you should too!</p>
+        </div>
+        <div class="bubble-msg">
+          <p>Did you know Advent is running<br>from Dec 15 to 24?</p>
+        </div>
+      </div>
       <ul class="signup-icons" aria-hidden="true">
         <li><img src="assets/bauble.webp" alt=""></li>
         <li><img src="assets/tree.webp" alt=""></li>
@@ -78,6 +90,8 @@
             <p>The more daily missions you complete, the more prizes you&rsquo;ll be able
                to pick from a pool of prizes at the end! Complete all 10 days, and
                you&rsquo;ll get a <em>super cool</em> bonus reward!</p>
+            <span class="tag tag-bottom">You can start at any point, doing <i>all</i> 10 days is optional!</span>
+
           </div>
         </div>
 
@@ -253,12 +267,12 @@
         <p>If you've already made projects similar to a day's mission, you don't have to follow the guide! Instead, make a custom project that fits the mission!</p>
       </div>
       <div class="faq-box">
+        <h3><i>Can I join at any time?</i></h3>
+        <p>Yes! Even if you missed previous days, you can start with today's mission/guide and continue until Advent ends on December 24!</p>
+      </div>
+      <div class="faq-box">
         <h3><i>Is this double-dippable?</i></h3>
         <p>Nope, you can't submit your shipped Advent projects to other Hack Club programs for more prizes.</p>
-      </div>
-            <div class="faq-box">
-        <h3><i>When does this end?</i></h3>
-        <p>December 25, 2026!</p>
       </div>
 
     </div>

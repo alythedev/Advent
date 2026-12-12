@@ -45,8 +45,11 @@ function updateScales() {
   // that overlaps it, minus a small gap. offsetTop/offsetHeight ignore the
   // drift itself, so this is measured from the element's resting spot.
   const edge = tornBelow ? -parseFloat(getComputedStyle(tornBelow).marginTop) || 0 : 0;
-  room = scrollers.map((el) =>
-    Math.max(0, h - edge - (el.offsetTop + el.offsetHeight) - 8));
+  // the gap to keep above the edge is --drift-gap in style.css
+  room = scrollers.map((el) => {
+    const gap = parseFloat(getComputedStyle(el).getPropertyValue('--drift-gap')) || 8;
+    return Math.max(0, h - edge - (el.offsetTop + el.offsetHeight) - gap);
+  });
 
   scales = layers.map((layer) => {
     if (reduceMotion) return 1;
@@ -425,4 +428,31 @@ document.querySelectorAll('.makers li').forEach((person) => {
   }).observe(hero);
   resize();
   start();
+})();
+
+
+// Speech bubble above the sign-up: shows one message, pops it away,
+// then pops back with the next one. Times are in milliseconds.
+(function bubbleMessages() {
+  const bubble = document.querySelector('.signup-bubble');
+  if (!bubble) return;
+  const messages = [...bubble.querySelectorAll('.bubble-msg')];
+  const SHOW = 6000;   // how long each message stays
+  const HIDDEN = 600; // how long the bubble is gone between messages
+  const FADE = 400;    // matches the transition in style.css
+  let i = 0;
+
+  function next() {
+    messages.forEach((m, k) => { m.hidden = k !== i; });
+    bubble.classList.add('show');
+    setTimeout(() => {
+      bubble.classList.remove('show');
+      setTimeout(() => {
+        i = (i + 1) % messages.length;
+        next();
+      }, FADE + HIDDEN);
+    }, SHOW);
+  }
+
+  setTimeout(next, 600);  // first pop-in, shortly after the page loads
 })();

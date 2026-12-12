@@ -351,6 +351,99 @@ h1, h2, h3 {
   text-decoration: underline;
 }
 
+/* ----- Speech bubble above the sign-up -----
+   It sits inside the sign-up, so it moves down with it when scrolling.
+   script.js shows one message at a time: the bubble pops in, stays,
+   pops out, then comes back with the next message. */
+.signup-bubble {
+  position: absolute;
+  right: 1.5cqw;
+  bottom: calc(100% + 7cqw);   /* height above the bar */
+  padding: 0.8cqw 1.6cqw 0.9cqw 1.3cqw;
+  background: #e8dcde;
+  border: 0.3cqw solid #c83f34;
+  border-radius: 1.2cqw;
+  z-index: 6;
+  pointer-events: none;
+  /* hidden until script.js adds "show" */
+  opacity: 0;
+  scale: 0.8;
+  /* grows and shrinks from the bottom, around the tail.
+     80% = across from the left; "bottom" keeps the bottom edge in place */
+  transform-origin: 80% bottom;
+  /* leaving: a smooth shrink + fade (no bounce) */
+  transition:
+    opacity 0.6s ease,
+    scale 0.6s ease-in;
+  animation: bubble-float 3.2s ease-in-out infinite;
+}
+
+.signup-bubble.show {
+  opacity: 1;
+  scale: 1;
+  /* arriving: fade in + a little bounce */
+  transition:
+    opacity 0.6s ease,
+    scale 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);  /* slight overshoot = pop */
+}
+
+/* gentle float up and down. Change 3.2s above for speed. */
+@keyframes bubble-float {
+  0%, 100% { translate: 0 0; }
+  50%      { translate: 0 -0.6cqw; }
+}
+
+/* the tail, pointing down at the icons. It starts exactly at the inside
+   edge of the bubble's border: its pink fill covers that bit of border and
+   its outline (same thickness as the border) joins the border cleanly.
+   right: how far it sits from the bubble's right edge.
+   The outline thickness is set inside the picture: stroke-width='6' here
+   matches the 0.3cqw border (if you change one, change the other). */
+.signup-bubble::after {
+  content: "";
+  position: absolute;
+  right: 3.5cqw;
+  top: calc(100% - 0.2cqw);   /* starts a hair inside the bubble (see below) */
+  width: 2.4cqw;
+  height: 2.8cqw;
+  /* the pink rect at the top reaches up into the bubble, so no thin line of
+     border can peek through where the tail meets the bubble */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -4 48 56'%3E%3Crect x='6.5' y='-4' width='35' height='7' fill='%23e8dcde'/%3E%3Cpath d='M3,0 L9,47 L45,0' fill='%23e8dcde' stroke='%23c83f34' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+
+/* one message (only the current one is shown) */
+.bubble-msg {
+  display: flex;
+  align-items: center;
+  gap: 0.8cqw;
+}
+.bubble-msg[hidden] { display: none; }
+
+/* the big number */
+.bubble-big {
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: 3.6cqw;
+  font-weight: 700;
+  line-height: 1;
+  color: #c83f34;
+}
+
+.bubble-msg p {
+  margin: 0;
+  font-size: 1.25cqw;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #c83f34;
+  white-space: nowrap;   /* only breaks where the <br> is */
+}
+
+/* people who've turned off animations: no float or pop, just a fade */
+@media (prefers-reduced-motion: reduce) {
+  .signup-bubble,
+  .signup-bubble.show { animation: none; scale: 1; transition: opacity 0.6s ease; }
+}
+
 /* ----- Phones & narrow screens (700px wide or less) -----
    The hero gets taller (portrait), so the art is cropped to its middle,
    and the logo, flag and sign-up get bigger so they're readable and
@@ -359,7 +452,7 @@ h1, h2, h3 {
   .hero {
     /* !important because script.js sets the shape from the art.
        4 / 5 = a bit taller than wide. 1 / 1 = square (shows more art). */
-    aspect-ratio: 4 / 5 !important;
+    aspect-ratio: 4 / 6 !important;  /* tall enough for the speech bubble */
   }
 
   /* show the LEFT side of the art (the right side is cropped off).
@@ -377,7 +470,7 @@ h1, h2, h3 {
   .hero-title {
     width: 68cqw;
     left: calc(50% - 34cqw);   /* half of the width, so it's centred */
-    top: 20cqw;
+    top: 14cqw;
     scale: 1;
   }
 
@@ -407,6 +500,30 @@ h1, h2, h3 {
   .signup-icons li              { width: min(16cqw, 72px); margin-left: max(-8cqw, -36px); }
   .signup-icons li:nth-child(4) { width: min(17.5cqw, 78px); }
   .signup-icons li:hover img    { translate: 0 -10px; }
+
+  /* speech bubble: px sizes on phones */
+  .signup-bubble {
+    right: 8px;
+    bottom: calc(100% + 68px);
+    padding: 7px 14px 8px 12px;
+    border-width: 2px;
+    border-radius: 12px;
+  }
+  /* phone tail: same shape, outline 4.4 = the 2px border at this size */
+  .signup-bubble::after {
+    right: 40px;
+    top: calc(100% - 1.83px);
+    width: 22px;
+    height: 25.67px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -4 48 56'%3E%3Crect x='6' y='-4' width='36' height='7' fill='%23e8dcde'/%3E%3Cpath d='M3,0 L9,47 L45,0' fill='%23e8dcde' stroke='%23c83f34' stroke-width='4.4' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+  .bubble-msg { gap: 8px; }
+  .bubble-big { font-size: 40px; }
+  .bubble-msg p { font-size: 14px; }
+  @keyframes bubble-float {
+    0%, 100% { translate: 0 0; }
+    50%      { translate: 0 -5px; }
+  }
 
   .signup-bar {
     gap: 6px;
