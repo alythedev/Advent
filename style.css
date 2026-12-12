@@ -83,15 +83,31 @@
 @font-face {
   font-family: 'Tarif';
   src: url('assets/fonts/Tarif-BookItalic.otf') format('opentype');
+  unicode-range: U+0100-1FFF, U+2070-20AB, U+20AD-2121, U+2123-218F, U+2200-10FFFF;
   font-weight: 350;
   font-style: italic;
+}
+@font-face {
+  font-family: 'Tarif';
+  src: url('assets/fonts/Tarif-BookItalic-latin.woff2') format('woff2');
+  font-weight: 350;
+  font-style: italic;
+  unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-21FF;
 }
 
 @font-face {
   font-family: 'Tarif';
   src: url('assets/fonts/Tarif-Regular.otf') format('opentype');
+  unicode-range: U+0100-1FFF, U+2070-20AB, U+20AD-2121, U+2123-218F, U+2200-10FFFF;
   font-weight: 400;
   font-style: normal;
+}
+@font-face {
+  font-family: 'Tarif';
+  src: url('assets/fonts/Tarif-Regular-latin.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-21FF;
 }
 
 @font-face {
@@ -103,7 +119,7 @@
 
 @font-face {
   font-family: 'Tarif';
-  src: url('assets/fonts/Tarif-MediumItalic.otf') format('opentype');
+  src: url('assets/fonts/Tarif-MediumItalic.woff2') format('woff2');
   font-weight: 500;
   font-style: italic;
 }
@@ -111,15 +127,31 @@
 @font-face {
   font-family: 'Tarif';
   src: url('assets/fonts/Tarif-Bold.otf') format('opentype');
+  unicode-range: U+0100-1FFF, U+2070-20AB, U+20AD-2121, U+2123-218F, U+2200-10FFFF;
   font-weight: 700;
   font-style: normal;
+}
+@font-face {
+  font-family: 'Tarif';
+  src: url('assets/fonts/Tarif-Bold-latin.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-21FF;
 }
 
 @font-face {
   font-family: 'Tarif';
   src: url('assets/fonts/Tarif-BoldItalic.otf') format('opentype');
+  unicode-range: U+0100-1FFF, U+2070-20AB, U+20AD-2121, U+2123-218F, U+2200-10FFFF;
   font-weight: 700;
   font-style: italic;
+}
+@font-face {
+  font-family: 'Tarif';
+  src: url('assets/fonts/Tarif-BoldItalic-latin.woff2') format('woff2');
+  font-weight: 700;
+  font-style: italic;
+  unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-21FF;
 }
 
 * { box-sizing: border-box; }
@@ -290,10 +322,10 @@ h1, h2, h3 {
    Matched by file name, so the order of the icons doesn't matter. */
 .signup-icons li  { pointer-events: none; }
 .signup-icons img { pointer-events: auto; }
-.signup-icons img[src$="bauble.webp"] { clip-path: polygon(58.5% 4.8%, 54.0% 5.5%, 51.5% 8.5%, 48.8% 9.2%, 46.0% 13.5%, 36.8% 15.8%, 30.5% 19.0%, 26.0% 22.5%, 18.5% 31.5%, 15.2% 38.2%, 13.2% 46.2%, 13.0% 55.0%, 14.0% 61.3%, 16.5% 68.2%, 20.2% 74.8%, 26.2% 81.2%, 31.8% 85.2%, 37.5% 88.0%, 46.8% 90.2%, 53.8% 90.2%, 61.0% 88.8%, 67.8% 86.0%, 73.8% 82.0%, 79.2% 76.5%, 82.8% 71.5%, 85.8% 65.0%, 87.5% 58.5%, 87.5% 44.5%, 85.5% 37.5%, 83.2% 32.8%, 80.0% 27.8%, 74.2% 21.8%, 64.0% 15.5%, 64.0% 12.5%, 62.5% 10.5%, 61.8% 6.8%); }
-.signup-icons img[src$="tree.webp"] { clip-path: polygon(41.5% 2.0%, 39.8% 2.5%, 37.2% 5.5%, 35.2% 9.8%, 35.0% 12.5%, 31.0% 14.5%, 29.0% 17.0%, 29.0% 19.8%, 30.2% 22.5%, 33.2% 25.2%, 33.2% 29.2%, 30.5% 35.8%, 25.0% 43.0%, 25.5% 45.8%, 30.2% 49.5%, 29.5% 55.2%, 25.8% 61.3%, 26.2% 64.2%, 30.2% 68.5%, 29.2% 76.5%, 26.0% 83.0%, 26.0% 84.5%, 29.5% 88.8%, 34.8% 91.5%, 41.8% 92.0%, 50.0% 91.2%, 52.0% 96.2%, 53.2% 97.2%, 56.0% 97.5%, 73.2% 91.0%, 74.8% 89.0%, 74.5% 82.8%, 85.2% 77.8%, 88.2% 75.0%, 91.2% 69.8%, 92.2% 64.0%, 90.8% 62.0%, 85.0% 58.5%, 81.0% 54.0%, 79.5% 51.5%, 79.5% 47.2%, 78.8% 45.8%, 73.8% 43.0%, 70.5% 40.0%, 70.5% 36.2%, 71.8% 33.0%, 71.2% 29.8%, 62.3% 24.8%, 56.2% 19.2%, 56.5% 12.2%, 55.2% 9.0%, 53.5% 7.5%, 48.0% 7.5%, 44.2% 2.5%); }
-.signup-icons img[src$="cookie.webp"] { clip-path: polygon(92.0% 34.5%, 89.5% 32.2%, 85.8% 30.8%, 72.0% 29.0%, 68.0% 14.2%, 66.5% 11.2%, 63.2% 9.2%, 60.5% 9.5%, 58.5% 10.8%, 37.8% 30.0%, 27.8% 30.5%, 14.0% 32.8%, 11.8% 35.5%, 12.2% 41.5%, 14.8% 48.5%, 20.5% 58.0%, 20.5% 61.5%, 14.0% 77.2%, 13.2% 80.5%, 14.0% 84.0%, 15.5% 85.8%, 17.2% 86.2%, 24.8% 85.2%, 33.2% 81.5%, 41.8% 75.5%, 45.5% 75.5%, 58.2% 84.8%, 62.3% 84.8%, 65.2% 78.5%, 65.2% 73.2%, 68.8% 72.8%, 70.8% 70.8%, 73.8% 70.2%, 75.0% 68.5%, 74.2% 59.8%, 83.0% 53.5%, 89.8% 45.8%, 92.5% 38.5%); }
-.signup-icons img[src$="present.webp"] { clip-path: polygon(66.8% 5.2%, 60.8% 5.8%, 55.5% 7.8%, 49.0% 14.2%, 41.8% 14.5%, 35.2% 12.2%, 30.0% 12.5%, 24.0% 14.2%, 21.5% 17.2%, 21.5% 26.5%, 14.0% 29.0%, 11.8% 31.8%, 11.8% 36.5%, 14.2% 48.2%, 17.8% 53.5%, 23.8% 82.5%, 25.8% 87.0%, 29.8% 90.2%, 34.5% 90.2%, 84.5% 79.2%, 88.8% 77.8%, 91.0% 74.8%, 90.8% 68.0%, 85.2% 43.0%, 85.2% 38.5%, 86.8% 35.2%, 86.8% 33.2%, 84.0% 20.8%, 82.5% 17.8%, 79.2% 15.2%, 72.5% 15.2%, 69.2% 8.0%); }
+.signup-icons img[src$="bauble-240.webp"] { clip-path: polygon(58.5% 4.8%, 54.0% 5.5%, 51.5% 8.5%, 48.8% 9.2%, 46.0% 13.5%, 36.8% 15.8%, 30.5% 19.0%, 26.0% 22.5%, 18.5% 31.5%, 15.2% 38.2%, 13.2% 46.2%, 13.0% 55.0%, 14.0% 61.3%, 16.5% 68.2%, 20.2% 74.8%, 26.2% 81.2%, 31.8% 85.2%, 37.5% 88.0%, 46.8% 90.2%, 53.8% 90.2%, 61.0% 88.8%, 67.8% 86.0%, 73.8% 82.0%, 79.2% 76.5%, 82.8% 71.5%, 85.8% 65.0%, 87.5% 58.5%, 87.5% 44.5%, 85.5% 37.5%, 83.2% 32.8%, 80.0% 27.8%, 74.2% 21.8%, 64.0% 15.5%, 64.0% 12.5%, 62.5% 10.5%, 61.8% 6.8%); }
+.signup-icons img[src$="tree-240.webp"] { clip-path: polygon(41.5% 2.0%, 39.8% 2.5%, 37.2% 5.5%, 35.2% 9.8%, 35.0% 12.5%, 31.0% 14.5%, 29.0% 17.0%, 29.0% 19.8%, 30.2% 22.5%, 33.2% 25.2%, 33.2% 29.2%, 30.5% 35.8%, 25.0% 43.0%, 25.5% 45.8%, 30.2% 49.5%, 29.5% 55.2%, 25.8% 61.3%, 26.2% 64.2%, 30.2% 68.5%, 29.2% 76.5%, 26.0% 83.0%, 26.0% 84.5%, 29.5% 88.8%, 34.8% 91.5%, 41.8% 92.0%, 50.0% 91.2%, 52.0% 96.2%, 53.2% 97.2%, 56.0% 97.5%, 73.2% 91.0%, 74.8% 89.0%, 74.5% 82.8%, 85.2% 77.8%, 88.2% 75.0%, 91.2% 69.8%, 92.2% 64.0%, 90.8% 62.0%, 85.0% 58.5%, 81.0% 54.0%, 79.5% 51.5%, 79.5% 47.2%, 78.8% 45.8%, 73.8% 43.0%, 70.5% 40.0%, 70.5% 36.2%, 71.8% 33.0%, 71.2% 29.8%, 62.3% 24.8%, 56.2% 19.2%, 56.5% 12.2%, 55.2% 9.0%, 53.5% 7.5%, 48.0% 7.5%, 44.2% 2.5%); }
+.signup-icons img[src$="cookie-240.webp"] { clip-path: polygon(92.0% 34.5%, 89.5% 32.2%, 85.8% 30.8%, 72.0% 29.0%, 68.0% 14.2%, 66.5% 11.2%, 63.2% 9.2%, 60.5% 9.5%, 58.5% 10.8%, 37.8% 30.0%, 27.8% 30.5%, 14.0% 32.8%, 11.8% 35.5%, 12.2% 41.5%, 14.8% 48.5%, 20.5% 58.0%, 20.5% 61.5%, 14.0% 77.2%, 13.2% 80.5%, 14.0% 84.0%, 15.5% 85.8%, 17.2% 86.2%, 24.8% 85.2%, 33.2% 81.5%, 41.8% 75.5%, 45.5% 75.5%, 58.2% 84.8%, 62.3% 84.8%, 65.2% 78.5%, 65.2% 73.2%, 68.8% 72.8%, 70.8% 70.8%, 73.8% 70.2%, 75.0% 68.5%, 74.2% 59.8%, 83.0% 53.5%, 89.8% 45.8%, 92.5% 38.5%); }
+.signup-icons img[src$="present-240.webp"] { clip-path: polygon(66.8% 5.2%, 60.8% 5.8%, 55.5% 7.8%, 49.0% 14.2%, 41.8% 14.5%, 35.2% 12.2%, 30.0% 12.5%, 24.0% 14.2%, 21.5% 17.2%, 21.5% 26.5%, 14.0% 29.0%, 11.8% 31.8%, 11.8% 36.5%, 14.2% 48.2%, 17.8% 53.5%, 23.8% 82.5%, 25.8% 87.0%, 29.8% 90.2%, 34.5% 90.2%, 84.5% 79.2%, 88.8% 77.8%, 91.0% 74.8%, 90.8% 68.0%, 85.2% 43.0%, 85.2% 38.5%, 86.8% 35.2%, 86.8% 33.2%, 84.0% 20.8%, 82.5% 17.8%, 79.2% 15.2%, 72.5% 15.2%, 69.2% 8.0%); }
 
 /* the pill-shaped bar */
 .signup-bar {
@@ -881,7 +913,7 @@ h1, h2, h3 {
 @media (min-width: 800px) {
   .garland { background-image: url("assets/divider-2400.webp"); }
 }
-@media (min-width: 1200px) and (min-resolution: 1.5dppx) {
+@media (min-width: 1800px) and (min-resolution: 1.5dppx) {
   .garland { background-image: url("assets/divider.webp"); }
 }
 
@@ -1065,24 +1097,60 @@ h1, h2, h3 {
   gap: 0px;
 }
 
-.tier-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  max-width: 290px;
-  display: grid;
-  gap: 8px;
-  translate: -18px 0;
-
+/* A perforated prize ticket, sized to its column. */
+.reward-ticket {
+  container-type: inline-size;
+  width: min(100%, 380px);
+  scroll-margin-top: 22vh;
+  rotate: -2deg;
+  filter: drop-shadow(0 6px 0 #19162a70);
 }
-
-.tier-list li {
-  border: 2px solid #3f3861;
-  border-radius: 15px;
-  padding: 6px 16px;
+.reward-ticket table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  background: #ffefd4;
+  color: #37243b;
   text-align: left;
-  font-weight: 400;
+  font-size: 5.4cqw;
+  line-height: 1;
+  mask: radial-gradient(circle at 0 50%, transparent 1cqw, black 1.15cqw) left / 51% 4cqw repeat-y,
+        radial-gradient(circle at 100% 50%, transparent 1cqw, black 1.15cqw) right / 51% 4cqw repeat-y;
+}
+.reward-ticket th:first-child {
+  width: 34%;
+  text-align: center;
+  border-right: .45cqw dashed #bb715875;
+}
+.reward-ticket thead th {
+  height: 10cqw;
+  font-size: 3.6cqw;
+  font-style: italic;
+  color: #823438;
+  border-bottom: .75cqw double #bb7158;
+}
+.reward-ticket th + * { padding-left: 4cqw; }
+.reward-ticket tbody th { color: #ab3034; font-size: 6.4cqw; }
+.reward-ticket td { position: relative; height: 13cqw; }
+.reward-ticket tbody tr + tr > * { border-top: 1px solid #b2604438; }
+.reward-ticket tbody tr:last-child > * {
+  height: 16cqw;
+  background: #a62939;
+  color: #fff1cf;
+  font-weight: 700;
+  border-color: #ffdfac85;
+}
+.reward-ticket td svg {
+  position: absolute;
+  right: 2cqw;
+  top: 50%;
+  translate: 0 -50%;
+  width: 20cqw;
+  color: #b93239;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reward-ticket td svg { transition: transform .25s ease-out; }
+  .reward-ticket tr:hover svg { transform: translateY(-7%) rotate(5deg); }
 }
 
 /* phones: the prize pool fills the whole screen width (so the prizes
@@ -1105,14 +1173,14 @@ h1, h2, h3 {
     margin-top: 30px;
   }
 
-  .tier-list { translate: 0 0; }   /* centred (the desktop nudge is off) */
+
 
   /* "+ so much more to pick from!" moves above the stickers blob:
      the tiers box is opened up so its two parts can be ordered separately */
   .tiers { display: contents; }
   .curved-more { order: -1; justify-self: center; margin-top: 10px; }
   .bonus       { order: 0; }
-  .tier-list   { order: 1; justify-self: center; margin-top: 45px; }  /* room for the curved bonus text */
+  .reward-ticket { order: 1; justify-self: center; margin-top: 45px; }  /* room for the curved bonus text */
 }
 
 /* =====================================================
@@ -1155,7 +1223,7 @@ h1, h2, h3 {
 @media (min-width: 800px) {
   .sleigh::after { background-image: url("assets/reindeerrrr-2400.webp"); }
 }
-@media (min-width: 1200px) and (min-resolution: 1.5dppx) {
+@media (min-width: 1800px) and (min-resolution: 1.5dppx) {
   .sleigh::after { background-image: url("assets/reindeerrrr.webp"); }
 }
 
@@ -1379,3 +1447,57 @@ h1, h2, h3 {
   .footer-links { justify-content: center; }
   .footer-logo { margin-top: 0px; }  /* space above the logo */
 }
+
+/* Reserve the final layout until the entrance starts. */
+.entering .hero-title,
+.entering .signup:not(:focus-within) {
+  opacity: 0;
+}
+
+/* A four-point reflection on the gold star. */
+.star-glint {
+  position: absolute;
+  width: 16%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: #fffbea;
+  clip-path: polygon(50% 0, 57% 41%, 100% 50%, 57% 59%,
+                     50% 100%, 43% 59%, 0 50%, 43% 41%);
+  pointer-events: none;
+}
+
+.hero-logo { position: relative; }
+.hero-logo svg { display: block; width: 100%; height: auto; }
+.logo-cap, .logo-star, .logo-parcels { transform-box: fill-box; }
+.logo-cap { transform-origin: 78% 56%; }
+.logo-star { transform-origin: 18% 90%; }
+.logo-parcels { transform-origin: 50% 90%; }
+.star-glint { left: 62%; top: 30%; }
+.tag-line { display: block; transform-origin: left center; }
+.tag-line .big { display: inline-block; }
+
+
+/* Let the hat lift above the SVG during the first bounce. */
+.hero-logo svg { overflow: visible; }
+.gift-touch {
+  position: absolute;
+  left: 40%;
+  top: 70%;
+  width: 53%;
+  height: 18%;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.gift-touch:focus-visible { outline: 2px solid #143370; }
+
+/* Keep offscreen art out of the hero's initial download queue. The
+   calendar background stays in flow to preserve the page layout. */
+.entering .door img,
+.entering .box-8 img,
+.entering .pool-item { display: none; }
+.entering .garland,
+.entering .sleigh::after { background-image: none; }

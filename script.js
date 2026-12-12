@@ -3,6 +3,7 @@
 // =====================================================
 
 const hero = document.querySelector('.hero');
+const title = hero.querySelector('.hero-title');
 const layers = [...hero.querySelectorAll('.layer')];
 // anything else in the hero with data-scroll (e.g. the sign-up bar) also
 // lags behind while scrolling, like the layers. No mouse movement.
@@ -13,7 +14,152 @@ let room = scrollers.map(() => Infinity);
 const tornBelow = document.querySelector('.torn-top');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// Reveal the lettering in pen order, then leave the original paths unmasked.
+function animateLogo(logo, play, pose, out) {
+  const ink = logo.querySelector('.logo-ink');
+  ink.setAttribute('mask', 'url(#pen)');
+  const strokes = [...logo.querySelectorAll('[data-start]')];
+  let inkEnd = 0;
+  strokes.forEach(stroke => {
+    const delay = Number(stroke.dataset.start);
+    const duration = Number(stroke.dataset.time);
+    inkEnd = Math.max(inkEnd, delay + duration);
+    const length = Math.ceil(stroke.getTotalLength()) + 2;
+    stroke.style.strokeDasharray = length;
+    play(stroke, [{strokeDashoffset: length}, {strokeDashoffset: 0}], {
+      delay, duration,
+      easing: stroke.dataset.easing || 'linear',
+      fill: 'both'
+    });
+  });
+  // Clear any subpixel gaps in the trace once the flourish finishes.
+  play(logo.querySelector('.ink-finish'), [{opacity:0}, {opacity:1}], {delay: inkEnd, duration: 35, fill:'forwards'});
+
+  play(logo.querySelector('.logo-star'), [pose(0,0,-32,out), pose(.6,1.09,4,'ease-in-out'), pose(1,1,0,'linear')],
+    {delay: 85, duration: 390, fill:'backwards'});
+
+  play(logo.querySelector('.logo-cap'), [
+    {transform:'translateY(-36%) rotate(14deg)', opacity:0, easing:'cubic-bezier(.3,0,.6,1)'},
+    {transform:'translateY(4%) rotate(-6deg) scale(1.04,.92)', opacity:1, offset:.38, easing:out},
+    {transform:'translateY(-9%) rotate(5deg) scale(.98,1.04)', offset:.59, easing:'ease-in'},
+    {transform:'translateY(1.5%) rotate(-2deg) scale(1.01,.98)', offset:.77, easing:out},
+    {transform:'translateY(-1.5%) rotate(1deg)', offset:.88, easing:'ease-in-out'},
+    {transform:'none'}
+  ], {duration: 620, delay: 25, fill:'backwards'});
+
+  play(logo.querySelector('.logo-parcels'), [
+    {opacity:0, transform:'translateY(30%) scale(.86)', easing:out},
+    {opacity:1, transform:'translateY(-5%) scale(1.03)', offset:.62, easing:'ease-in-out'},
+    {transform:'none'}
+  ], {delay: 235, duration: 310, fill:'backwards'});
+
+  const glint = document.createElement('span');
+  glint.className = 'star-glint';
+  logo.append(glint);
+  play(glint, [pose(0,0,-45,out), pose(.45,1,0,'ease-in'), pose(1,0,45,'linear')],
+    {delay: 290, duration: 340, fill:'both'});
+  return () => {
+    ink.removeAttribute('mask');
+    glint.remove();
+  };
+}
+
+// Measure the glide in viewport pixels, leaving the title’s CSS scale intact.
+async function enterLogo() {
+  const root = document.documentElement;
+
+  const logo = title.querySelector('.hero-logo');
+  const signup = hero.querySelector('.signup');
+  if (!root.classList.contains('entering')) return;
+  root.classList.remove('entering');
+  if (scrollY || signup.matches(':focus-within')) return;
+
+  const box = logo.getBoundingClientRect();
+  const x = innerWidth / 2 - box.left - box.width / 2;
+  const y = Math.min(innerHeight, hero.clientHeight) / 2 - box.top - box.height / 2;
+  const zoom = Math.min(1.65, innerWidth * .89 / box.width, innerHeight * .85 / box.height);
+  if (zoom <= 1) return;
+
+  const duration = 1150;
+  const center = `${x}px ${y}px`;
+  const glide = 'cubic-bezier(.65,0,.15,1)';
+  const out = 'cubic-bezier(.18,.8,.25,1)';
+  const animations = [];
+  function play(element, frames, options = {}) {
+    animations.push(element.animate(frames, { duration, ...options }));
+  }
+
+  play(title, [
+    { translate: center, opacity: 0, easing: out },
+    { translate: center, opacity: 1, offset: .14 },
+    { translate: center, offset: .38, easing: glide },
+    { translate: '0px 0px' }
+  ]);
+  const pose = (offset, scale, angle, easing) => ({
+    offset, transform: `rotate(${angle}deg) scale(${scale})`, easing
+  });
+  play(logo, [
+    pose(0, zoom * .93, 0, out),
+    pose(.38, zoom, 0, glide),
+    pose(1, 1, 0, 'linear')
+  ]);
+
+  const restore = animateLogo(logo, play, pose, out);
+  play(signup, [{opacity:0, transform:'translateY(12px)'}, {opacity:1, transform:'none'}],
+    {delay: duration * .48, duration: 290, easing: out, fill:'backwards'});
+  const start = duration * .77;
+  title.querySelectorAll('.tag-line').forEach((line, i) => {
+    play(line, [
+      {opacity:0, transform:'translate(-.35em, .48em) rotate(2deg)'},
+      {opacity:1, transform:'none'}
+    ], {delay: start + i * 95, duration: 315, easing: out, fill:'backwards'});
+  });
+  play(title.querySelector('.big'), [
+    pose(0,.74,-9,out), pose(.62,1.07,2,'ease-in-out'), pose(1,1,0,'linear')
+  ], {delay: start, duration: 325, fill:'backwards'});
+  const finish = () => animations.forEach(animation => animation.finish());
+  window.addEventListener('resize', finish);
+  signup.addEventListener('focusin', finish);
+  await Promise.allSettled(animations.map(animation => animation.finished));
+  restore();
+  animations.forEach(animation => animation.cancel());
+  window.removeEventListener('resize', finish);
+  signup.removeEventListener('focusin', finish);
+}
+
+async function waitForHero() {
+  clearTimeout(heroFallback);
+  const assets = [...hero.querySelectorAll('img')].map(image => image.decode());
+  for (const element of hero.querySelectorAll('.hero-tagline, .signup-bar input, .signup-bar button')) {
+    const style = getComputedStyle(element);
+    assets.push(document.fonts.load(`${style.fontStyle} ${style.fontWeight} 16px ${style.fontFamily}`));
+  }
+
+  // A failed asset shouldn't skip the others. All share one deadline.
+  let timer;
+  const timeout = new Promise(resolve => {
+    timer = setTimeout(resolve, Math.max(0, heroDeadline - performance.now()));
+  });
+  await Promise.race([Promise.allSettled(assets), timeout]);
+  clearTimeout(timer);
+}
+
+let playing = false;
+async function startIntro() {
+  if (reduceMotion) return;
+  playing = true;
+  try {
+    await waitForHero();
+    await enterLogo();
+  } finally {
+    playing = false;
+    document.documentElement.classList.remove('entering');
+  }
+}
+startIntro();
+
 // ---- Settings ----
+const TITLE_DEPTH = 3.5; // mouse only, just below the sky’s 4px
 const VERTICAL = 0.5; // up/down mouse movement, compared to left/right
 const SAFETY = 6;     // extra pixels of cover on each edge, just in case
 const EASE = 0.08;    // how quickly layers follow the mouse (0-1)
@@ -60,6 +206,12 @@ function updateScales() {
 
 // ---- Draw the layers in their current positions ----
 function render() {
+  // The title drifts less than the sky (4px). Keep transform separate
+  // from the entrance's translate so the glide lands without a jump.
+  const driftX = -currentX * TITLE_DEPTH;
+  const driftY = -((currentY + 1) / 2) * TITLE_DEPTH * VERTICAL;
+  title.style.transform = `translate3d(${driftX}px, ${driftY}px, 0)`;
+
   layers.forEach((layer, i) => {
     const depth = Number(layer.dataset.depth);
     const lag = Number(layer.dataset.scroll || 0);
@@ -111,6 +263,26 @@ layers.forEach((layer) => {
 new ResizeObserver(updateScales).observe(hero);
 
 if (!reduceMotion) {
+  // Keep the hit area stationary while the ribbon and boxes move.
+  const giftTouch = title.querySelector('.gift-touch');
+  const parcels = title.querySelector('.logo-parcels');
+  giftTouch.hidden = false;
+  function bounceGifts(event) {
+    if (playing || parcels.getAnimations().length) return;
+    const box = giftTouch.getBoundingClientRect();
+    const tilt = event.clientX > box.left + box.width / 2 ? -2 : 2;
+    parcels.animate([
+      { transform: 'none', easing: 'cubic-bezier(.2,.8,.3,1)' },
+      { transform: `translateY(-10%) rotate(${tilt}deg)`, offset: .38, easing: 'ease-in' },
+      { transform: 'scale(1.01,.97)', offset: .72, easing: 'ease-out' },
+      { transform: 'none' }
+    ], { duration: 380 });
+  }
+  giftTouch.addEventListener('pointerenter', event => {
+    if (event.pointerType === 'mouse') bounceGifts(event);
+  });
+  giftTouch.addEventListener('click', bounceGifts);
+
   hero.addEventListener('mousemove', (e) => {
     const rect = hero.getBoundingClientRect();
     targetX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
