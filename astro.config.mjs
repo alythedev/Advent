@@ -2,7 +2,7 @@
 import { defineConfig, envField } from 'astro/config';
 import node from '@astrojs/node';
 
-const secret = { context: 'server', access: 'secret' };
+const secret = /** @type {const} */ ({ context: 'server', access: 'secret' });
 
 // Pages are prerendered to plain HTML by default (the landing page).
 // Platform pages that need the signed-in user opt out with
@@ -30,7 +30,7 @@ export default defineConfig({
 
       // Hackatime: coding time needed inside a mission's 24 hours to submit
       HACKATIME_URL: envField.string({ ...secret, default: 'https://hackatime.hackclub.com', url: true }),
-      HACKATIME_MIN_MINUTES: envField.number({ ...secret, default: 30, int: true, gte: 0 }),
+      HACKATIME_MIN_MINUTES: envField.number({ ...secret, default: 30, int: true, min: 0 }),
 
       // Ari (Hack Club's review platform). Leave unset to keep
       // submissions in Advent without sending them for review.
