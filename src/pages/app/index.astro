@@ -48,18 +48,22 @@ const doors = missions.map((m) => {
 <script>
   // Openable doors: click (or Enter / Space) to open one. The door fades
   // away and the link to the day's mission behind it becomes clickable.
-  document.querySelectorAll<HTMLElement>('.door-today').forEach((door) => {
-    const prize = door.querySelector<HTMLAnchorElement>('.door-prize')!;
-    function open() {
-      if (door.classList.contains('opened')) return;
-      door.classList.add('opened');
-      door.removeAttribute('role');
-      door.removeAttribute('tabindex');
-      prize.tabIndex = 0;
-    }
-    door.addEventListener('click', open);
-    door.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+  // (astro:page-load = every time this page is shown, also after moving
+  // here from another platform page without a reload)
+  document.addEventListener('astro:page-load', () => {
+    document.querySelectorAll<HTMLElement>('.door-today').forEach((door) => {
+      const prize = door.querySelector<HTMLAnchorElement>('.door-prize')!;
+      function open() {
+        if (door.classList.contains('opened')) return;
+        door.classList.add('opened');
+        door.removeAttribute('role');
+        door.removeAttribute('tabindex');
+        prize.tabIndex = 0;
+      }
+      door.addEventListener('click', open);
+      door.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+      });
     });
   });
 </script>

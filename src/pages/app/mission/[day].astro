@@ -138,35 +138,38 @@ const fill = Astro.request.method === 'POST' ? null : submission;
 <script>
   // Screenshot: as soon as one is picked, upload it straight to storage
   // and put its address in the hidden field the form sends.
-  const form = document.querySelector<HTMLFormElement>('.submit-form');
-  const file = form?.querySelector<HTMLInputElement>('[data-screenshot]');
-  const hidden = form?.querySelector<HTMLInputElement>('[name="screenshotUrl"]');
-  const status = form?.querySelector<HTMLElement>('.upload-status');
-  const button = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
+  // (runs each time this page is shown: see astro:page-load)
+  document.addEventListener('astro:page-load', () => {
+    const form = document.querySelector<HTMLFormElement>('.submit-form');
+    const file = form?.querySelector<HTMLInputElement>('[data-screenshot]');
+    const hidden = form?.querySelector<HTMLInputElement>('[name="screenshotUrl"]');
+    const status = form?.querySelector<HTMLElement>('.upload-status');
+    const button = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
 
-  file?.addEventListener('change', async () => {
-    const picked = file.files?.[0];
-    if (!picked || !hidden || !status || !button) return;
-    button.disabled = true;
-    status.textContent = 'Uploading…';
-    try {
-      const res = await fetch('/api/uploads', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: picked.type, size: picked.size }),
-      });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error);
-      const put = await fetch(body.uploadUrl, { method: 'PUT', headers: { 'Content-Type': picked.type }, body: picked });
-      if (!put.ok) throw new Error("The upload didn't work. Try again.");
-      hidden.value = body.publicUrl;
-      status.textContent = 'Uploaded!';
-    } catch (e) {
-      hidden.value = '';
-      file.value = '';
-      status.textContent = e instanceof Error ? e.message : "The upload didn't work.";
-    } finally {
-      button.disabled = false;
-    }
+    file?.addEventListener('change', async () => {
+      const picked = file.files?.[0];
+      if (!picked || !hidden || !status || !button) return;
+      button.disabled = true;
+      status.textContent = 'Uploading…';
+      try {
+        const res = await fetch('/api/uploads', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: picked.type, size: picked.size }),
+        });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.error);
+        const put = await fetch(body.uploadUrl, { method: 'PUT', headers: { 'Content-Type': picked.type }, body: picked });
+        if (!put.ok) throw new Error("The upload didn't work. Try again.");
+        hidden.value = body.publicUrl;
+        status.textContent = 'Uploaded!';
+      } catch (e) {
+        hidden.value = '';
+        file.value = '';
+        status.textContent = e instanceof Error ? e.message : "The upload didn't work.";
+      } finally {
+        button.disabled = false;
+      }
+    });
   });
 </script>

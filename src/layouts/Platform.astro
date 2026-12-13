@@ -8,6 +8,8 @@ import '../styles/platform.css';
 import { and, count, eq } from 'drizzle-orm';
 import { db, submissions } from '../db';
 import { TOTAL_DAYS } from '../lib/schedule';
+import { getSetting, MUSIC_PLAYLIST } from '../lib/settings';
+import { ClientRouter } from 'astro:transitions';
 
 interface Props {
   /** the browser tab title, after "Advent: " */
@@ -34,6 +36,9 @@ const [approved] = await db
 const daysComplete = approved?.n ?? 0;
 const totalDays = TOTAL_DAYS;
 
+// the music player's YouTube playlist (set at /admin; empty = no music)
+const playlist = (await getSetting(MUSIC_PLAYLIST)) || null;
+
 const menu = [
   { id: 'calendar', label: 'Calendar', href: '/app/' },
   { id: 'toyshop', label: 'Toy shop', href: '/app/toyshop/' },
@@ -54,6 +59,8 @@ const menu = [
        page however deep it is. The stylesheets are imported at the top of
        this file: style.css (fonts, torn edges, calendar door positions,
        shared with the front page) and platform.css (everything for these pages). -->
+  <!-- moves between platform pages without reloading, so the music keeps playing -->
+  <ClientRouter />
 </head>
 <body class="platform">
 
@@ -90,23 +97,27 @@ const menu = [
         <p class="progress-label">Days complete</p>
       </div>
 
-      <!-- music player (looks only for now: the buttons do nothing) -->
-      <div class="player">
+      <!-- music player: plays the YouTube playlist set at /admin (src/scripts/player.ts).
+           transition:persist keeps this exact element, and the music, when
+           you go to another platform page. -->
+      <div class="player" transition:persist="music-player" data-playlist={playlist}>
         <span class="player-tag">NOW PLAYING</span>
-        <p class="player-track">startup tune</p>
-        <p class="player-artist">nuphory, Pizza Hotline</p>
-        <div class="player-bar"><span style="width: 38%"></span></div>
+        <p class="player-track">{playlist ? 'Advent radio' : 'No music yet'}</p>
+        <p class="player-artist">{playlist ? 'Press play!' : 'Check back soon'}</p>
+        <div class="player-bar"><span style="width: 0%"></span></div>
         <div class="player-controls">
-          <button type="button" aria-label="Previous">
+          <button type="button" aria-label="Previous" data-player="prev" disabled={!playlist}>
             <svg viewBox="0 0 36 20"><path d="M18 0V20L0 10ZM36 0V20L18 10Z"/></svg>
           </button>
-          <button type="button" aria-label="Pause">
-            <svg viewBox="0 0 20 22"><path d="M1 0H8V22H1ZM12 0H19V22H12Z"/></svg>
+          <button type="button" aria-label="Play" data-player="toggle" disabled={!playlist}>
+            <svg viewBox="0 0 20 22"><path d="M2 0V22L20 11Z"/></svg>
           </button>
-          <button type="button" aria-label="Next">
+          <button type="button" aria-label="Next" data-player="next" disabled={!playlist}>
             <svg viewBox="0 0 36 20"><path d="M0 0V20L18 10ZM18 0V20L36 10Z"/></svg>
           </button>
         </div>
+        <!-- the hidden YouTube player that actually plays the music -->
+        <div class="player-youtube" aria-hidden="true"><div></div></div>
       </div>
     </aside>
 
@@ -184,6 +195,11 @@ const menu = [
     </aside>
 
   </main>
+
+  <!-- the music player's code. Runs once: the player stays as you move between pages -->
+  <script>
+    import '../scripts/player';
+  </script>
 
 </body>
 </html>

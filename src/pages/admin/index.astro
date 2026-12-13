@@ -1,21 +1,33 @@
 ---
-// Organisers' overview: the missions, and every submission.
+// Organisers' overview: the missions, every submission, and the music.
 import { desc, eq } from 'drizzle-orm';
 import Admin from '../../layouts/Admin.astro';
 import { db, submissions, users } from '../../db';
 import { ariConfigured, sendToAri } from '../../lib/ari';
 import { allMissions } from '../../lib/missions';
 import { formatDuration } from '../../lib/hackatime';
+import { getSetting, MUSIC_PLAYLIST, parsePlaylistId, setSetting } from '../../lib/settings';
 
 export const prerender = false;
 
-// "Send to Ari again", for submissions Ari didn't take
+let musicError: string | null = null;
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
+  // "Send to Ari again", for submissions Ari didn't take
   const id = String(form.get('resend') ?? '');
   if (id) await sendToAri(id);
-  return Astro.redirect('/admin/', 303);
+  // the music player's playlist
+  if (form.has('playlist')) {
+    const raw = String(form.get('playlist')).trim();
+    const playlist = parsePlaylistId(raw);
+    // an empty box turns the music off
+    if (!raw || playlist) await setSetting(MUSIC_PLAYLIST, playlist ?? '');
+    else musicError = "That doesn't look like a YouTube playlist link.";
+  }
+  if (!musicError) return Astro.redirect('/admin/', 303);
 }
+
+const playlist = await getSetting(MUSIC_PLAYLIST);
 
 const missions = await allMissions();
 const rows = await db
@@ -27,6 +39,15 @@ const rows = await db
 ---
 <Admin title="Overview">
   {!ariConfigured() && <p class="notice">Ari isn't set up (ARI_PROGRAM_ID / ARI_SIGNING_SECRET), so submissions stay here unsent.</p>}
+
+  <h2>Music</h2>
+  <form class="stack" method="post">
+    <label>YouTube playlist <span class="muted">(a youtube.com or music.youtube.com playlist link: it plays in the platform's music player)</span>
+      <input type="text" name="playlist" value={playlist ? `https://www.youtube.com/playlist?list=${playlist}` : ''} placeholder="https://music.youtube.com/playlist?list=...">
+    </label>
+    {musicError && <p class="error">{musicError}</p>}
+    <button type="submit">Save playlist</button>
+  </form>
 
   <h2>Missions</h2>
   <table>
