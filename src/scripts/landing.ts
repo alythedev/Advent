@@ -657,3 +657,45 @@ document.querySelectorAll<HTMLElement>('.makers li').forEach((person) => {
 // =====================================================
 const tzField = document.querySelector<HTMLInputElement>('.signup input[name="tz"]');
 if (tzField) tzField.value = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+// =====================================================
+// RSVPs (before the platform opens the form posts to the landing page):
+// send it in the background and swap in the thanks, so the page (and its
+// animations) don't start over. Organisers' emails go off to sign in.
+// =====================================================
+const rsvpForm = document.querySelector<HTMLFormElement>('form.signup[method="post"]');
+rsvpForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = rsvpForm;
+  const bar = form.querySelector<HTMLElement>('.signup-bar')!;
+  const input = form.querySelector<HTMLInputElement>('input[name="email"]')!;
+  const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  button.disabled = true;
+  try {
+    const response = await fetch(form.action, {
+      method: 'POST',
+      body: new FormData(form),
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) throw new Error(`RSVP failed (${response.status})`);
+    const result: { status: 'thanks' | 'invalid' | 'signin'; url: string } = await response.json();
+    if (result.status === 'signin') {
+      location.href = result.url;
+    } else if (result.status === 'thanks') {
+      const thanks = document.createElement('p');
+      thanks.className = 'signup-who signup-done';
+      thanks.setAttribute('role', 'status');
+      thanks.textContent = "You're on the list! See you on Dec 15.";
+      bar.replaceChildren(thanks);
+    } else {
+      input.value = '';
+      input.placeholder = "That email didn't work, try again";
+      input.focus();
+    }
+  } catch {
+    // didn't work in the background: send it the normal way instead
+    form.submit();
+  } finally {
+    button.disabled = false;
+  }
+});

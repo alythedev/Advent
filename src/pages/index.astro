@@ -16,18 +16,27 @@ export const prerender = false;
 
 const open = await platformOpen();
 
-// an RSVP from the email box (only before opening)
+// An RSVP from the email box (only before opening). landing.ts sends it in
+// the background and gets JSON back, so the page doesn't reload; without
+// JavaScript it's a normal form post and we redirect back to the page.
 if (Astro.request.method === 'POST' && !open) {
   const form = await Astro.request.formData();
   const email = cleanEmail(form.get('email'));
   const tz = String(form.get('tz') ?? '');
-  // organisers can still sign in before opening: send them to Hack Club Auth
-  if (email && (await isAdminEmail(email))) {
-    return Astro.redirect(`/auth/login?${new URLSearchParams({ email, tz })}`, 303);
+  let result: { status: 'thanks' | 'invalid' | 'signin'; url: string };
+  if (!email) {
+    result = { status: 'invalid', url: '/?rsvp=invalid' };
+  } else if (await isAdminEmail(email)) {
+    // organisers can still sign in before opening: off to Hack Club Auth
+    result = { status: 'signin', url: `/auth/login?${new URLSearchParams({ email, tz })}` };
+  } else {
+    await addRsvp(email, tz);
+    result = { status: 'thanks', url: '/?rsvp=thanks' };
   }
-  if (email) await addRsvp(email, tz);
-  // back to the page (so refreshing doesn't send it twice), showing the thanks
-  return Astro.redirect(email ? '/?rsvp=thanks' : '/?rsvp=invalid', 303);
+  if (Astro.request.headers.get('accept')?.includes('application/json')) {
+    return Response.json(result);
+  }
+  return Astro.redirect(result.url, 303);
 }
 const rsvp = Astro.url.searchParams.get('rsvp');
 
