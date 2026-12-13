@@ -12,6 +12,14 @@ export default defineConfig({
   adapter: node({ mode: 'standalone' }),
   trailingSlash: 'ignore',
 
+  // The addresses the server may believe it's being visited at. Coolify's proxy
+  // passes the real one along (Host / X-Forwarded-*), but Astro only trusts it
+  // if it's listed here; otherwise every request looks like it came to
+  // http://localhost:4321, which breaks sign-in links and form posts.
+  security: {
+    allowedDomains: [{ hostname: 'advent.hackclub.com', protocol: 'https' }],
+  },
+
   // Every setting the server reads, checked on startup. Values come from
   // the environment (or .env when developing; see .env.example).
   env: {
