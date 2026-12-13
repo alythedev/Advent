@@ -3,6 +3,9 @@ import type { APIRoute } from 'astro';
 import { db, users } from '../../db';
 import { exchangeCode, fetchIdentity } from '../../lib/hca';
 import { startSession } from '../../lib/session';
+import { isAdmin } from '../../lib/admin';
+import { platformOpen } from '../../lib/settings';
+import { addRsvp, cleanEmail } from '../../lib/rsvps';
 
 export const prerender = false;
 
@@ -22,6 +25,14 @@ export const GET: APIRoute = async ({ url, cookies, redirect }) => {
     redirectUri: new URL('/auth/callback', url).toString(),
   });
   const identity = await fetchIdentity(accessToken);
+
+  // Before the platform opens only organisers get in. Anyone else is
+  // RSVPed with their Hack Club email and sent back to the landing page.
+  if (!isAdmin({ slackId: identity.slack_id ?? null }) && !(await platformOpen())) {
+    const email = cleanEmail(identity.primary_email);
+    if (email) await addRsvp(email, timezone);
+    return redirect('/?rsvp=thanks');
+  }
 
   const details = {
     slackId: identity.slack_id ?? null,

@@ -9,7 +9,7 @@ Built with [Astro](https://astro.build) and run as a Node server, with Postgres.
 | `src/pages/index.astro` | the landing page (advent.hackclub.com) |
 | `src/pages/app/` | the platform (advent.hackclub.com/app) |
 | `src/pages/app/mission/[day].astro` | a day's mission: guide, submission form, review status |
-| `src/pages/admin/` | organisers: edit missions, see submissions (Slack IDs in `ADMIN_SLACK_IDS`) |
+| `src/pages/admin/` | organisers: open the platform, RSVPs, edit missions, see submissions (Slack IDs in `ADMIN_SLACK_IDS`) |
 | `src/pages/auth/` | signing in with Hack Club Auth |
 | `src/pages/api/` | screenshot uploads, the Ari webhook |
 | `src/layouts/Platform.astro` | the frame shared by every platform page |
@@ -36,6 +36,9 @@ Other commands: `pnpm check` (type-check), `pnpm build` then `pnpm start` (produ
 
 ## How it works
 
+- **Before launch**: until an admin presses "Open the platform" at `/admin`, the landing page only
+  takes RSVPs (emails, downloadable as a CSV from `/admin`) and only admins can sign in. Anyone
+  else who gets as far as Hack Club Auth is RSVPed with their account's email instead.
 - **Signing in**: Hack Club Auth (OpenID Connect). The landing page's form sends the browser's time
   zone, which is saved once, at sign-up.
 - **Missions**: 10 doors, written by admins at `/admin`. Each one opens at midnight in the

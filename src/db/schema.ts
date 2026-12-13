@@ -125,3 +125,12 @@ export const settings = pgTable('settings', {
     .defaultNow()
     .$onUpdate(() => new Date()),
 });
+
+/** Emails from the landing page's form, collected before the platform opens. */
+export const rsvps = pgTable('rsvps', {
+  email: text('email').primaryKey(),   // lowercased
+  timezone: text('timezone'),          // the browser's, if it sent one
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type Rsvp = typeof rsvps.$inferSelect;

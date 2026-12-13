@@ -26,3 +26,11 @@ export function parsePlaylistId(input: string): string | null {
   }
   return /^[A-Za-z0-9_-]{10,64}$/.test(id) ? id : null;
 }
+
+/** "true" once organisers open the platform at /admin. Until then the landing
+ *  page only takes RSVPs and only admins can sign in. */
+export const PLATFORM_OPEN = 'platform_open';
+
+export async function platformOpen(): Promise<boolean> {
+  return (await getSetting(PLATFORM_OPEN)) === 'true';
+}

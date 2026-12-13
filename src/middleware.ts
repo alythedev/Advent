@@ -1,9 +1,10 @@
 // Runs before every server-rendered page and API route: works out who's
-// signed in, and keeps signed-out people out of the platform and
-// non-admins out of /admin.
+// signed in, and keeps signed-out people out of the platform, everyone but
+// admins out of it before it opens, and non-admins out of /admin.
 import { defineMiddleware } from 'astro:middleware';
 import { currentUser } from './lib/session';
 import { isAdmin } from './lib/admin';
+import { platformOpen } from './lib/settings';
 
 export const onRequest = defineMiddleware(async (context, next) => {
   context.locals.user = null;
@@ -16,10 +17,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
   context.locals.isAdmin = isAdmin(user);
 
   const path = context.url.pathname;
-  const needsUser = path.startsWith('/app') || path.startsWith('/admin') || path.startsWith('/api/uploads');
-  if (needsUser && !user) return context.redirect('/auth/login');
-  if (path.startsWith('/admin') && !context.locals.isAdmin) {
-    return new Response('Not found', { status: 404 });
+  if (path.startsWith('/admin')) {
+    if (!user) return context.redirect('/auth/login');
+    if (!context.locals.isAdmin) return new Response('Not found', { status: 404 });
+    return next();
   }
+
+  const platform = path.startsWith('/app') || path.startsWith('/api/uploads');
+  if (platform && !context.locals.isAdmin && !(await platformOpen())) {
+    // not open yet (switch at /admin): back to the landing page's RSVP box
+    return context.redirect('/');
+  }
+  if (platform && !user) return context.redirect('/auth/login');
   return next();
 });
