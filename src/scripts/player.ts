@@ -3,10 +3,12 @@
 // through a hidden YouTube player, and the player's own buttons, track
 // name and progress bar (in src/layouts/Platform.astro) drive it.
 //
-// YouTube is only loaded when someone first presses a button, so nobody
-// talks to YouTube unless they want music. It uses youtube-nocookie.com.
-// The player element is kept across page changes (transition:persist),
-// so this runs once and the music carries on.
+// The music starts by itself when the platform loads, if the browser allows
+// it (browsers can block sound before you've clicked anything: then the player
+// just waits for you to press play). Pressing pause is remembered (in this
+// browser), so it stays quiet until you press play again.
+// It uses youtube-nocookie.com. The player element is kept across page
+// changes (transition:persist), so this runs once and the music carries on.
 
 // what YouTube's player API script adds to the page
 declare global {
@@ -19,6 +21,8 @@ export {};
 
 const PLAY_ICON = 'M2 0V22L20 11Z';
 const PAUSE_ICON = 'M1 0H8V22H1ZM12 0H19V22H12Z';
+// set while someone has paused the music, so it doesn't start by itself
+const PAUSED_KEY = 'advent-music-paused';
 
 const root = document.querySelector<HTMLElement>('.player[data-playlist]');
 const playlist = root?.dataset.playlist;
@@ -45,7 +49,7 @@ if (root && playlist && !root.dataset.ready) {
           host: 'https://www.youtube-nocookie.com',
           width: 1,
           height: 1,
-          playerVars: { listType: 'playlist', list: playlist, controls: 0, playsinline: 1 },
+          playerVars: { listType: 'playlist', list: playlist, controls: 0, playsinline: 1, autoplay: 1 },
           events: {
             onReady: () => {
               player = yt;
@@ -95,8 +99,13 @@ if (root && playlist && !root.dataset.ready) {
     const yt = await load();
     switch (button.dataset.player) {
       case 'toggle':
-        if (yt.getPlayerState() === YT.PlayerState.PLAYING) yt.pauseVideo();
-        else yt.playVideo();
+        if (yt.getPlayerState() === YT.PlayerState.PLAYING) {
+          yt.pauseVideo();
+          localStorage.setItem(PAUSED_KEY, '1');
+        } else {
+          yt.playVideo();
+          localStorage.removeItem(PAUSED_KEY);
+        }
         break;
       case 'prev':
         // like most players: back to the start, or the previous song if
@@ -110,4 +119,15 @@ if (root && playlist && !root.dataset.ready) {
     }
     if (starting && button.dataset.player !== 'toggle') yt.playVideo();
   });
+
+  // small screens hide the platform, player and all: no music you can't stop
+  const visible = () => root!.offsetParent !== null;
+
+  // Start playing as the page loads (unless it was paused). If the browser
+  // blocks it, the player stays as it is, with its play button.
+  async function autoplay() {
+    const yt = await load();
+    yt.playVideo();
+  }
+  if (!localStorage.getItem(PAUSED_KEY) && visible()) void autoplay();
 }
