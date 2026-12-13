@@ -1,0 +1,54 @@
+---
+// Edit one mission: its date, title, guide (Markdown) and whether it's live.
+import { eq } from 'drizzle-orm';
+import Admin from '../../../layouts/Admin.astro';
+import { db, missions } from '../../../db';
+import { allMissions } from '../../../lib/missions';
+
+export const prerender = false;
+
+const day = Number(Astro.params.day);
+const mission = (await allMissions()).find((m) => m.day === day);
+if (!mission) return Astro.redirect('/admin/');
+
+let saved = false;
+let error: string | null = null;
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const date = String(form.get('date') ?? '');
+  const title = String(form.get('title') ?? '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) error = 'Pick a date.';
+  else if (!title) error = 'Give it a title.';
+  else {
+    Object.assign(mission, {
+      date,
+      title,
+      guide: String(form.get('guide') ?? ''),
+      published: form.get('published') === 'on',
+    });
+    await db
+      .update(missions)
+      .set({ date: mission.date, title: mission.title, guide: mission.guide, published: mission.published })
+      .where(eq(missions.day, day));
+    saved = true;
+  }
+}
+---
+<Admin title={`Day ${day}`}>
+  {saved && <p class="notice">Saved.</p>}
+  {error && <p class="notice error">{error}</p>}
+  <form class="stack" method="post">
+    <label>Date <span class="muted">(opens at midnight in each participant's own time zone, for 24 hours)</span>
+      <input type="date" name="date" value={mission.date} required>
+    </label>
+    <label>Title
+      <input type="text" name="title" value={mission.title} required>
+    </label>
+    <label>Guide <span class="muted">(Markdown)</span>
+      <textarea name="guide">{mission.guide}</textarea>
+    </label>
+    <label class="inline"><input type="checkbox" name="published" checked={mission.published}> Published (unpublished missions never open)</label>
+    <button type="submit">Save</button>
+  </form>
+  <p><a href={`/app/mission/${day}/`}>Preview it</a></p>
+</Admin>

@@ -1,16 +1,52 @@
 ---
-// The landing page (advent.hackclub.com). It's rendered for each visit, so
-// people who are already signed in get a "Continue" button instead of the
-// email box (the rest of the page is the same for everyone).
+// The landing page (advent.hackclub.com). It's rendered for each visit:
+// - before the platform opens (switch at /admin), the email box takes RSVPs
+//   (a POST to this page) and nobody but organisers can sign in (their
+//   email, if they've signed in before, takes them to Hack Club Auth);
+// - once it's open, the email box starts signing in with Hack Club Auth;
+// - people who can get into the platform see a "Continue" button instead.
 // style.css holds the fonts, torn edges and calendar door positions,
 // shared with the platform.
 import '../styles/style.css';
+import { platformOpen } from '../lib/settings';
+import { addRsvp, cleanEmail, joinedCount } from '../lib/rsvps';
+import { isAdminEmail } from '../lib/admin';
 
 export const prerender = false;
 
-// first name of whoever is signed in (null for everyone else)
+const open = await platformOpen();
+
+// An RSVP from the email box (only before opening). landing.ts sends it in
+// the background and gets JSON back, so the page doesn't reload; without
+// JavaScript it's a normal form post and we redirect back to the page.
+if (Astro.request.method === 'POST' && !open) {
+  const form = await Astro.request.formData();
+  const email = cleanEmail(form.get('email'));
+  const tz = String(form.get('tz') ?? '');
+  let result: { status: 'thanks' | 'invalid' | 'signin'; url: string };
+  if (!email) {
+    result = { status: 'invalid', url: '/?rsvp=invalid' };
+  } else if (await isAdminEmail(email)) {
+    // organisers can still sign in before opening: off to Hack Club Auth
+    result = { status: 'signin', url: `/auth/login?${new URLSearchParams({ email, tz })}` };
+  } else {
+    await addRsvp(email, tz);
+    result = { status: 'thanks', url: '/?rsvp=thanks' };
+  }
+  if (Astro.request.headers.get('accept')?.includes('application/json')) {
+    return Response.json(result);
+  }
+  return Astro.redirect(result.url, 303);
+}
+const rsvp = Astro.url.searchParams.get('rsvp');
+
+// first name of whoever is signed in and can use the platform (null for
+// everyone else)
 const user = Astro.locals.user;
-const firstName = user ? user.name?.split(' ')[0] || 'you' : null;
+const firstName = user && (open || Astro.locals.isAdmin) ? user.name?.split(' ')[0] || 'you' : null;
+
+// for the speech bubble: how many people have joined so far
+const joined = await joinedCount();
 ---
 <!DOCTYPE html>
 <html lang="en">
@@ -166,18 +202,23 @@ const firstName = user ? user.name?.split(' ')[0] || 'you' : null;
       <p class="hero-tagline"><span class="tag-line"><span class="big">10</span> days till Haxmas,</span><span class="tag-line">&nbsp;&nbsp;&nbsp;10 daily missions!</span></p>
     </div>
 
-    <!-- email sign-up: starts signing in with Hack Club Auth (src/pages/auth/login.ts),
-         sending the email and the browser's time zone (filled in by landing.ts).
-         The little icons peek out from behind the bar. -->
-    <form class="signup" data-scroll="0.15" data-max="40" action="/auth/login" method="get">
+    <!-- email box. Before the platform opens it saves an RSVP (a POST to this
+         page: see the top); after, it starts signing in with Hack Club Auth
+         (src/pages/auth/login.ts). Both send the browser's time zone (filled in
+         by landing.ts). The little icons peek out from behind the bar. -->
+    <form class="signup" id="signup" data-scroll="0.15" data-max="40"
+          action={open ? '/auth/login' : '/'} method={open ? 'get' : 'post'}>
       <!-- speech bubble above the sign-up. It shows one message at a time
-           and cycles through them (script.js). Add or remove
+           and cycles through them (landing.ts). Add or remove
            <div class="bubble-msg"> blocks to change the messages. -->
       <div class="signup-bubble" aria-hidden="true">
-        <div class="bubble-msg">
-          <span class="bubble-big">17</span>
-          <p>other teens already joined,<br>you should too!</p>
-        </div>
+        {/* the real number of people who've joined, once there are a few */}
+        {joined >= 10 && (
+          <div class="bubble-msg">
+            <span class="bubble-big">{joined}</span>
+            <p>teens already joined,<br>you should too!</p>
+          </div>
+        )}
         <div class="bubble-msg">
           <p>Did you know Advent is running<br>from Dec 15 to 24?</p>
         </div>
@@ -189,17 +230,23 @@ const firstName = user ? user.name?.split(' ')[0] || 'you' : null;
         <li><img src="/assets/snowman-240.webp" alt=""></li>
         <li><img src="/assets/present-240.webp" alt=""></li>
       </ul>
-      <!-- signed in: no email needed, just a way back into the platform -->
       {firstName ? (
+        /* signed in: no email needed, just a way back into the platform */
         <div class="signup-bar">
           <p class="signup-who">Welcome back, {firstName}!</p>
           <a class="signup-continue" href="/app/">Continue &gt;</a>
         </div>
+      ) : !open && rsvp === 'thanks' ? (
+        /* just RSVPed */
+        <div class="signup-bar">
+          <p class="signup-who signup-done" role="status">You're on the list! See you on Dec 15.</p>
+        </div>
       ) : (
         <div class="signup-bar">
-          <input type="email" name="email" placeholder="your@email.com" aria-label="Your email">
+          <input type="email" name="email" required aria-label="Your email"
+                 placeholder={rsvp === 'invalid' ? "That email didn't work, try again" : 'your@email.com'}>
           <input type="hidden" name="tz">
-          <button type="submit">Get started! &gt;</button>
+          <button type="submit">{open ? 'Get started!' : 'RSVP'} &gt;</button>
         </div>
       )}
     </form>

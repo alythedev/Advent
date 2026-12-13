@@ -2,7 +2,7 @@
 import { defineConfig, envField } from 'astro/config';
 import node from '@astrojs/node';
 
-const secret = { context: 'server', access: 'secret' };
+const secret = /** @type {const} */ ({ context: 'server', access: 'secret' });
 
 // Pages are prerendered to plain HTML by default (the landing page).
 // Platform pages that need the signed-in user opt out with
@@ -11,6 +11,14 @@ export default defineConfig({
   site: 'https://advent.hackclub.com',
   adapter: node({ mode: 'standalone' }),
   trailingSlash: 'ignore',
+
+  // The addresses the server may believe it's being visited at. Coolify's proxy
+  // passes the real one along (Host / X-Forwarded-*), but Astro only trusts it
+  // if it's listed here; otherwise every request looks like it came to
+  // http://localhost:4321, which breaks sign-in links and form posts.
+  security: {
+    allowedDomains: [{ hostname: 'advent.hackclub.com', protocol: 'https' }],
+  },
 
   // Every setting the server reads, checked on startup. Values come from
   // the environment (or .env when developing; see .env.example).
@@ -27,10 +35,14 @@ export default defineConfig({
 
       // comma-separated Slack IDs who can use /admin
       ADMIN_SLACK_IDS: envField.string({ ...secret, default: '' }),
+      // Advent's Slack bot (slack-manifest.yml). For now it checks who's in the
+      // organisers' channel below, whose members are admins too
+      SLACK_BOT_TOKEN: envField.string({ ...secret, optional: true }),
+      SLACK_ADMIN_CHANNEL: envField.string({ ...secret, default: 'C0CQ4BPBS04' }),
 
       // Hackatime: coding time needed inside a mission's 24 hours to submit
       HACKATIME_URL: envField.string({ ...secret, default: 'https://hackatime.hackclub.com', url: true }),
-      HACKATIME_MIN_MINUTES: envField.number({ ...secret, default: 30, int: true, gte: 0 }),
+      HACKATIME_MIN_MINUTES: envField.number({ ...secret, default: 30, int: true, min: 0 }),
 
       // Ari (Hack Club's review platform). Leave unset to keep
       // submissions in Advent without sending them for review.

@@ -115,3 +115,22 @@ export const ariDeliveries = pgTable('ari_deliveries', {
 export type User = typeof users.$inferSelect;
 export type Mission = typeof missions.$inferSelect;
 export type Submission = typeof submissions.$inferSelect;
+
+/** Site-wide settings that admins change at /admin, one row per key. */
+export const settings = pgTable('settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+/** Emails from the landing page's form, collected before the platform opens. */
+export const rsvps = pgTable('rsvps', {
+  email: text('email').primaryKey(),   // lowercased
+  timezone: text('timezone'),          // the browser's, if it sent one
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type Rsvp = typeof rsvps.$inferSelect;

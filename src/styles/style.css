@@ -375,22 +375,6 @@ h1, h2, h3 {
   outline: 0.15cqw solid #c83f34;
 }
 
-/* when the browser fills in a saved email, it paints the box light blue
-   with black text. This keeps our colours: the inset shadow covers the
-   blue, and the text colour is set back to red */
-.signup-bar input:-webkit-autofill,
-.signup-bar input:-webkit-autofill:hover,
-.signup-bar input:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0 100px #f6f1f2 inset;
-  box-shadow: 0 0 0 100px #f6f1f2 inset;
-  -webkit-text-fill-color: #c83f34;
-  caret-color: #c83f34;
-}
-.signup-bar input:autofill {
-  background: #f6f1f2;
-  color: #c83f34;
-}
-
 .signup-bar button,
 .signup-continue {  /* the "Continue" link looks like the button */
   border: 0;

@@ -1,0 +1,175 @@
+---
+// One day's mission: its guide, the form to send your project, and how
+// the review is going once you have. advent.hackclub.com/app/mission/3
+import { HACKATIME_MIN_MINUTES } from 'astro:env/server';
+import { eq } from 'drizzle-orm';
+import Platform from '../../../layouts/Platform.astro';
+import { db, missions } from '../../../db';
+import { renderGuide } from '../../../lib/missions';
+import { formatDuration, HackatimeError, listProjects } from '../../../lib/hackatime';
+import { missionWindow, windowState } from '../../../lib/schedule';
+import { canSubmit, findSubmission, submitMission } from '../../../lib/submissions';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+const day = Number(Astro.params.day);
+const [mission] = Number.isInteger(day) ? await db.select().from(missions).where(eq(missions.day, day)).limit(1) : [];
+if (!mission) return Astro.redirect('/app/');
+
+const window = missionWindow(mission.date, user.timezone);
+let submission = await findSubmission(user.id, day);
+// missions stay hidden until they open (admins can always look)
+if (!Astro.locals.isAdmin && !submission && (!mission.published || windowState(window) === 'upcoming')) {
+  return Astro.redirect('/app/');
+}
+
+let error: string | null = null;
+if (Astro.request.method === 'POST') {
+  const result = await submitMission(user, mission, submission, await Astro.request.formData());
+  // after sending, reload with GET so refreshing doesn't send it twice
+  if (result.ok) return Astro.redirect(`/app/mission/${day}/`, 303);
+  error = result.error;
+}
+
+const blocked = canSubmit(user, mission, submission);
+const showForm = !blocked;
+let projects: string[] = [];
+if (showForm) {
+  try {
+    projects = await listProjects(user.slackId!);
+  } catch (e) {
+    if (!(e instanceof HackatimeError)) throw e;
+    error ??= e.message;
+  }
+}
+
+const statusText = {
+  in_review: 'Sent! A reviewer will look at it soon.',
+  changes: 'The reviewer asked for some changes: fix them and send it again below.',
+  approved: 'Approved! That door counts towards your prizes.',
+  rejected: "This one wasn't approved.",
+} as const;
+
+const closesAt = window.end.toLocaleString('en-GB', {
+  timeZone: user.timezone, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
+});
+const fill = Astro.request.method === 'POST' ? null : submission;
+---
+<Platform title={`Day ${day}`}>
+  <article class="sheet mission">
+    <p class="sheet-tag">Day {day}</p>
+    <h1>{mission.title}</h1>
+    {!mission.published && <p class="sheet-note">Not published yet: only admins can see this.</p>}
+
+    <div class="guide" set:html={renderGuide(mission.guide)} />
+
+    <hr>
+
+    {submission && (
+      <section class={`status status-${submission.status}`}>
+        <h2>Your project</h2>
+        <p>{statusText[submission.status]}</p>
+        {submission.reviewNote && <blockquote>{submission.reviewNote}</blockquote>}
+        <ul class="status-links">
+          <li><a href={submission.codeUrl} target="_blank" rel="noopener">Code</a></li>
+          <li><a href={submission.demoUrl} target="_blank" rel="noopener">Demo</a></li>
+          <li>{formatDuration(submission.hackatimeSeconds)} on Hackatime</li>
+        </ul>
+      </section>
+    )}
+
+    {!user.yswsEligible && (
+      <p class="sheet-note">
+        To get prizes, verify your identity at <a href="https://auth.hackclub.com" target="_blank" rel="noopener">auth.hackclub.com</a>.
+      </p>
+    )}
+
+    {showForm ? (
+      <form class="submit-form" method="post">
+        <h2>{submission ? 'Send it again' : 'Send your project'}</h2>
+        <p class="sheet-note">
+          Open until {closesAt}. You need at least {HACKATIME_MIN_MINUTES} minutes on Hackatime today.
+        </p>
+        {error && <p class="form-error" role="alert">{error}</p>}
+
+        <label>
+          Link to your code
+          <input name="codeUrl" type="url" required placeholder="https://github.com/you/project" value={fill?.codeUrl}>
+        </label>
+        <label>
+          Link to try it
+          <input name="demoUrl" type="url" required placeholder="https://you.github.io/project" value={fill?.demoUrl}>
+        </label>
+        <label>
+          What did you make?
+          <textarea name="description" required minlength="20" maxlength="2000" rows="4">{fill?.description}</textarea>
+        </label>
+
+        <fieldset>
+          <legend>Hackatime projects you worked in</legend>
+          {projects.length ? (
+            projects.map((p) => (
+              <label class="check">
+                <input type="checkbox" name="hackatimeProjects" value={p} checked={fill?.hackatimeProjects.includes(p)}>
+                {p}
+              </label>
+            ))
+          ) : (
+            <p class="sheet-note">No Hackatime projects yet: set up Hackatime and start coding!</p>
+          )}
+        </fieldset>
+
+        <label>
+          Screenshot
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-screenshot required={!fill}>
+          <input type="hidden" name="screenshotUrl" value={fill?.screenshotUrl}>
+          <span class="upload-status" aria-live="polite"></span>
+        </label>
+
+        <button class="sheet-button" type="submit">Send it! &gt;</button>
+      </form>
+    ) : (
+      !submission && <p class="sheet-note">{blocked}</p>
+    )}
+  </article>
+</Platform>
+
+<script>
+  // Screenshot: as soon as one is picked, upload it straight to storage
+  // and put its address in the hidden field the form sends.
+  // (runs each time this page is shown: see astro:page-load)
+  document.addEventListener('astro:page-load', () => {
+    const form = document.querySelector<HTMLFormElement>('.submit-form');
+    const file = form?.querySelector<HTMLInputElement>('[data-screenshot]');
+    const hidden = form?.querySelector<HTMLInputElement>('[name="screenshotUrl"]');
+    const status = form?.querySelector<HTMLElement>('.upload-status');
+    const button = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
+
+    file?.addEventListener('change', async () => {
+      const picked = file.files?.[0];
+      if (!picked || !hidden || !status || !button) return;
+      button.disabled = true;
+      status.textContent = 'Uploading…';
+      try {
+        const res = await fetch('/api/uploads', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: picked.type, size: picked.size }),
+        });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.error);
+        const put = await fetch(body.uploadUrl, { method: 'PUT', headers: { 'Content-Type': picked.type }, body: picked });
+        if (!put.ok) throw new Error("The upload didn't work. Try again.");
+        hidden.value = body.publicUrl;
+        status.textContent = 'Uploaded!';
+      } catch (e) {
+        hidden.value = '';
+        file.value = '';
+        status.textContent = e instanceof Error ? e.message : "The upload didn't work.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+  });
+</script>

@@ -2,30 +2,40 @@
 // The calendar: the platform's home page, at advent.hackclub.com/app.
 // The frame round it (menu, profile, days complete...) is in
 // src/layouts/Platform.astro.
+import { eq } from 'drizzle-orm';
 import Platform from '../../layouts/Platform.astro';
+import { db, submissions } from '../../db';
+import { allMissions } from '../../lib/missions';
+import { missionWindow, windowState } from '../../lib/schedule';
 
-// Placeholder data until the backend is in: the signed-in user, how many
-// days they've done, and which door is today's.
-const user = { name: 'orpheus', avatar: 'https://cachet.dunkirk.sh/users/U08AFJFPRJ7/r' };
-const totalDays = 10;
-const daysComplete = 3;
-const today = 1;
+export const prerender = false;
 
-const days = Array.from({ length: totalDays }, (_, i) => i + 1);
+const user = Astro.locals.user!;
+const missions = await allMissions();
+const sent = new Set(
+  (await db.select({ day: submissions.day }).from(submissions).where(eq(submissions.userId, user.id))).map((s) => s.day),
+);
+
+// a door can be opened while its mission is open for you, or once you've
+// sent it (to see how the review is going)
+const doors = missions.map((m) => {
+  const state = m.published ? windowState(missionWindow(m.date, user.timezone)) : 'upcoming';
+  return { day: m.day, openable: state === 'open' || sent.has(m.day), sent: sent.has(m.day) };
+});
 ---
-<Platform title="Calendar" current="calendar" {user} {daysComplete} {totalDays}>
-  <!-- ===== CALENDAR (all doors closed, no hover effects) ===== -->
+<Platform title="Calendar" current="calendar">
+  <!-- ===== CALENDAR ===== -->
   <div class="calendar">
     <img class="calendar-bg" src="/assets/calendar/calendar_background.webp" alt="Advent calendar">
-    <!-- today's door gets class "door-today" and can be opened. Inside it,
-         the link that shows once it's opened, to that day's mission. -->
-    {days.map((day) =>
-      day === today ? (
+    <!-- a door that can be opened gets class "door-today". Inside it, the
+         link that shows once it's opened, to that day's mission. -->
+    {doors.map(({ day, openable, sent }) =>
+      openable ? (
         <div class={`door door-${day} door-today`} role="button" tabindex="0" aria-label={`Open day ${day}`}>
           <img src={`/assets/calendar/door_${day}.webp`} alt={`Day ${day}`}>
-          <a class="door-prize" href={`/app/mission/?day=${day}`} tabindex="-1">
+          <a class="door-prize" href={`/app/mission/${day}/`} tabindex="-1">
             <img src="/assets/present-240.webp" alt="">
-            <span>Day {day} mission</span>
+            <span>{sent ? `Day ${day}: your project` : `Day ${day} mission`}</span>
           </a>
         </div>
       ) : (
@@ -36,20 +46,24 @@ const days = Array.from({ length: totalDays }, (_, i) => i + 1);
 </Platform>
 
 <script>
-  // Today's door: click (or Enter / Space) to open it. The door fades away
-  // and the link to the day's mission behind it becomes clickable.
-  document.querySelectorAll<HTMLElement>('.door-today').forEach((door) => {
-    const prize = door.querySelector<HTMLAnchorElement>('.door-prize')!;
-    function open() {
-      if (door.classList.contains('opened')) return;
-      door.classList.add('opened');
-      door.removeAttribute('role');
-      door.removeAttribute('tabindex');
-      prize.tabIndex = 0;
-    }
-    door.addEventListener('click', open);
-    door.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+  // Openable doors: click (or Enter / Space) to open one. The door fades
+  // away and the link to the day's mission behind it becomes clickable.
+  // (astro:page-load = every time this page is shown, also after moving
+  // here from another platform page without a reload)
+  document.addEventListener('astro:page-load', () => {
+    document.querySelectorAll<HTMLElement>('.door-today').forEach((door) => {
+      const prize = door.querySelector<HTMLAnchorElement>('.door-prize')!;
+      function open() {
+        if (door.classList.contains('opened')) return;
+        door.classList.add('opened');
+        door.removeAttribute('role');
+        door.removeAttribute('tabindex');
+        prize.tabIndex = 0;
+      }
+      door.addEventListener('click', open);
+      door.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+      });
     });
   });
 </script>

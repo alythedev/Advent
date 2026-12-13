@@ -5,27 +5,48 @@
 // content in the middle, where <slot /> is.
 import '../styles/style.css';
 import '../styles/platform.css';
+import { and, count, eq } from 'drizzle-orm';
+import { db, submissions } from '../db';
+import { TOTAL_DAYS } from '../lib/schedule';
+import { getSetting, MUSIC_PLAYLIST } from '../lib/settings';
+import { ClientRouter } from 'astro:transitions';
 
 interface Props {
   /** the browser tab title, after "Advent: " */
   title: string;
-  /** which menu item is underlined */
-  current: 'calendar' | 'toyshop' | 'faq' | 'credits';
-  /** how many days this user has completed, and out of how many */
-  daysComplete: number;
-  totalDays: number;
-  /** the signed-in user */
-  user: { name: string; avatar: string };
+  /** which menu item is underlined (none on pages that aren't in the menu) */
+  current?: 'calendar' | 'toyshop' | 'faq' | 'credits';
 }
 
-const { title, current, daysComplete, totalDays, user } = Astro.props;
+const { title, current } = Astro.props;
+
+// the signed-in user (platform pages always have one: see src/middleware.ts)
+const me = Astro.locals.user!;
+const user = {
+  name: me.name?.split(' ')[0] || 'you',
+  // their Slack photo, through Cachet
+  avatar: me.slackId ? `https://cachet.dunkirk.sh/users/${me.slackId}/r` : '/assets/snowman-240.webp',
+};
+
+// days complete = missions a reviewer approved
+const [approved] = await db
+  .select({ n: count() })
+  .from(submissions)
+  .where(and(eq(submissions.userId, me.id), eq(submissions.status, 'approved')));
+const daysComplete = approved?.n ?? 0;
+const totalDays = TOTAL_DAYS;
+
+// the music player's YouTube playlist (set at /admin; empty = no music)
+const playlist = (await getSetting(MUSIC_PLAYLIST)) || null;
 
 const menu = [
   { id: 'calendar', label: 'Calendar', href: '/app/' },
   { id: 'toyshop', label: 'Toy shop', href: '/app/toyshop/' },
   { id: 'faq', label: 'FAQ', href: '/app/faq/' },
   { id: 'credits', label: 'Credits', href: '/app/credits/' },
-] as const;
+  // only organisers (ADMIN_SLACK_IDS, or the organisers' Slack channel) see this one
+  ...(Astro.locals.isAdmin ? [{ id: 'admin', label: 'Admin', href: '/admin/' }] : []),
+];
 ---
 <!DOCTYPE html>
 <html lang="en">
@@ -38,6 +59,8 @@ const menu = [
        page however deep it is. The stylesheets are imported at the top of
        this file: style.css (fonts, torn edges, calendar door positions,
        shared with the front page) and platform.css (everything for these pages). -->
+  <!-- moves between platform pages without reloading, so the music keeps playing -->
+  <ClientRouter />
 </head>
 <body class="platform">
 
@@ -74,23 +97,27 @@ const menu = [
         <p class="progress-label">Days complete</p>
       </div>
 
-      <!-- music player (looks only for now: the buttons do nothing) -->
-      <div class="player">
+      <!-- music player: plays the YouTube playlist set at /admin (src/scripts/player.ts).
+           transition:persist keeps this exact element, and the music, when
+           you go to another platform page. -->
+      <div class="player" transition:persist="music-player" data-playlist={playlist}>
         <span class="player-tag">NOW PLAYING</span>
-        <p class="player-track">startup tune</p>
-        <p class="player-artist">nuphory, Pizza Hotline</p>
-        <div class="player-bar"><span style="width: 38%"></span></div>
+        <p class="player-track">{playlist ? 'Advent radio' : 'No music yet'}</p>
+        <p class="player-artist">{playlist ? 'Press play!' : 'Check back soon'}</p>
+        <div class="player-bar"><span style="width: 0%"></span></div>
         <div class="player-controls">
-          <button type="button" aria-label="Previous">
+          <button type="button" aria-label="Previous" data-player="prev" disabled={!playlist}>
             <svg viewBox="0 0 36 20"><path d="M18 0V20L0 10ZM36 0V20L18 10Z"/></svg>
           </button>
-          <button type="button" aria-label="Pause">
-            <svg viewBox="0 0 20 22"><path d="M1 0H8V22H1ZM12 0H19V22H12Z"/></svg>
+          <button type="button" aria-label="Play" data-player="toggle" disabled={!playlist}>
+            <svg viewBox="0 0 20 22"><path d="M2 0V22L20 11Z"/></svg>
           </button>
-          <button type="button" aria-label="Next">
+          <button type="button" aria-label="Next" data-player="next" disabled={!playlist}>
             <svg viewBox="0 0 36 20"><path d="M0 0V20L18 10ZM18 0V20L36 10Z"/></svg>
           </button>
         </div>
+        <!-- the hidden YouTube player that actually plays the music -->
+        <div class="player-youtube" aria-hidden="true"><div></div></div>
       </div>
     </aside>
 
@@ -161,11 +188,18 @@ const menu = [
             <path d="M67.3101 250.652C73.5414 250.263 71.8859 252.671 77.2581 254.532C88.6212 258.469 91.8788 275.257 79.38 279.988C76.9183 280.92 75.2484 279.927 73.1418 278.825C68.8385 283.038 63.0736 285.529 58.018 280.709C56.1063 278.896 55.0606 276.352 55.1432 273.719C55.258 270.124 56.9486 268.013 59.3288 265.663C60.1434 261.527 60.3804 259.812 60.639 255.58C63.1572 253.924 65.0853 252.738 67.3101 250.652Z" fill="#FEFEFE"/>
           </g>
         </svg>
-        <a class="profile-logout" href="#">Log out</a>
+        <form method="post" action="/auth/logout">
+          <button class="profile-logout" type="submit">Log out</button>
+        </form>
       </div>
     </aside>
 
   </main>
+
+  <!-- the music player's code. Runs once: the player stays as you move between pages -->
+  <script>
+    import '../scripts/player';
+  </script>
 
 </body>
 </html>

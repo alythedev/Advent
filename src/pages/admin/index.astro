@@ -1,0 +1,112 @@
+---
+// Organisers' overview: opening the platform, RSVPs, the music, the
+// missions and every submission.
+import { count, desc, eq } from 'drizzle-orm';
+import Admin from '../../layouts/Admin.astro';
+import { db, rsvps, submissions, users } from '../../db';
+import { ariConfigured, sendToAri } from '../../lib/ari';
+import { allMissions } from '../../lib/missions';
+import { formatDuration } from '../../lib/hackatime';
+import { getSetting, MUSIC_PLAYLIST, parsePlaylistId, PLATFORM_OPEN, platformOpen, setSetting } from '../../lib/settings';
+import { joinedCount } from '../../lib/rsvps';
+
+export const prerender = false;
+
+let musicError: string | null = null;
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  // "Send to Ari again", for submissions Ari didn't take
+  const id = String(form.get('resend') ?? '');
+  if (id) await sendToAri(id);
+  // open or close the platform
+  if (form.has('open')) await setSetting(PLATFORM_OPEN, form.get('open') === 'true' ? 'true' : 'false');
+  // the music player's playlist
+  if (form.has('playlist')) {
+    const raw = String(form.get('playlist')).trim();
+    const playlist = parsePlaylistId(raw);
+    // an empty box turns the music off
+    if (!raw || playlist) await setSetting(MUSIC_PLAYLIST, playlist ?? '');
+    else musicError = "That doesn't look like a YouTube playlist link.";
+  }
+  if (!musicError) return Astro.redirect('/admin/', 303);
+}
+
+const playlist = await getSetting(MUSIC_PLAYLIST);
+const open = await platformOpen();
+const [{ rsvpCount }] = await db.select({ rsvpCount: count() }).from(rsvps);
+const joined = await joinedCount();
+
+const missions = await allMissions();
+const rows = await db
+  .select({ s: submissions, u: users })
+  .from(submissions)
+  .innerJoin(users, eq(users.id, submissions.userId))
+  .orderBy(desc(submissions.submittedAt))
+  .limit(500);
+---
+<Admin title="Overview">
+  {!ariConfigured() && <p class="notice">Ari isn't set up (ARI_PROGRAM_ID / ARI_SIGNING_SECRET), so submissions stay here unsent.</p>}
+
+  <h2>Platform</h2>
+  <form class="stack" method="post">
+    {open ? (
+      <p>The platform is <strong>open</strong>: anyone can sign in from the landing page.</p>
+    ) : (
+      <p>The platform is <strong>closed</strong>: the landing page only takes RSVPs, and only admins can sign in.</p>
+    )}
+    <input type="hidden" name="open" value={open ? 'false' : 'true'}>
+    <button type="submit">{open ? 'Close the platform' : 'Open the platform'}</button>
+  </form>
+
+  <h2>RSVPs ({rsvpCount})</h2>
+  <p>{joined} people have joined so far (RSVPs and sign-ins, each email once). <a href="/admin/rsvps.csv">Download the RSVPs (CSV)</a></p>
+
+  <h2>Music</h2>
+  <form class="stack" method="post">
+    <label>YouTube playlist <span class="muted">(a youtube.com or music.youtube.com playlist link: it plays in the platform's music player)</span>
+      <input type="text" name="playlist" value={playlist ? `https://www.youtube.com/playlist?list=${playlist}` : ''} placeholder="https://music.youtube.com/playlist?list=...">
+    </label>
+    {musicError && <p class="error">{musicError}</p>}
+    <button type="submit">Save playlist</button>
+  </form>
+
+  <h2>Missions</h2>
+  <table>
+    <thead><tr><th>Day</th><th>Date</th><th>Title</th><th>Published</th><th></th></tr></thead>
+    <tbody>
+      {missions.map((m) => (
+        <tr>
+          <td>{m.day}</td>
+          <td>{m.date}</td>
+          <td>{m.title}</td>
+          <td>{m.published ? 'Yes' : <span class="muted">Draft</span>}</td>
+          <td><a href={`/admin/missions/${m.day}/`}>Edit</a> · <a href={`/app/mission/${m.day}/`}>Preview</a></td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+
+  <h2>Submissions ({rows.length})</h2>
+  <table>
+    <thead><tr><th>Day</th><th>Who</th><th>Links</th><th>Hackatime</th><th>Status</th><th>Ari</th></tr></thead>
+    <tbody>
+      {rows.map(({ s, u }) => (
+        <tr>
+          <td>{s.day}</td>
+          <td>{u.name ?? u.email}<br><span class="muted">{u.slackId} · {u.timezone}</span></td>
+          <td><a href={s.codeUrl} target="_blank" rel="noopener">code</a> · <a href={s.demoUrl} target="_blank" rel="noopener">demo</a> · <a href={s.screenshotUrl} target="_blank" rel="noopener">screenshot</a></td>
+          <td>{formatDuration(s.hackatimeSeconds)}<br><span class="muted">{s.hackatimeProjects.join(', ')}</span></td>
+          <td>{s.status}</td>
+          <td>
+            {s.ariId ? <span class="muted">{s.ariId}</span> : (
+              <form method="post">
+                {s.ariError && <span class="error">{s.ariError}</span>}
+                <button name="resend" value={s.id}>Send to Ari</button>
+              </form>
+            )}
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</Admin>
