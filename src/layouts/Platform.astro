@@ -9,6 +9,7 @@ import { and, count, eq } from 'drizzle-orm';
 import { db, submissions } from '../db';
 import { TOTAL_DAYS } from '../lib/schedule';
 import { getSetting, MUSIC_PLAYLIST } from '../lib/settings';
+import { slackAvatar, slackUsername } from '../lib/cachet';
 import { ClientRouter } from 'astro:transitions';
 
 interface Props {
@@ -23,9 +24,9 @@ const { title, current } = Astro.props;
 // the signed-in user (platform pages always have one: see src/middleware.ts)
 const me = Astro.locals.user!;
 const user = {
-  name: me.name?.split(' ')[0] || 'you',
-  // their Slack photo, through Cachet
-  avatar: me.slackId ? `https://cachet.dunkirk.sh/users/${me.slackId}/r` : '/assets/snowman-240.webp',
+  // their Slack username, never their real name
+  name: (me.slackId && (await slackUsername(me.slackId))) || 'you',
+  avatar: me.slackId ? slackAvatar(me.slackId) : '/assets/snowman-240.webp',
 };
 
 // days complete = missions a reviewer approved
@@ -152,7 +153,7 @@ const menu = [
         <a class="events-button" href="#">View all &amp; RSVP</a>
       </div>
 
-      <!-- signed-in user: their name and Slack photo.
+      <!-- signed-in user: their Slack username and photo.
            The hat is the one from the Advent logo, flipped. -->
       <div class="profile">
         <p class="profile-name">{user.name}</p>
