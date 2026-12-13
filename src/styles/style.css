@@ -344,7 +344,8 @@ h1, h2, h3 {
   padding: 0.55cqw 0.55cqw 0.55cqw 0.9cqw;
 }
 
-.signup-bar input {
+.signup-bar input,
+.signup-who {      /* "Welcome back" shown instead of the email box when signed in */
   flex: 1;
   min-width: 0;
   height: 2.6cqw;
@@ -357,6 +358,14 @@ h1, h2, h3 {
   color: #c83f34;
 }
 
+.signup-who {
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+
+.signup-continue { text-decoration: none; }
+
 .signup-bar input::placeholder {
   color: #c83f34;
   opacity: 0.4;
@@ -366,7 +375,8 @@ h1, h2, h3 {
   outline: 0.15cqw solid #c83f34;
 }
 
-.signup-bar button {
+.signup-bar button,
+.signup-continue {  /* the "Continue" link looks like the button */
   border: 0;
   background: none;
   padding: 0 0.8cqw 0 0.2cqw;
@@ -379,7 +389,8 @@ h1, h2, h3 {
   white-space: nowrap;
 }
 
-.signup-bar button:hover {
+.signup-bar button:hover,
+.signup-continue:hover {
   text-decoration: underline;
 }
 
@@ -567,14 +578,16 @@ h1, h2, h3 {
     padding: 5px 5px 5px 8px;
   }
 
-  .signup-bar input {
+  .signup-bar input,
+  .signup-who {
     height: 40px;
     border-radius: 8px;
     padding: 0 10px;
     font-size: 16px;   /* 16px stops iPhones zooming in when you tap it */
   }
 
-  .signup-bar button {
+  .signup-bar button,
+  .signup-continue {
     font-size: 16px;
     padding: 0 8px 0 2px;
   }
@@ -1135,24 +1148,22 @@ h1, h2, h3 {
 }
 
 /* the items, centred inside the main pool */
+/* the prizes: one area laid out like the prize sheet, placed inside the
+   pool. left / top / width move and size the whole group (as % of the pool).
+   Each prize inside is placed with its own left / top / width (in the HTML). */
 .pool-items {
   position: absolute;
-  inset: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-content: center;
-  align-items: center;
-  gap: 1.4cqw 2cqw;
+  left: 5%;
+  top: 3.3%;
+  width: 92.8%;
+  aspect-ratio: 1259 / 582;   /* the prize sheet's shape */
 }
 
-.pool-stack {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.pool-items .pool-item {
+  position: absolute;
+  max-width: none;
 }
 
-/* one prize picture */
 .pool-item {
   position: relative;
   display: block;
@@ -1227,6 +1238,7 @@ h1, h2, h3 {
   container-type: inline-size;
   width: min(100%, 361px);
   rotate: -2deg;           /* the tilt */
+  translate: -15px 0;      /* nudges it left (negative = left) */
   scroll-margin-top: 22vh;
 }
 
@@ -1325,7 +1337,13 @@ h1, h2, h3 {
   .tiers { display: contents; }
   .curved-more { order: -1; justify-self: center; margin-top: 10px; }
   .bonus       { order: 0; }
-  .reward-ticket { order: 1; justify-self: center; margin-top: 45px; }  /* room for the curved bonus text */
+  .reward-ticket {
+    order: 1;
+    justify-self: center;
+    margin-top: 45px;      /* room for the curved bonus text */
+    rotate: none;          /* phones: no tilt */
+    translate: none;       /* phones: stays centred (no nudge left) */
+  }
 }
 
 /* =====================================================

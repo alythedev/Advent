@@ -1,9 +1,16 @@
 ---
-// The landing page (advent.hackclub.com). It's prerendered: built once
-// into plain HTML, so it loads as fast as the old static page.
+// The landing page (advent.hackclub.com). It's rendered for each visit, so
+// people who are already signed in get a "Continue" button instead of the
+// email box (the rest of the page is the same for everyone).
 // style.css holds the fonts, torn edges and calendar door positions,
 // shared with the platform.
 import '../styles/style.css';
+
+export const prerender = false;
+
+// first name of whoever is signed in (null for everyone else)
+const user = Astro.locals.user;
+const firstName = user ? user.name?.split(' ')[0] || 'you' : null;
 ---
 <!DOCTYPE html>
 <html lang="en">
@@ -159,9 +166,10 @@ import '../styles/style.css';
       <p class="hero-tagline"><span class="tag-line"><span class="big">10</span> days till Haxmas,</span><span class="tag-line">&nbsp;&nbsp;&nbsp;10 daily missions!</span></p>
     </div>
 
-    <!-- email sign-up (not hooked up yet: it does nothing when submitted).
+    <!-- email sign-up: starts signing in with Hack Club Auth (src/pages/auth/login.ts),
+         sending the email and the browser's time zone (filled in by landing.ts).
          The little icons peek out from behind the bar. -->
-    <form class="signup" data-scroll="0.15" data-max="40" onsubmit="return false">
+    <form class="signup" data-scroll="0.15" data-max="40" action="/auth/login" method="get">
       <!-- speech bubble above the sign-up. It shows one message at a time
            and cycles through them (script.js). Add or remove
            <div class="bubble-msg"> blocks to change the messages. -->
@@ -181,10 +189,19 @@ import '../styles/style.css';
         <li><img src="/assets/snowman-240.webp" alt=""></li>
         <li><img src="/assets/present-240.webp" alt=""></li>
       </ul>
-      <div class="signup-bar">
-        <input type="email" placeholder="your@email.com" aria-label="Your email">
-        <button type="submit">Get started! &gt;</button>
-      </div>
+      <!-- signed in: no email needed, just a way back into the platform -->
+      {firstName ? (
+        <div class="signup-bar">
+          <p class="signup-who">Welcome back, {firstName}!</p>
+          <a class="signup-continue" href="/app/">Continue &gt;</a>
+        </div>
+      ) : (
+        <div class="signup-bar">
+          <input type="email" name="email" placeholder="your@email.com" aria-label="Your email">
+          <input type="hidden" name="tz">
+          <button type="submit">Get started! &gt;</button>
+        </div>
+      )}
     </form>
   </header>
 
@@ -288,14 +305,12 @@ import '../styles/style.css';
       </h2>
 
       <!-- ===== THE PRIZE POOL =====
-           The pool shape scales with the page, and so does everything in it.
-           Sizes use "cqw" = 1% of the pool's width, so the layout stays the
-           same on any screen.
-           Each item: <img class="pool-item" loading="lazy" decoding="async" src="..." alt="..." style="...">
-             width:      how big it is, e.g. 10cqw = 10% of the pool's width
-             rotate:     its tilt
-             translate:  nudge it (sideways, then up/down), e.g. 0 -2cqw
-           Put items inside a <div class="pool-stack"> to stack them. -->
+           The prizes are laid out like your prize sheet: each one is placed
+           by hand inside the pool, and everything scales with the page.
+           Each item: <img class="pool-item" ... src="/assets/prizes/NAME.webp" alt="..." style="...">
+             left / top:  where it sits, as % of the prize area (0% = left / top edge)
+             width:       how big it is, as % of the prize area's width
+           The pictures are in public/assets/prizes/. -->
       <div class="puddle puddle-main">
         <!-- the pool shape (your SVG). Swap the paths to change it. -->
         <svg class="puddle-svg" viewBox="0 0 701 338" aria-hidden="true">
@@ -303,20 +318,62 @@ import '../styles/style.css';
           <path d="M452.849 76.1678C428.849 69.6678 425.849 36.6679 437.349 28.1679C448.849 19.6679 450.349 25.1679 471.849 5.16786C485.349 -2.3321 494.849 0.0865184 503.349 1.66786C524.849 5.66786 534.849 13.1679 536.349 42.1679C536.349 55.1679 521.349 76.7393 500.349 74.1678C475.849 71.1678 468.349 84.6678 452.849 76.1678Z"/>
         </svg>
         <div class="pool-items">
-          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/Steam.png" alt="Steam gift card"
-               style="width: 7cqw; rotate: 4deg; translate: 0 2.6cqw;">
-          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/Zombo.png" alt="Zombo.com"
-               style="width: 8cqw; rotate: -6deg; translate: 0 5cqw;">
-          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/Nesquik.png" alt="Nesquik hot chocolate"
-               style="width: 11.5cqw; rotate: 8deg; translate: 0 -1.7cqw;">
-          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/Sweater.png" alt="Christmas sweater"
-               style="width: 21.5cqw; rotate: -2deg;">
-          <div class="pool-stack">
-            <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/Soldering-iron.png" alt="Soldering iron"
-                 style="width: 8.5cqw; rotate: 10deg; translate: -2cqw 0.9cqw;">
-            <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/Shark.png" alt="Shark plushie"
-                 style="width: 23cqw; rotate: -4deg;">
-          </div>
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/mystery-1.webp" alt="Mystery prize"
+               style="left: 65.29%; top: 2.06%; width: 7.70%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/star.webp" alt="Star"
+               style="left: 40.35%; top: 14.60%; width: 6.99%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/hack-club-book.webp" alt="Hack Club book"
+               style="left: 25.50%; top: 23.20%; width: 7.78%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/sweater.webp" alt="Mystery sweater"
+               style="left: 39.32%; top: 24.91%; width: 24.07%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/smartwatch.webp" alt="Smartwatch"
+               style="left: 35.66%; top: 26.63%; width: 5.80%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/soldering-iron.webp" alt="Soldering iron"
+               style="left: 67.28%; top: 28.18%; width: 10.72%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/mystery-2.webp" alt="Mystery prize"
+               style="left: 88.48%; top: 28.52%; width: 10.01%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/mystery-3.webp" alt="Mystery prize"
+               style="left: 83.72%; top: 30.76%; width: 4.37%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/mini-printer.webp" alt="Mini thermal printer"
+               style="left: 17.79%; top: 31.96%; width: 5.80%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/filament.webp" alt="3D printer filament"
+               style="left: 74.03%; top: 37.80%; width: 8.26%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/socks.webp" alt="Socks"
+               style="left: 32.72%; top: 38.83%; width: 6.91%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/mystery-4.webp" alt="Mystery prize"
+               style="left: 82.53%; top: 42.27%; width: 5.40%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/plushie.webp" alt="Plushie"
+               style="left: 23.11%; top: 44.85%; width: 12.39%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/usb-drive.webp" alt="USB drive"
+               style="left: 64.34%; top: 48.28%; width: 8.90%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/spotify.webp" alt="$10 Spotify gift card"
+               style="left: 0.00%; top: 49.66%; width: 9.29%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/hardware-grant.webp" alt="$10 hardware grant"
+               style="left: 11.12%; top: 51.03%; width: 9.37%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/mystery-5.webp" alt="Mystery prize"
+               style="left: 86.89%; top: 51.20%; width: 6.51%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/power-bank.webp" alt="Power bank"
+               style="left: 63.30%; top: 57.22%; width: 7.15%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/mystery-6.webp" alt="Mystery prize"
+               style="left: 94.12%; top: 57.39%; width: 4.37%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/mystery-7.webp" alt="Mystery prize"
+               style="left: 78.79%; top: 58.59%; width: 8.34%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/zombo.webp" alt="Zombo.com"
+               style="left: 4.77%; top: 64.95%; width: 8.82%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/mystery-8.webp" alt="Mystery prize"
+               style="left: 87.69%; top: 67.18%; width: 4.69%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/shark.webp" alt="Shark plushie"
+               style="left: 31.61%; top: 69.07%; width: 21.92%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/mystery-9.webp" alt="Mystery prize"
+               style="left: 69.26%; top: 70.45%; width: 11.04%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/steam.webp" alt="Steam gift card"
+               style="left: 14.54%; top: 70.79%; width: 6.99%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/cookie-mix.webp" alt="Cookie mix"
+               style="left: 54.88%; top: 76.63%; width: 8.34%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/mystery-10.webp" alt="Mystery prize"
+               style="left: 81.18%; top: 78.52%; width: 6.35%;">
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/minecraft.webp" alt="Minecraft"
+               style="left: 21.37%; top: 81.96%; width: 7.31%;">
         </div>
       </div>
 
@@ -327,8 +384,8 @@ import '../styles/style.css';
             <svg class="puddle-svg" viewBox="37 315 197 119" aria-hidden="true">
               <path d="M60.8165 334.194C104.526 295.162 120.716 330.185 141.263 329.628C154.1 332.358 168.675 327.376 179.125 331.351C219.275 343.135 238.632 364.568 232.538 392.819C225.136 427.135 192.21 436.57 168.726 432.9C117.027 418.496 97.9261 433.45 71.7571 428.07C55.3374 424.695 47.9009 414.387 43.2355 399.278C28.3366 351.025 45.5989 347.783 60.8165 334.194Z"/>
             </svg>
-            <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/Stickers.png" alt="Hack Club sticker sheet"
-                 style="width: 160px; rotate: -4deg;">
+            <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/mystery-stickers.webp" alt="Mystery sticker sheet"
+                 style="width: 160px;">
           </div>
           <svg class="curved" viewBox="0 0 320 50" style="margin-top: -15px;" aria-label="Bonus free sticker sheet for completing more than 1 day!">
             <path id="curve-bonus-1" d="M15,35 Q250,70 350,-10" fill="none"/>
@@ -346,9 +403,10 @@ import '../styles/style.css';
           <!-- reward ticket: the zigzag paper shape is the SVG, the rows are a table.
                Rows: add/remove <tr>. The last row (class "ticket-bonus") is the red band. -->
           <div class="reward-ticket" id="rewards">
-            <svg class="ticket-shape" viewBox="0 0 440 280" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M0,16 L38,3 L80,19 L120,2 L158,18 L200,4 L240,19 L282,3 L322,18 L362,2 L404,17 L440,4
-                       L440,262 L402,278 L362,262 L322,277 L282,263 L242,278 L200,262 L160,277 L120,263 L80,278 L40,262 L0,276 Z"/>
+            <svg class="ticket-shape" viewBox="0 0 400 280" preserveAspectRatio="none" aria-hidden="true">
+              <!-- five full teeth along the top and bottom, with a dip at each corner -->
+              <path d="M0,17 L40,3 L80,18 L120,2 L160,19 L200,4 L240,17 L280,3 L320,19 L360,2 L400,17
+                       L400,263 L360,278 L320,262 L280,277 L240,263 L200,278 L160,262 L120,277 L80,263 L40,278 L0,263 Z"/>
             </svg>
             <table aria-label="Rewards by number of days completed">
               <thead><tr><th scope="col">Days Completed</th><th scope="col">Your reward</th></tr></thead>
