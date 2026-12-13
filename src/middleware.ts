@@ -14,7 +14,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   const user = await currentUser(context.cookies);
   context.locals.user = user;
-  context.locals.isAdmin = isAdmin(user);
+  context.locals.isAdmin = await isAdmin(user);
 
   const path = context.url.pathname;
   if (path.startsWith('/admin')) {

@@ -44,7 +44,7 @@ const menu = [
   { id: 'toyshop', label: 'Toy shop', href: '/app/toyshop/' },
   { id: 'faq', label: 'FAQ', href: '/app/faq/' },
   { id: 'credits', label: 'Credits', href: '/app/credits/' },
-  // only organisers (ADMIN_SLACK_IDS) see this one
+  // only organisers (ADMIN_SLACK_IDS, or the organisers' Slack channel) see this one
   ...(Astro.locals.isAdmin ? [{ id: 'admin', label: 'Admin', href: '/admin/' }] : []),
 ];
 ---

@@ -9,7 +9,7 @@ Built with [Astro](https://astro.build) and run as a Node server, with Postgres.
 | `src/pages/index.astro` | the landing page (advent.hackclub.com) |
 | `src/pages/app/` | the platform (advent.hackclub.com/app) |
 | `src/pages/app/mission/[day].astro` | a day's mission: guide, submission form, review status |
-| `src/pages/admin/` | organisers: open the platform, RSVPs, edit missions, see submissions (Slack IDs in `ADMIN_SLACK_IDS`) |
+| `src/pages/admin/` | organisers: open the platform, RSVPs, edit missions, see submissions (admins: Slack IDs in `ADMIN_SLACK_IDS`, plus members of the organisers' Slack channel, looked up by the bot in `SLACK_BOT_TOKEN`: make it from `slack-manifest.yml`) |
 | `src/pages/auth/` | signing in with Hack Club Auth |
 | `src/pages/api/` | screenshot uploads, the Ari webhook |
 | `src/layouts/Platform.astro` | the frame shared by every platform page |

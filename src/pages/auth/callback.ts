@@ -28,7 +28,7 @@ export const GET: APIRoute = async ({ url, cookies, redirect }) => {
 
   // Before the platform opens only organisers get in. Anyone else is
   // RSVPed with their Hack Club email and sent back to the landing page.
-  if (!isAdmin({ slackId: identity.slack_id ?? null }) && !(await platformOpen())) {
+  if (!(await isAdmin({ slackId: identity.slack_id ?? null })) && !(await platformOpen())) {
     const email = cleanEmail(identity.primary_email);
     if (email) await addRsvp(email, timezone);
     return redirect('/?rsvp=thanks');

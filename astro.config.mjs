@@ -27,6 +27,10 @@ export default defineConfig({
 
       // comma-separated Slack IDs who can use /admin
       ADMIN_SLACK_IDS: envField.string({ ...secret, default: '' }),
+      // Advent's Slack bot (slack-manifest.yml). For now it checks who's in the
+      // organisers' channel below, whose members are admins too
+      SLACK_BOT_TOKEN: envField.string({ ...secret, optional: true }),
+      SLACK_ADMIN_CHANNEL: envField.string({ ...secret, default: 'C0CQ4BPBS04' }),
 
       // Hackatime: coding time needed inside a mission's 24 hours to submit
       HACKATIME_URL: envField.string({ ...secret, default: 'https://hackatime.hackclub.com', url: true }),
