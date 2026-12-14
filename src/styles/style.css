@@ -1222,11 +1222,6 @@ h1, h2, h3 {
   aspect-ratio: 1259 / 582;   /* the prize sheet's shape */
 }
 
-.puddle-frame {
-  position: absolute;
-  inset: 0;
-}
-
 .pool-items .pool-item {
   position: absolute;
   max-width: none;
@@ -1239,13 +1234,14 @@ h1, h2, h3 {
   height: auto;
   max-width: 100%;
   transition: scale 0.2s ease;
+  scale: var(--grow, 1);
 }
 
 /* The little pop: on hover with a mouse, or under a finger dragged across the collage. */
 @media (hover: hover) {
-  .pool-item:hover { scale: 1.15; z-index: 2; }
+  .pool-item:hover { scale: calc(var(--grow, 1) * 1.15); z-index: 2; }
 }
-.pool-item.is-touched { scale: 1.15; z-index: 2; }
+.pool-item.is-touched { scale: calc(var(--grow, 1) * 1.15); z-index: 2; }
 .pool-items {
   -webkit-touch-callout: none;  /* no "save image" sheet on long press */
   -webkit-user-select: none;
@@ -1390,23 +1386,20 @@ h1, h2, h3 {
   .prizes { padding-bottom: 40px; }
   .prizes h2 { margin-bottom: 12px; }
 
-  /* Turn the collage portrait so the prizes fill the phone: the pool
-     goes tall and each prize turns back upright. */
+  /* Fit the collage to a phone: stretch the pool taller (not as tall as
+     the screen) so the prizes spread out, then grow each prize. Change
+     aspect-ratio for a taller/shorter pool and --grow for prize size. */
   .puddle-main {
     width: calc(100% + 40px);
     margin-inline: -20px;
-    aspect-ratio: 338 / 701;
+    aspect-ratio: 1 / 1;
   }
-  .puddle-frame {
-    inset: auto;
-    top: 0;
-    left: 100%;
-    width: calc(100cqw * 701 / 338);
-    height: 100cqw;
-    transform-origin: top left;
-    rotate: 90deg;
+  .pool-items {
+    top: 4%;
+    height: 92%;
+    aspect-ratio: auto;
   }
-  .pool-items .pool-item { rotate: calc(var(--tilt, 0deg) - 90deg); }
+  .pool-items .pool-item { --grow: 1.4; }
 
   .prizes-bottom {
     grid-template-columns: 1fr;
