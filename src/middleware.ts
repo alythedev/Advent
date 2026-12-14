@@ -17,10 +17,16 @@ const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
 };
 
+// Pages rendered on request depend on who's asking, so no cache in front of
+// us (Cloudflare caches by file extension, .csv included) may keep a copy
+// and hand one person's page, or the admin RSVP export, to someone else.
+const NO_STORE = 'private, no-store';
+
 export const onRequest = defineMiddleware(async (context, next) => {
   const response = await guard(context, next);
   try {
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
+    if (!context.isPrerendered) response.headers.set('Cache-Control', NO_STORE);
   } catch {
     // some responses' headers can't be changed: send them as they are
   }

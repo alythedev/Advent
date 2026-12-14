@@ -22,6 +22,9 @@ export const GET: APIRoute = async () => {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': 'attachment; filename="advent-rsvps.csv"',
+      // never kept by Cloudflare or any other shared cache (the middleware
+      // says so too; this file must not depend on it)
+      'Cache-Control': 'private, no-store',
     },
   });
 };
