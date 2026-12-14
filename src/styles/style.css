@@ -1373,57 +1373,15 @@ h1, h2, h3 {
   color: #fbeedd;
 }
 
-/* Reflow the collage into touch targets with a larger, labelled preview. */
 @media (max-width: 700px) {
   .prizes { padding-bottom: 40px; }
   .prizes h2 { margin-bottom: 12px; }
-  .puddle-main { aspect-ratio: auto; }
-  .puddle-main .puddle-svg { display: none; }
-  .pool-items {
-    position: static;
-    width: 100%;
-    aspect-ratio: auto;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 2cqw;
+
+  /* Use the section gutters for the full desktop collage. */
+  .puddle-main {
+    width: calc(100% + 40px);
+    margin-inline: -20px;
   }
-  .pool-items button {
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: #393151;
-    cursor: zoom-in;
-  }
-  .pool-items .pool-item {
-    position: static;
-    width: 100% !important; /* desktop positions and widths are inline */
-    height: 21cqw;
-    object-fit: contain;
-    padding: 1cqw;
-  }
-  .prize-preview {
-    width: min(84vw, 360px);
-    padding: 12px 20px 24px;
-    border-radius: 24px;
-    border: 3px solid #dfa87c;
-    color: #fbeedd;
-    background: #302946;
-    text-align: center;
-  }
-  .prize-preview::backdrop { background: #100d22cc; }
-  .prize-preview button {
-    display: block;
-    margin-left: auto;
-    width: 44px;
-    height: 44px;
-    border: 0;
-    border-radius: 50%;
-    color: #302946;
-    background: #fbeedd;
-    font-size: 28px;
-  }
-  .prize-preview img { width: 100%; height: min(50vw, 42svh); object-fit: contain; }
-  .prize-preview h3 { margin: 12px 0 0; font-size: 1.6rem; }
 
   .prizes-bottom {
     grid-template-columns: 1fr;

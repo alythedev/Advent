@@ -701,33 +701,11 @@ rsvpForm?.addEventListener('submit', async (event) => {
   }
 });
 
-// Keep the desktop collage and expanded FAQ. Enhance the same content on phones.
+// Collapse FAQ answers on phones and restore them on wider screens.
 const phone = matchMedia('(max-width: 700px)');
-const preview = document.querySelector<HTMLDialogElement>('.prize-preview')!;
-const prizeImage = preview.querySelector('img')!;
-const prizeName = preview.querySelector('h3')!;
-const prizes = [...document.querySelectorAll<HTMLImageElement>('.pool-items img')];
 const questions = [...document.querySelectorAll<HTMLElement>('.faq-box h3')];
 
-function layoutForPhone() {
-  if (!phone.matches) preview.close();
-  for (const img of prizes) {
-    if (!phone.matches) {
-      if (img.parentElement instanceof HTMLButtonElement) img.parentElement.replaceWith(img);
-      continue;
-    }
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.setAttribute('aria-haspopup', 'dialog');
-    img.replaceWith(button);
-    button.append(img);
-    button.onclick = () => {
-      prizeImage.src = img.src;
-      prizeName.textContent = img.alt;
-      preview.showModal();
-    };
-  }
-
+function updateFaqLayout() {
   for (const heading of questions) {
     const answer = heading.nextElementSibling as HTMLElement;
     const label = heading.querySelector('i')!;
@@ -748,5 +726,5 @@ function layoutForPhone() {
     };
   }
 }
-layoutForPhone();
-phone.addEventListener('change', layoutForPhone);
+updateFaqLayout();
+phone.addEventListener('change', updateFaqLayout);
