@@ -375,6 +375,8 @@ const joined = await joinedCount();
              width:       how big it is, as % of the prize area's width
            The pictures are in public/assets/prizes/. -->
       <div class="puddle puddle-main">
+        <!-- the frame holds the pool and prizes; on phones it turns portrait -->
+        <div class="puddle-frame">
         <!-- the pool shape (your SVG). Swap the paths to change it. -->
         <svg class="puddle-svg" viewBox="0 0 701 338" aria-hidden="true">
           <path d="M187.849 69.6679C154.849 91.6679 47.8489 36.6679 5.34895 170.168C-24.3106 258.671 76.3489 307.168 135.849 307.168C148.849 309.168 165.849 305.168 182.849 312.168C194.849 316.168 220.551 313.309 236.849 320.168C282.349 345.168 389.349 340.168 409.849 320.168C425.349 301.168 499.849 307.8 524.349 313.168C613.349 332.668 620.849 300.168 638.849 298.168C662.349 292.168 673.849 247.668 695.349 221.168C714.349 183.168 675.849 175.668 691.349 133.168C707.849 62.6679 615.849 40.6679 492.849 97.6679C441.349 111.168 430.349 78.1679 395.349 48.1679C335.842 -7.61443 290.705 -3.79536 187.849 69.6679Z"/>
@@ -410,9 +412,9 @@ const joined = await joinedCount();
           <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/usb-drive.webp" alt=""
                style="left: 64.34%; top: 48.28%; width: 8.90%;">
           <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/spotify.webp" alt=""
-              style="left: 14.30%; top: 49.60%; width: 4.60%; rotate: 10deg;">
+              style="left: 14.30%; top: 49.60%; width: 4.60%; --tilt: 10deg;">
           <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/hardware-grant.webp" alt=""
-              style="left: 1.70%; top: 50.40%; width: 8.90%; rotate: -4deg;">
+              style="left: 1.70%; top: 50.40%; width: 8.90%; --tilt: -4deg;">
           <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/mystery-5.webp" alt=""
                style="left: 86.89%; top: 51.20%; width: 6.51%;">
           <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/power-bank.webp" alt=""
@@ -437,6 +439,7 @@ const joined = await joinedCount();
                style="left: 81.18%; top: 78.52%; width: 6.35%;">
           <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/minecraft.webp" alt=""
                style="left: 21.37%; top: 81.96%; width: 7.31%;">
+        </div>
         </div>
       </div>
 

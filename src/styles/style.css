@@ -1222,9 +1222,15 @@ h1, h2, h3 {
   aspect-ratio: 1259 / 582;   /* the prize sheet's shape */
 }
 
+.puddle-frame {
+  position: absolute;
+  inset: 0;
+}
+
 .pool-items .pool-item {
   position: absolute;
   max-width: none;
+  rotate: var(--tilt, 0deg);
 }
 
 .pool-item {
@@ -1384,11 +1390,23 @@ h1, h2, h3 {
   .prizes { padding-bottom: 40px; }
   .prizes h2 { margin-bottom: 12px; }
 
-  /* Use the section gutters for the full desktop collage. */
+  /* Turn the collage portrait so the prizes fill the phone: the pool
+     goes tall and each prize turns back upright. */
   .puddle-main {
     width: calc(100% + 40px);
     margin-inline: -20px;
+    aspect-ratio: 338 / 701;
   }
+  .puddle-frame {
+    inset: auto;
+    top: 0;
+    left: 100%;
+    width: calc(100cqw * 701 / 338);
+    height: 100cqw;
+    transform-origin: top left;
+    rotate: 90deg;
+  }
+  .pool-items .pool-item { rotate: calc(var(--tilt, 0deg) - 90deg); }
 
   .prizes-bottom {
     grid-template-columns: 1fr;
