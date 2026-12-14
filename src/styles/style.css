@@ -491,54 +491,48 @@ h1, h2, h3 {
   .signup-bubble.show { animation: none; scale: 1; transition: opacity 0.6s ease; }
 }
 
-/* ----- Phones & narrow screens (700px wide or less) -----
-   The hero gets taller (portrait), so the art is cropped to its middle,
-   and the logo, flag and sign-up get bigger so they're readable and
-   tappable. All sizes are still % of the hero's width (cqw). */
+.jump-links, .signup-return { display: none; }
+
 @media (max-width: 700px) {
   .hero {
-    /* !important because script.js sets the shape from the art.
-       4 / 5 = a bit taller than wide. 1 / 1 = square (shows more art). */
-    aspect-ratio: 4 / 6 !important;  /* tall enough for the speech bubble */
+    aspect-ratio: auto !important; /* overrides the art ratio set by landing.ts */
+    height: clamp(568px, 152vw, 740px);
   }
 
-  /* show the LEFT side of the art (the right side is cropped off).
-     "center" = the middle, "right" = the right side. */
-  .layer {
-    object-position: right center;
-  }
+  .layer { object-position: right center; }
+  .hero-flag { width: min(31cqw, 145px); top: 12px; }
 
-  .hero-flag {
-    width: 34cqw;
-    top: 3cqw;
-  }
-
-  /* logo + tagline: centred near the top, about 2.4x the desktop size */
   .hero-title {
-    width: 68cqw;
-    left: calc(50% - 34cqw);   /* half of the width, so it's centred */
-    top: 14cqw;
+    width: min(78cqw, 368px);
+    left: calc(50% - min(39cqw, 184px));
+    top: clamp(46px, 13cqw, 66px);
     scale: 1;
   }
 
   .hero-tagline {
-    margin: -6.5cqw 0 0 26.4cqw;
-    font-size: 4.1cqw;
+    margin: max(-7cqw, -33px) 0 0 38%;
+    font-size: min(4.8cqw, 22px);
+    line-height: 1.12;
   }
 
-  /* sign-up: across the bottom, centred, never wider than 460px.
-     Sizes here are in px so it stays comfortable to tap. */
   .signup {
-    left: 4cqw;
-    right: 4cqw;
+    inset: auto 4cqw calc(var(--edge-height) + 26px);
     width: auto;
     max-width: 460px;
-    margin: 0 auto;            /* centres it when it hits 460px */
-    bottom: calc(var(--edge-height) + 40px);  /* 40px = gap above the torn edge */
-    translate: none !important;  /* doesn't move when scrolling on phones
-                                    (!important beats the script) */
+    margin: 0 auto;
+    translate: none !important;
+    scroll-margin-top: 35svh;
   }
+}
 
+/* Keep the two sides of the illustration visible in landscape. */
+@media (701px <= width <= 1024px) {
+  .hero-title { width: 37cqw; left: 16cqw; top: 9cqw; }
+  .hero-tagline { margin: -3.5cqw 0 0 14cqw; font-size: 2.2cqw; }
+  .signup { width: min(44cqw, 410px); right: 3cqw; translate: none !important; }
+}
+
+@media (max-width: 1024px) {
   .signup-icons {
     right: 12px;
     bottom: calc(100% - 22px);  /* how much of them hides behind the bar */
@@ -566,7 +560,7 @@ h1, h2, h3 {
   }
   .bubble-msg { gap: 8px; }
   .bubble-big { font-size: 40px; }
-  .bubble-msg p { font-size: 14px; }
+  .bubble-msg p { font-size: 15px; white-space: normal; }
   @keyframes bubble-float {
     0%, 100% { translate: 0 0; }
     50%      { translate: 0 -5px; }
@@ -575,12 +569,15 @@ h1, h2, h3 {
   .signup-bar {
     gap: 6px;
     border-width: 2px;
-    padding: 5px 5px 5px 8px;
+    padding: 5px;
+    box-shadow: 0 5px 0 #73252a, 0 10px 22px #10163755;
   }
 
   .signup-bar input,
   .signup-who {
-    height: 40px;
+    min-height: 46px;
+    height: auto;
+    overflow-wrap: anywhere;
     border-radius: 8px;
     padding: 0 10px;
     font-size: 16px;   /* 16px stops iPhones zooming in when you tap it */
@@ -589,8 +586,22 @@ h1, h2, h3 {
   .signup-bar button,
   .signup-continue {
     font-size: 16px;
-    padding: 0 8px 0 2px;
+    display: grid;
+    place-items: center;
+    min-height: 46px;
+    padding: 0 14px;
+    background: #b42d30;
+    color: white;
+    border-radius: 10px;
+    font-weight: 700;
   }
+
+  .signup-bar input::placeholder { opacity: .76; }
+  .signup-bar input:focus { outline-width: 2px; }
+  .signup-bar button:active, .signup-continue:active { scale: .96; }
+  .signup-who { padding-block: 6px; }
+  .signup-done { justify-content: center; text-align: center; }
+  .signup-bubble { max-width: 96%; }
 }
 
 /* falling snow over the hero art (drawn by script.js) */
@@ -757,12 +768,47 @@ h1, h2, h3 {
   rotate: 3deg;
 }
 
-@media (max-width: 700px) {
-  .info-grid { width: 100%; grid-template-columns: 1fr; gap: 1em; font-size: 15px; }  /* gap: space above the "But.. why?" card */
+@media (max-width: 900px) {
+  .info { padding: calc(var(--edge-height) + 22px) 5vw calc(var(--edge-height) + 38px); }
+  .info-grid {
+    width: min(100%, 560px);
+    grid-template-columns: 1fr;
+    gap: 3em;
+    font-size: clamp(16px, 4.25vw, 18px);
+  }
+  .info-col { gap: 2em; }
   .card-indent { margin-left: 0; }
-  .tag { white-space: normal; }
-  .tag-bottom { left: 16px; right: 16px; }
-  .card:has(.tag-bottom) { padding-bottom: 3.4em; } /* the label wraps to 2 lines */
+  .card h2 { margin-bottom: .25em; }
+  .tag { white-space: normal; font-size: .92em; }
+  .tag-bottom {
+    position: relative;
+    display: block;
+    inset: auto;
+    margin: 1em -.4em -1em;
+    padding: .5em .8em;
+    rotate: -1.5deg;
+    text-wrap: pretty;
+  }
+  .card-indent .tag-bottom { rotate: 1deg; }
+  .card:has(.tag-bottom) { display: flow-root; padding-bottom: 0; }
+}
+
+@media (max-width: 700px) {
+  .jump-links {
+    display: flex;
+    justify-content: space-evenly;
+    align-items: center;
+    margin: 0 auto 22px;
+    width: min(100%, 420px);
+  }
+  .jump-links a, .faq .signup-return {
+    padding: 12px;
+    font: bold 20px 'Tropikal', Georgia, serif;
+    color: #fbeedd;
+    text-decoration: underline;
+    text-underline-offset: 5px;
+  }
+  .faq .signup-return { display: table; margin: 28px auto 0; }
 }
 
 /* =====================================================
@@ -799,6 +845,7 @@ h1, h2, h3 {
 
 /* the background with the empty boxes */
 .calendar-bg {
+  aspect-ratio: 1600 / 1131;
   display: block;
   width: 100%;
   height: auto;
@@ -987,7 +1034,13 @@ h1, h2, h3 {
 
 /* phones: less space under the last speech bubble */
 @media (max-width: 700px) {
-  .advent { padding-bottom: 80px; }
+  .advent { padding: calc(var(--edge-height) + 32px) 4vw 74px; }
+  .advent-layout { gap: 32px; }
+  .steps { padding: 0; gap: 16px; }
+  .step { width: calc(100% - 44px); font-size: 1rem; border-radius: 9px; }
+  .step h3 { font-size: 1.75rem; margin-bottom: 4px; }
+  .step::after { width: 40px; height: 34px; }
+  .step a { text-decoration: underline; }
 }
 
 /* =====================================================
@@ -1310,19 +1363,57 @@ h1, h2, h3 {
   color: #fbeedd;
 }
 
-/* phones: the prize pool fills the whole screen width (so the prizes
-   are bigger), and the bottom row stacks with room between the curved
-   texts so they don't overlap */
+/* Reflow the collage into touch targets with a larger, labelled preview. */
 @media (max-width: 700px) {
-  .puddle-main {
-    width: calc(100% + 120px);  /* wider than the screen: the sides are cut off */
-    margin: 0 -60px;            /* half of the 120px, so it stays centred */
+  .prizes { padding-bottom: 40px; }
+  .prizes h2 { margin-bottom: 12px; }
+  .puddle-main { aspect-ratio: auto; }
+  .puddle-main .puddle-svg { display: none; }
+  .pool-items {
+    position: static;
+    width: 100%;
+    aspect-ratio: auto;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2cqw;
   }
-
-  .prizes {
-    overflow-x: clip;     /* trims the blob's sides at the screen edge */
-    padding-bottom: 40px; /* space under the tiers (120px on desktop) */
+  .pool-items button {
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #393151;
+    cursor: zoom-in;
   }
+  .pool-items .pool-item {
+    position: static;
+    width: 100% !important; /* desktop positions and widths are inline */
+    height: 21cqw;
+    object-fit: contain;
+    padding: 1cqw;
+  }
+  .prize-preview {
+    width: min(84vw, 360px);
+    padding: 12px 20px 24px;
+    border-radius: 24px;
+    border: 3px solid #dfa87c;
+    color: #fbeedd;
+    background: #302946;
+    text-align: center;
+  }
+  .prize-preview::backdrop { background: #100d22cc; }
+  .prize-preview button {
+    display: block;
+    margin-left: auto;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    color: #302946;
+    background: #fbeedd;
+    font-size: 28px;
+  }
+  .prize-preview img { width: 100%; height: min(50vw, 42svh); object-fit: contain; }
+  .prize-preview h3 { margin: 12px 0 0; font-size: 1.6rem; }
 
   .prizes-bottom {
     grid-template-columns: 1fr;
@@ -1487,13 +1578,30 @@ h1, h2, h3 {
 @media (max-width: 860px) {
   .faq-grid { grid-template-columns: 1fr 1fr; }
 }
-@media (max-width: 520px) {
-  .faq-grid { grid-template-columns: 1fr; gap: 18px; }
-}
-
-/* phones: less red under the last FAQ box */
 @media (max-width: 700px) {
-  .faq { padding-bottom: 80px; }
+  .faq { padding-bottom: 70px; }
+  .faq-grid { grid-template-columns: 1fr; gap: 10px; }
+  .faq-box { padding: 0 14px; border-width: 3px; }
+  .faq-box:hover { scale: none; }
+  .faq-box h3 { margin: 0; line-height: 1.15; padding: 15px 0; }
+  .faq-box h3:has(button) { padding: 0; }
+  .faq-box button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 15px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+  }
+  .faq-box button::after { content: '+'; font: 26px/1 sans-serif; }
+  .faq-box button[aria-expanded=true]::after { content: '−'; }
+  .faq-box p { padding-bottom: 16px; line-height: 1.5; }
+  .faq p a { text-decoration: underline; }
 }
 
 /* =====================================================
@@ -1607,7 +1715,9 @@ h1, h2, h3 {
     justify-items: center;
     text-align: center;
   }
-  .footer-links { justify-content: center; }
+  .footer-links { justify-content: center; gap: 0 16px; }
+  .footer-links a { display: grid; align-items: center; min-height: 44px; }
+  .footer-about { text-align: left; }
   .footer-logo { margin-top: 0px; }  /* space above the logo */
 }
 

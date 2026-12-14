@@ -576,59 +576,6 @@ button.profile-logout {
 .profile-logout:hover { text-decoration: underline; }
 
 /* =====================================================
-   Small screens: the platform is for computers only.
-   At 900px wide or less the page is hidden and a message is shown instead
-   (change 900px in both places below to move that point).
-   ===================================================== */
-.small-screen { display: none; }
-
-@media (max-width: 900px) {
-  body.platform { --base: 1px; }
-  .dash { display: none; }
-
-  .small-screen {
-    display: block;
-    max-width: 340px;
-    margin: auto;   /* centred in the space under the strip */
-    padding: 22px 22px 20px;
-    background: repeating-linear-gradient(
-      45deg,
-      #e8dcde 0 8px,
-      #e1d3d5 8px 16px
-    );
-    border: 3px solid #c83f34;
-    border-radius: 10px;
-    text-align: center;
-    color: #c83f34;
-  }
-
-  .small-screen img {
-    display: block;
-    width: 90px;
-    height: auto;
-    margin: -70px auto 8px;   /* the snowman peeks over the top */
-  }
-
-  .small-screen h1 {
-    margin: 0 0 8px;
-    font-size: 26px;
-    line-height: 1.15;
-  }
-
-  .small-screen p {
-    margin: 0 0 16px;
-    font-size: 16px;
-    line-height: 1.45;
-  }
-
-  .small-screen a {
-    font-family: 'Tropikal', 'Tarif', Georgia, serif;
-    font-weight: 700;
-    color: #c83f34;
-  }
-}
-
-/* =====================================================
    Middle: a cream sheet of paper, for pages that aren't the calendar
    (a day's mission). Scrolls inside itself, so the page doesn't.
    ===================================================== */
@@ -750,3 +697,76 @@ button.profile-logout {
   cursor: pointer;
 }
 .sheet-button:disabled { opacity: .6; cursor: wait; }
+
+/* Let the document scroll on phones, including short landscape screens. */
+@media (max-width: 900px), (max-height: 540px) {
+  body.platform {
+    --base: 1px;
+    height: auto;
+    min-height: 100svh;
+    overflow: visible;
+  }
+  .dash {
+    width: min(100%, 740px);
+    margin: 0 auto;
+    padding: calc(var(--edge-height) + 14px) 4vw 40px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    align-content: start;
+  }
+  .dash-left, .dash-right { display: contents; --u: 1px; }
+  .menu {
+    order: -2;
+    flex-flow: row wrap;
+    justify-content: center;
+    padding: 0;
+  }
+  .menu a {
+    flex: 1 0 auto;
+    display: grid;
+    place-items: center;
+    font-size: clamp(17px, 4.6vw, 21px);
+    min-height: 46px;
+    padding: 6px;
+  }
+  .menu-bow { width: 48px; right: -10px; top: -20px; }
+  .dash-center { order: -1; padding: 0; }
+  .dash-center .calendar { margin-top: 0; }
+  .progress-card, .player, .events, .profile {
+    width: min(100%, 350px);
+    justify-self: center;
+  }
+  .progress-card {
+    margin-top: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  .snow-cap, .snowman-talk { display: none; }
+  .snowman { position: static; width: 50px; }
+  .progress-count { font-size: 32px; }
+  .progress-label { margin: 0; font-size: 19px; }
+  .player-controls button { min-width: 44px; min-height: 44px; }
+  .profile { margin-top: 16px; }
+  .profile-name { top: 21px; right: 80px; }
+  .profile-logout { min-height: 44px; bottom: 14px; }
+  .sheet {
+    margin: 0;
+    height: auto;
+    padding: 18px 4vw;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+  .sheet h1 { font-size: 30px; }
+  .sheet pre { overflow-x: auto; }
+  .sheet img, .sheet video, .sheet iframe { max-width: 100%; }
+  .submit-form, .submit-form label, .submit-form fieldset { min-width: 0; }
+  .submit-form input:not([type=checkbox]), .submit-form textarea {
+    width: 100%;
+    min-width: 0;
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .sheet-button { width: 100%; }
+}

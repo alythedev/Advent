@@ -254,7 +254,7 @@ const joined = await joinedCount();
         </div>
       ) : (
         <div class="signup-bar">
-          <input type="email" name="email" required aria-label="Your email"
+          <input type="email" autocomplete="email" enterkeyhint="go" name="email" required aria-label="Your email"
                  placeholder={rsvp === 'invalid' ? "That email didn't work, try again" : 'your@email.com'}>
           <input type="hidden" name="tz">
           <button type="submit">{open ? 'Get started!' : 'RSVP'} &gt;</button>
@@ -266,6 +266,11 @@ const joined = await joinedCount();
   <!-- ===== INFO (torn at the top and bottom) ===== -->
   <div class="torn torn-top torn-bottom">
     <section class="info">
+      <nav class="jump-links" aria-label="Explore Advent">
+        <a href="#missions">Missions</a>
+        <a href="#prizes">Prizes</a>
+        <a href="#faq">FAQ</a>
+      </nav>
       <div class="info-grid">
         <!-- left column -->
         <div class="info-col">
@@ -302,7 +307,7 @@ const joined = await joinedCount();
   <!-- ===== ADVENT CALENDAR =====
        The background has 10 empty boxes, and each door image sits on top of its box.
        Where each door goes is set in style.css (.door-1 to .door-10). -->
-  <section class="advent">
+  <section class="advent" id="missions">
    <div class="advent-layout">
     <div class="calendar">
       <img class="calendar-bg" src="/assets/calendar/calendar_background.webp" alt="Advent calendar" loading="lazy" fetchpriority="low" decoding="async">
@@ -352,7 +357,7 @@ const joined = await joinedCount();
   <div class="night">
 
     <!-- ===== PRIZES ===== -->
-    <section class="prizes">
+    <section class="prizes" id="prizes">
       <!-- curved heading. The curve is the path's "Q" point:
            a smaller middle number (40) = a stronger arch, 90 = flat. -->
       <h2 class="curved-title">
@@ -404,9 +409,9 @@ const joined = await joinedCount();
                style="left: 23.11%; top: 44.85%; width: 12.39%;">
           <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/usb-drive.webp" alt="USB drive"
                style="left: 64.34%; top: 48.28%; width: 8.90%;">
-          <img class="pool-item" ... src="/assets/prizes/spotify.webp" alt="$10 Spotify gift card"
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/spotify.webp" alt="$10 Spotify gift card"
               style="left: 14.30%; top: 49.60%; width: 4.60%; rotate: 10deg;">
-          <img class="pool-item" ... src="/assets/prizes/hardware-grant.webp" alt="$20 hardware grant"
+          <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/hardware-grant.webp" alt="$20 hardware grant"
               style="left: 1.70%; top: 50.40%; width: 8.90%; rotate: -4deg;">
           <img class="pool-item" loading="lazy" fetchpriority="low" decoding="async" src="/assets/prizes/mystery-5.webp" alt="Mystery prize"
                style="left: 86.89%; top: 51.20%; width: 6.51%;">
@@ -434,6 +439,12 @@ const joined = await joinedCount();
                style="left: 21.37%; top: 81.96%; width: 7.31%;">
         </div>
       </div>
+
+      <dialog class="prize-preview" aria-labelledby="prize-name">
+        <form method="dialog"><button aria-label="Close prize preview">×</button></form>
+        <img alt="">
+        <h3 id="prize-name"></h3>
+      </dialog>
 
       <div class="prizes-bottom">
         <!-- bonus stickers (left) -->
@@ -486,7 +497,7 @@ const joined = await joinedCount();
   </div>
 
   <!-- ===== FAQ (each box is wrapped like a gift) ===== -->
-  <section class="faq">
+  <section class="faq" id="faq">
     <div class="faq-head">
       <h2>FAQ</h2>
       <p>If you still have questions, ask in <a href="#">#advent</a>!</p>
@@ -518,6 +529,7 @@ const joined = await joinedCount();
       </div>
 
     </div>
+    <a class="signup-return" href="#signup">{firstName ? 'Continue to Advent' : open ? 'Get started!' : 'Back to RSVP'} ↑</a>
   </section>
 
   <div class="garland" aria-hidden="true"></div>

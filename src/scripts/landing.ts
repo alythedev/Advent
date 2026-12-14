@@ -347,7 +347,7 @@ document.querySelectorAll<HTMLElement>('.makers li').forEach((person) => {
   const CALM = 0.9;         // how quickly it settles (closer to 1 = longer)
   const SPACING = 5;        // distance between edge points (smaller = smoother)
 
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (reduceMotion || !matchMedia('(any-hover: hover)').matches) return;
 
   type Point = [number, number];
   interface Edge {
@@ -492,7 +492,7 @@ document.querySelectorAll<HTMLElement>('.makers li').forEach((person) => {
   const DRAG = 0.88;        // how long they glide (closer to 1 = longer)
   const MAX_DRIFT = 14;     // furthest an item can be pushed, in px
 
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (reduceMotion || !matchMedia('(any-hover: hover)').matches) return;
 
   const items = [...document.querySelectorAll<HTMLElement>('.pool-item')].map((el) => ({
     el, x: 0, y: 0, vx: 0, vy: 0, spin: 0, vspin: 0, lastHit: 0,
@@ -639,6 +639,7 @@ document.querySelectorAll<HTMLElement>('.makers li').forEach((person) => {
   function next() {
     messages.forEach((m, k) => { m.hidden = k !== i; });
     bubble.classList.add('show');
+    if (messages.length === 1 || reduceMotion) return;
     setTimeout(() => {
       bubble.classList.remove('show');
       setTimeout(() => {
@@ -699,3 +700,53 @@ rsvpForm?.addEventListener('submit', async (event) => {
     button.disabled = false;
   }
 });
+
+// Keep the desktop collage and expanded FAQ. Enhance the same content on phones.
+const phone = matchMedia('(max-width: 700px)');
+const preview = document.querySelector<HTMLDialogElement>('.prize-preview')!;
+const prizeImage = preview.querySelector('img')!;
+const prizeName = preview.querySelector('h3')!;
+const prizes = [...document.querySelectorAll<HTMLImageElement>('.pool-items img')];
+const questions = [...document.querySelectorAll<HTMLElement>('.faq-box h3')];
+
+function layoutForPhone() {
+  if (!phone.matches) preview.close();
+  for (const img of prizes) {
+    if (!phone.matches) {
+      if (img.parentElement instanceof HTMLButtonElement) img.parentElement.replaceWith(img);
+      continue;
+    }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-haspopup', 'dialog');
+    img.replaceWith(button);
+    button.append(img);
+    button.onclick = () => {
+      prizeImage.src = img.src;
+      prizeName.textContent = img.alt;
+      preview.showModal();
+    };
+  }
+
+  for (const heading of questions) {
+    const answer = heading.nextElementSibling as HTMLElement;
+    const label = heading.querySelector('i')!;
+    if (!phone.matches) {
+      heading.replaceChildren(label);
+      answer.hidden = false;
+      continue;
+    }
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.append(label);
+    heading.replaceChildren(toggle);
+    answer.hidden = true;
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.onclick = () => {
+      answer.hidden = !answer.hidden;
+      toggle.setAttribute('aria-expanded', String(!answer.hidden));
+    };
+  }
+}
+layoutForPhone();
+phone.addEventListener('change', layoutForPhone);
