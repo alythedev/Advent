@@ -1235,9 +1235,16 @@ h1, h2, h3 {
   transition: scale 0.2s ease;
 }
 
-.pool-item:hover {
-  scale: 1.15;  /* the little pop */
-  z-index: 2;
+/* The little pop: on hover with a mouse, or under a finger dragged across the collage. */
+@media (hover: hover) {
+  .pool-item:hover { scale: 1.15; z-index: 2; }
+}
+.pool-item.is-touched { scale: 1.15; z-index: 2; }
+.pool-items {
+  -webkit-touch-callout: none;  /* no "save image" sheet on long press */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* ----- Bottom row: bonus stickers + reward tiers ----- */

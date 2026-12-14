@@ -549,6 +549,35 @@ document.querySelectorAll<HTMLElement>('.makers li').forEach((person) => {
 })();
 
 // =====================================================
+// Prizes on touch screens: whichever prize is under your finger pops up,
+// so dragging across the collage enlarges each one in turn. Listeners are
+// passive, so scrolling over the collage still works.
+// =====================================================
+(function prizeTouchPop() {
+  const pool = document.querySelector<HTMLElement>('.pool-items');
+  if (!pool) return;
+  let current: Element | null = null;
+
+  function show(target: Element | null) {
+    if (target === current) return;
+    current?.classList.remove('is-touched');
+    target?.classList.add('is-touched');
+    current = target;
+  }
+  function track(event: TouchEvent) {
+    const touch = event.touches[0];
+    if (!touch) return show(null);
+    const hit = document.elementFromPoint(touch.clientX, touch.clientY);
+    show(hit && pool!.contains(hit) ? hit.closest('.pool-item') : null);
+  }
+
+  pool.addEventListener('touchstart', track, { passive: true });
+  pool.addEventListener('touchmove', track, { passive: true });
+  pool.addEventListener('touchend', () => show(null));
+  pool.addEventListener('touchcancel', () => show(null));
+})();
+
+// =====================================================
 // Snow: a subtle snowfall over the hero
 // =====================================================
 (function snow() {
