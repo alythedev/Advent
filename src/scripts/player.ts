@@ -1,7 +1,8 @@
 /// <reference types="youtube" />
 // The platform's music player. It plays the YouTube playlist set at /admin
 // through a hidden YouTube player, and the player's own buttons, track
-// name and progress bar (in src/layouts/Platform.astro) drive it.
+// name and progress bar (in src/layouts/Platform.astro) drive it. The songs
+// play in a random order, shuffled afresh each time the platform loads.
 //
 // The music starts by itself when the platform loads, if the browser allows
 // it (browsers can block sound before you've clicked anything: then the player
@@ -50,6 +51,37 @@ if (root && playlist && !root.dataset.ready) {
   let loading: Promise<YT.Player> | null = null;
   let ticker: ReturnType<typeof setInterval> | undefined;
   let seeking = false; // while the song bar is being dragged
+  let started = false; // whether a song has been picked yet
+
+  // The songs play in a shuffled order, made fresh on each visit: `order`
+  // holds the playlist's song numbers shuffled, and `at` is where we are in
+  // it. (YouTube's own setShuffle is unreliable, so we keep the order here.)
+  let order: number[] = [];
+  let at = 0;
+  // set while we've asked YouTube for a song and it hasn't started playing it
+  let asked = false;
+  function shuffled(): number[] {
+    const songs = player?.getPlaylist()?.length ?? 0;
+    if (order.length !== songs) {
+      order = Array.from({ length: songs }, (_, i) => i);
+      for (let i = songs - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      at = 0;
+    }
+    return order;
+  }
+
+  // play: the first time, start on the shuffled order's first song
+  function play(yt: YT.Player) {
+    if (started) return yt.playVideo();
+    started = true;
+    const songs = shuffled();
+    if (!songs.length) return yt.playVideo();
+    asked = true;
+    yt.playVideoAt(songs[at]);
+  }
 
   let volume = Number(localStorage.getItem(VOLUME_KEY) ?? DEFAULT_VOLUME);
   if (!Number.isFinite(volume)) volume = DEFAULT_VOLUME;
@@ -114,7 +146,7 @@ if (root && playlist && !root.dataset.ready) {
           host: 'https://www.youtube-nocookie.com',
           width: 1,
           height: 1,
-          playerVars: { listType: 'playlist', list: playlist, controls: 0, playsinline: 1, autoplay: 1 },
+          playerVars: { listType: 'playlist', list: playlist, controls: 0, playsinline: 1 },
           events: {
             onReady: () => {
               player = yt;
@@ -123,11 +155,21 @@ if (root && playlist && !root.dataset.ready) {
               resolve(yt);
             },
             onStateChange: (event) => {
-              // the last song finished: start the playlist again from the top
-              // (YouTube moves on by itself after the other songs)
+              const playing = event.data === YT.PlayerState.PLAYING;
+              const ours = !order.length || yt.getPlaylistIndex() === order[at];
               if (event.data === YT.PlayerState.ENDED) {
-                const last = (yt.getPlaylist()?.length ?? 0) - 1;
-                if (yt.getPlaylistIndex() >= last) yt.playVideoAt(0);
+                // a song finished: move on to the next in the shuffled order
+                skip(1);
+              } else if (!ours && !asked) {
+                // YouTube moved on to the playlist's next song by itself (it
+                // does this when a song ends, often without saying ENDED):
+                // go to the next song in the shuffled order instead
+                skip(1);
+              } else if (!ours && playing) {
+                // YouTube started a different song from the one we asked for
+                yt.playVideoAt(order[at]);
+              } else if (ours && playing) {
+                asked = false;
               }
               update();
             },
@@ -196,7 +238,7 @@ if (root && playlist && !root.dataset.ready) {
           yt.pauseVideo();
           localStorage.setItem(PAUSED_KEY, '1');
         } else {
-          yt.playVideo();
+          play(yt);
           localStorage.removeItem(PAUSED_KEY);
         }
         break;
@@ -210,16 +252,19 @@ if (root && playlist && !root.dataset.ready) {
         skip(1);
         break;
     }
-    if (starting && button.dataset.player !== 'toggle') yt.playVideo();
+    if (starting && button.dataset.player !== 'toggle') play(yt);
   });
 
-  // go to the next (1) or previous (-1) song, wrapping round, so after the
-  // last song comes the first, and before the first comes the last
+  // go to the next (1) or previous (-1) song in the shuffled order, wrapping
+  // round, so after the last song comes the first, and before the first the last
   function skip(step: 1 | -1) {
     if (!player) return;
-    const songs = player.getPlaylist()?.length ?? 0;
-    if (!songs) return step === 1 ? player.nextVideo() : player.previousVideo();
-    player.playVideoAt((player.getPlaylistIndex() + step + songs) % songs);
+    const songs = shuffled();
+    if (!songs.length) return step === 1 ? player.nextVideo() : player.previousVideo();
+    started = true;
+    asked = true;
+    at = (at + step + songs.length) % songs.length;
+    player.playVideoAt(songs[at]);
   }
 
   // the song bar: jump to wherever it's clicked (or dragged to)
@@ -252,8 +297,7 @@ if (root && playlist && !root.dataset.ready) {
   // Start playing as the page loads (unless it was paused). If the browser
   // blocks it, the player stays as it is, with its play button.
   async function autoplay() {
-    const yt = await load();
-    yt.playVideo();
+    play(await load());
   }
   if (!localStorage.getItem(PAUSED_KEY) && visible()) void autoplay();
 }
