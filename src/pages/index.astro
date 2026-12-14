@@ -11,6 +11,7 @@ import '../styles/style.css';
 import { platformOpen } from '../lib/settings';
 import { addRsvp, cleanEmail, joinedCount } from '../lib/rsvps';
 import { isAdminEmail } from '../lib/admin';
+import { HCA_ISSUER } from 'astro:env/server';
 
 export const prerender = false;
 
@@ -207,6 +208,7 @@ const joined = await joinedCount();
          (src/pages/auth/login.ts). Both send the browser's time zone (filled in
          by landing.ts). The little icons peek out from behind the bar. -->
     <form class="signup" id="signup" data-scroll="0.15" data-max="40"
+          data-whoami={`${HCA_ISSUER}/api/external/whoami`}
           action={open ? '/auth/login' : '/'} method={open ? 'get' : 'post'}>
       <!-- speech bubble above the sign-up. It shows one message at a time
            and cycles through them (landing.ts). Add or remove

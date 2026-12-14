@@ -165,7 +165,7 @@ async function startIntro() {
     document.documentElement.classList.remove('entering');
   }
 }
-startIntro();
+const introDone = startIntro();
 
 // ---- Settings ----
 const TITLE_DEPTH = 3.5; // mouse only, just below the sky’s 4px
@@ -729,6 +729,35 @@ rsvpForm?.addEventListener('submit', async (event) => {
     button.disabled = false;
   }
 });
+
+// =====================================================
+// Prefill: if the visitor is signed in to Hack Club Auth, fill the email
+// box with their address and play a light sweep across it. Hack Club Auth
+// only answers this origin (advent.hackclub.com), so it does nothing
+// locally. Never overwrites something the visitor has started typing.
+// =====================================================
+(async function prefillEmail() {
+  const form = document.querySelector<HTMLFormElement>('form.signup[data-whoami]');
+  const input = form?.querySelector<HTMLInputElement>('input[name="email"]');
+  if (!form || !input) return;
+  try {
+    const response = await fetch(form.dataset.whoami!, {
+      credentials: 'include',
+      signal: AbortSignal.timeout(3000),
+    });
+    const who: { signed_in: boolean; email: string | null } = await response.json();
+    if (!who.signed_in || !who.email) return;
+    await introDone.catch(() => {}); // fill it in once the box has appeared
+    if (input.value) return;
+    input.value = who.email;
+    const bar = input.closest<HTMLElement>('.signup-bar')!;
+    bar.classList.remove('prefilled');
+    void bar.offsetWidth; // restart the sweep if it already ran
+    bar.classList.add('prefilled');
+  } catch {
+    // not allowed here, timed out or offline: leave the box empty
+  }
+})();
 
 // Collapse FAQ answers on phones and restore them on wider screens.
 const phone = matchMedia('(max-width: 700px)');
