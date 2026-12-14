@@ -2,11 +2,32 @@
 // signed in, and keeps signed-out people out of the platform, everyone but
 // admins out of it before it opens, and non-admins out of /admin.
 import { defineMiddleware } from 'astro:middleware';
+import type { APIContext, MiddlewareNext } from 'astro';
 import { currentUser } from './lib/session';
 import { isAdmin } from './lib/admin';
 import { platformOpen } from './lib/settings';
 
+// Sent with every page: no other site may show ours in a frame (so nobody
+// can trick an organiser into clicking "Open the platform" through one),
+// and other sites aren't told which page someone came from.
+const SECURITY_HEADERS = {
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy': "frame-ancestors 'none'",
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Content-Type-Options': 'nosniff',
+};
+
 export const onRequest = defineMiddleware(async (context, next) => {
+  const response = await guard(context, next);
+  try {
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
+  } catch {
+    // some responses' headers can't be changed: send them as they are
+  }
+  return response;
+});
+
+async function guard(context: APIContext, next: MiddlewareNext): Promise<Response> {
   context.locals.user = null;
   context.locals.isAdmin = false;
   // prerendered pages (the landing page) are built ahead of time: no user
@@ -30,4 +51,4 @@ export const onRequest = defineMiddleware(async (context, next) => {
   }
   if (platform && !user) return context.redirect('/auth/login');
   return next();
-});
+}

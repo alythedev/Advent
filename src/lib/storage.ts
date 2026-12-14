@@ -47,7 +47,10 @@ export async function presignScreenshot(userId: string, type: keyof typeof IMAGE
   return { uploadUrl, publicUrl: `${S3_PUBLIC_URL!.replace(/\/$/, '')}/${key}` };
 }
 
-/** Only accept screenshot URLs that point into our own bucket. */
-export function isOurScreenshot(url: string): boolean {
-  return Boolean(S3_PUBLIC_URL) && url.startsWith(`${S3_PUBLIC_URL!.replace(/\/$/, '')}/screenshots/`);
+/** Only accept screenshots this person uploaded to our own bucket. */
+export function isOurScreenshot(url: string, userId: string): boolean {
+  if (!S3_PUBLIC_URL) return false;
+  const base = `${S3_PUBLIC_URL.replace(/\/$/, '')}/screenshots/${userId}/`;
+  // just a file name after the person's folder: no "../" or extra folders
+  return url.startsWith(base) && /^[A-Za-z0-9_-]+\.(png|jpg|webp|gif)$/.test(url.slice(base.length));
 }

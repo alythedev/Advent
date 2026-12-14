@@ -7,7 +7,12 @@ export class HackatimeError extends Error {}
 async function get<T>(path: string, params: Record<string, string> = {}): Promise<T> {
   const url = new URL(`/api/v1/users/${path}`, HACKATIME_URL);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
+  } catch {
+    throw new HackatimeError("Hackatime didn't answer. Try again in a minute.");
+  }
   if (res.status === 404) {
     throw new HackatimeError("We couldn't find you on Hackatime. Sign up at hackatime.hackclub.com with your Slack account.");
   }

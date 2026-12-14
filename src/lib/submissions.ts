@@ -20,6 +20,7 @@ export async function findSubmission(userId: string, day: number): Promise<Submi
 export function canSubmit(user: User, mission: Mission, existing: Submission | null): string | null {
   if (user.bannedAt) return "Your account can't submit missions. Ask in #advent if you think that's a mistake.";
   if (!user.slackId) return 'Your Hack Club account has no Slack ID linked, which Hackatime needs.';
+  if (!mission.published) return 'This mission is closed.';
   if (existing && existing.status !== 'changes') return "You've already sent this mission.";
   // after "changes", it can be sent again even once the day is over:
   // the time still has to come from the original 24 hours
@@ -58,7 +59,7 @@ export async function submitMission(
 
   if (!codeUrl) return { ok: false, error: 'Add a link to your code (e.g. a GitHub repo).' };
   if (!demoUrl) return { ok: false, error: 'Add a link where people can try your project.' };
-  if (!isOurScreenshot(screenshotUrl)) return { ok: false, error: 'Upload a screenshot of your project.' };
+  if (!isOurScreenshot(screenshotUrl, user.id)) return { ok: false, error: 'Upload a screenshot of your project.' };
   if (description.length < 20) return { ok: false, error: 'Tell us a bit more about what you made (20 characters or more).' };
   if (description.length > 2000) return { ok: false, error: 'Keep the description under 2000 characters.' };
   if (!projects.length) return { ok: false, error: 'Pick the Hackatime project(s) you worked in.' };
