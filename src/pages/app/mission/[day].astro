@@ -20,7 +20,7 @@ const day = Number(Astro.params.day);
 const [mission] = Number.isInteger(day) ? await db.select().from(missions).where(eq(missions.day, day)).limit(1) : [];
 if (!mission) return Astro.redirect('/app/');
 
-const window = missionWindow(mission.date, user.timezone);
+const window = missionWindow(mission.date);
 const state = windowState(window);
 const submission = await findSubmission(user.id, day);
 // missions stay hidden until they open (admins can always look), and

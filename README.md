@@ -41,8 +41,8 @@ Other commands: `pnpm check` (type-check), `pnpm build` then `pnpm start` (produ
   else who gets as far as Hack Club Auth is RSVPed with their account's email instead.
 - **Signing in**: Hack Club Auth (OpenID Connect). The landing page's form sends the browser's time
   zone, which is saved once, at sign-up.
-- **Missions**: 10 doors, written by admins at `/admin`. Each one opens at midnight in the
-  participant's own time zone on its date, for 24 hours. Unpublished missions never open.
+- **Missions**: 10 doors, written by admins at `/admin`. Each one opens at midnight Eastern Time
+  on its date, for 24 hours, for everyone at once. Unpublished missions never open.
 - **Submitting**: a code link, a demo link, a screenshot (uploaded straight to an S3-compatible
   bucket) and the Hackatime projects worked in. It needs `HACKATIME_MIN_MINUTES` (default 30) of
   Hackatime time inside the person's window.

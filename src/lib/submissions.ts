@@ -24,7 +24,7 @@ export function canSubmit(user: User, mission: Mission, existing: Submission | n
   if (existing && existing.status !== 'changes') return "You've already sent this mission.";
   // after "changes", it can be sent again even once the day is over:
   // the time still has to come from the original 24 hours
-  if (!existing && windowState(missionWindow(mission.date, user.timezone)) !== 'open') {
+  if (!existing && windowState(missionWindow(mission.date)) !== 'open') {
     return 'This mission is closed.';
   }
   return null;
@@ -66,7 +66,7 @@ export async function submitMission(
 
   const window = existing
     ? { start: existing.windowStart, end: existing.windowEnd }
-    : missionWindow(mission.date, user.timezone);
+    : missionWindow(mission.date);
   const now = new Date();
   let seconds: number;
   try {

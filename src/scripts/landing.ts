@@ -682,8 +682,8 @@ document.querySelectorAll<HTMLElement>('.makers li').forEach((person) => {
 })();
 
 // =====================================================
-// Sign-up form: send the browser's time zone along, so each mission
-// opens at the participant's own midnight.
+// Sign-up form: send the browser's time zone along; it's saved on the
+// account (missions themselves open at midnight ET for everyone).
 // =====================================================
 const tzField = document.querySelector<HTMLInputElement>('.signup input[name="tz"]');
 if (tzField) tzField.value = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';

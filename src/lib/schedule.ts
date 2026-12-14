@@ -1,10 +1,13 @@
-// When each mission is open for one person: from midnight to midnight
-// on the mission's date, in that person's own time zone.
+// When each mission is open: from midnight to midnight Eastern Time on
+// the mission's date, the same instant for everyone.
 
 /** Program dates and length. Missions are seeded with these dates; admins
  *  can change each one at /admin/missions. */
 export const TOTAL_DAYS = 10;
 export const FIRST_DATE = '2026-12-15';
+
+/** Every mission opens and closes at midnight here. */
+export const MISSION_TIME_ZONE = 'America/New_York';
 
 /** "2026-12-15" + 2 days = "2026-12-17" */
 export function addDays(isoDate: string, days: number): string {
@@ -52,11 +55,11 @@ export interface MissionWindow {
   end: Date;
 }
 
-/** A mission's 24 hours (well, one local day) for someone in `timeZone`. */
-export function missionWindow(isoDate: string, timeZone: string): MissionWindow {
+/** A mission's 24 hours: midnight to midnight ET on its date. */
+export function missionWindow(isoDate: string): MissionWindow {
   return {
-    start: localMidnight(isoDate, timeZone),
-    end: localMidnight(addDays(isoDate, 1), timeZone),
+    start: localMidnight(isoDate, MISSION_TIME_ZONE),
+    end: localMidnight(addDays(isoDate, 1), MISSION_TIME_ZONE),
   };
 }
 

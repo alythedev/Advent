@@ -27,8 +27,8 @@ export const users = pgTable('users', {
   slackId: text('slack_id'),
   email: text('email'),
   name: text('name'),
-  /** IANA time zone, e.g. "Europe/London". Missions open at local midnight
-   *  here, so it's set once at sign-up and only admins change it. */
+  /** IANA time zone, e.g. "Europe/London", from the browser at sign-up.
+   *  Missions open at midnight ET for everyone; this is passed on to reviews. */
   timezone: text('timezone').notNull(),
   /** from Hack Club Auth's verification_status scope */
   verificationStatus: text('verification_status'),
@@ -50,7 +50,7 @@ export const sessions = pgTable('sessions', {
 /** One door of the calendar. Edited by admins at /admin/missions. */
 export const missions = pgTable('missions', {
   day: integer('day').primaryKey(),
-  /** the calendar date it runs; it opens at local midnight that day */
+  /** the calendar date it runs; it opens at midnight ET that day */
   date: date('date').notNull(),
   title: text('title').notNull().default(''),
   /** the overview's short intro under the title, in Markdown */
@@ -101,7 +101,7 @@ export const submissions = pgTable(
       .default(sql`'{}'::text[]`),
     /** coding time in those projects inside the mission's window, at submit time */
     hackatimeSeconds: integer('hackatime_seconds').notNull(),
-    /** the mission's 24 hours for this person (their local midnight to midnight) */
+    /** the mission's 24 hours (midnight to midnight ET) */
     windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
     windowEnd: timestamp('window_end', { withTimezone: true }).notNull(),
     status: submissionStatus('status').notNull().default('in_review'),

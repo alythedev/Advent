@@ -44,7 +44,7 @@ if (Astro.request.method === 'POST') {
   {saved && <p class="notice">Saved.</p>}
   {error && <p class="notice error">{error}</p>}
   <form class="stack" method="post">
-    <label>Date <span class="muted">(opens at midnight in each participant's own time zone, for 24 hours)</span>
+    <label>Date <span class="muted">(opens at midnight ET, for 24 hours)</span>
       <input type="date" name="date" value={mission.date} required>
     </label>
 
