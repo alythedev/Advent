@@ -53,7 +53,20 @@ export const missions = pgTable('missions', {
   /** the calendar date it runs; it opens at local midnight that day */
   date: date('date').notNull(),
   title: text('title').notNull().default(''),
-  /** the guide, in Markdown */
+  /** the overview's short intro under the title, in Markdown */
+  description: text('description').notNull().default(''),
+  /** the picture on the overview's right (an image address) */
+  imageUrl: text('image_url').notNull().default(''),
+  /** who wrote the guide: their Slack name ("javi", shown as @javi) and
+   *  Slack ID (for their photo) */
+  authorName: text('author_name').notNull().default(''),
+  authorSlackId: text('author_slack_id').notNull().default(''),
+  /** the "Already an expert?" box: what to make instead of following the guide */
+  expertText: text('expert_text').notNull().default(''),
+  /** the "Requirements" box: one requirement per line */
+  requirements: text('requirements').notNull().default(''),
+  /** the guide, in Markdown. Each "# Heading" starts a section (its own
+   *  page in the guide), each "## Heading" a part inside that section */
   guide: text('guide').notNull().default(''),
   /** unpublished missions never open, even on their date */
   published: boolean('published').notNull().default(false),

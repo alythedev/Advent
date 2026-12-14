@@ -343,6 +343,16 @@ h1, h2, h3 {
   border-radius: 18px;
   padding: 0.55cqw 0.55cqw 0.55cqw 0.9cqw;
 }
+.signup-bar input:-webkit-autofill,
+.signup-bar input:-webkit-autofill:hover,
+.signup-bar input:-webkit-autofill:focus,
+.signup-bar input:autofill {
+  -webkit-box-shadow: 0 0 0 100px #f6f1f2 inset;  /* paints over the blue */
+  box-shadow: 0 0 0 100px #f6f1f2 inset;
+  -webkit-text-fill-color: #c83f34;               /* the red text */
+  caret-color: #c83f34;
+  transition: background-color 9999s;             /* stops the blue flashing in */
+}
 
 .signup-bar input,
 .signup-who {      /* "Welcome back" shown instead of the email box when signed in */

@@ -1,14 +1,17 @@
 ---
-// One day's mission: its guide, the form to send your project, and how
-// the review is going once you have. advent.hackclub.com/app/mission/3
-import { HACKATIME_MIN_MINUTES } from 'astro:env/server';
+// One day's mission, at advent.hackclub.com/app/mission/3 (from its door on
+// the calendar). It has two kinds of page, switched on the left without
+// reloading:
+//   - the overview: what you'll make, who wrote the guide, the requirements
+//   - the guide's sections: one per "# Heading" in the guide's Markdown,
+//     with its "## Headings" listed under it on the left
+// Everything here is written by the organisers at /admin/missions.
 import { eq } from 'drizzle-orm';
 import Platform from '../../../layouts/Platform.astro';
 import { db, missions } from '../../../db';
-import { renderGuide } from '../../../lib/missions';
-import { formatDuration, HackatimeError, listProjects } from '../../../lib/hackatime';
+import { guideSections, renderGuide } from '../../../lib/missions';
 import { missionWindow, windowState } from '../../../lib/schedule';
-import { canSubmit, findSubmission, submitMission } from '../../../lib/submissions';
+import { findSubmission } from '../../../lib/submissions';
 
 export const prerender = false;
 
@@ -18,158 +21,215 @@ const [mission] = Number.isInteger(day) ? await db.select().from(missions).where
 if (!mission) return Astro.redirect('/app/');
 
 const window = missionWindow(mission.date, user.timezone);
-let submission = await findSubmission(user.id, day);
-// missions stay hidden until they open (admins can always look)
-if (!Astro.locals.isAdmin && !submission && (!mission.published || windowState(window) === 'upcoming')) {
+const state = windowState(window);
+const submission = await findSubmission(user.id, day);
+// missions stay hidden until they open (admins can always look), and
+// people who sent a project can come back to it
+if (!Astro.locals.isAdmin && !submission && (!mission.published || state === 'upcoming')) {
   return Astro.redirect('/app/');
 }
 
-let error: string | null = null;
-if (Astro.request.method === 'POST') {
-  const result = await submitMission(user, mission, submission, await Astro.request.formData());
-  // after sending, reload with GET so refreshing doesn't send it twice
-  if (result.ok) return Astro.redirect(`/app/mission/${day}/`, 303);
-  error = result.error;
-}
+const sections = guideSections(mission.guide);
 
-const blocked = canSubmit(user, mission, submission);
-const showForm = !blocked;
-let projects: string[] = [];
-if (showForm) {
-  try {
-    projects = await listProjects(user.slackId!);
-  } catch (e) {
-    if (!(e instanceof HackatimeError)) throw e;
-    error ??= e.message;
-  }
-}
+// next to the day: "Shipped!" once you've sent your project; otherwise a
+// countdown to when shipping closes (or opens, for admins looking early),
+// kept ticking by the page's script; or "Shipping closed" once it's over
+const shipped = !!submission;
+const countdown =
+  shipped ? null
+  : state === 'open' ? { label: 'Ends in', until: window.end.toISOString() }
+  : state === 'upcoming' ? { label: 'Opens in', until: window.start.toISOString() }
+  : null;
 
-const statusText = {
-  in_review: 'Sent! A reviewer will look at it soon.',
-  changes: 'The reviewer asked for some changes: fix them and send it again below.',
-  approved: 'Approved! That door counts towards your prizes.',
-  rejected: "This one wasn't approved.",
-} as const;
+const requirements = mission.requirements
+  .split('\n')
+  .map((line) => line.replace(/^\s*[-*•]\s*/, '').trim())
+  .filter(Boolean);
 
-const closesAt = window.end.toLocaleString('en-GB', {
-  timeZone: user.timezone, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
-});
-const fill = Astro.request.method === 'POST' ? null : submission;
+const author = mission.authorName.replace(/^@/, '').trim();
+const authorPhoto = mission.authorSlackId.trim() ? `https://cachet.dunkirk.sh/users/${mission.authorSlackId.trim()}/r` : null;
 ---
-<Platform title={`Day ${day}`}>
-  <article class="sheet mission">
-    <p class="sheet-tag">Day {day}</p>
-    <h1>{mission.title}</h1>
-    {!mission.published && <p class="sheet-note">Not published yet: only admins can see this.</p>}
+<Platform title={`Day ${day}`} mission>
 
-    <div class="guide" set:html={renderGuide(mission.guide)} />
+  <!-- ===== LEFT: back to the calendar + this mission's navigation ===== -->
+  <Fragment slot="left">
+    <a class="mission-back" href="/app/" aria-label="Back to the calendar" title="Back to the calendar" data-cover>
+      <!-- an arrow pointing left, and a little calendar -->
+      <svg viewBox="0 0 64 30" aria-hidden="true">
+        <path d="M14 4L3 15L14 26" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="28" y="5" width="32" height="23" rx="3" fill="none" stroke="currentColor" stroke-width="3"/>
+        <path d="M28 12H60" stroke="currentColor" stroke-width="3"/>
+        <path d="M36 2V8M52 2V8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <rect x="34" y="16" width="5" height="4" fill="currentColor"/><rect x="42" y="16" width="5" height="4" fill="currentColor"/><rect x="50" y="16" width="5" height="4" fill="currentColor"/>
+        <rect x="34" y="22" width="5" height="3" fill="currentColor"/><rect x="42" y="22" width="5" height="3" fill="currentColor"/>
+      </svg>
+    </a>
 
-    <hr>
-
-    {submission && (
-      <section class={`status status-${submission.status}`}>
-        <h2>Your project</h2>
-        <p>{statusText[submission.status]}</p>
-        {submission.reviewNote && <blockquote>{submission.reviewNote}</blockquote>}
-        <ul class="status-links">
-          <li><a href={submission.codeUrl} target="_blank" rel="noopener">Code</a></li>
-          <li><a href={submission.demoUrl} target="_blank" rel="noopener">Demo</a></li>
-          <li>{formatDuration(submission.hackatimeSeconds)} on Hackatime</li>
-        </ul>
-      </section>
-    )}
-
-    {!user.yswsEligible && (
-      <p class="sheet-note">
-        To get prizes, verify your identity at <a href="https://auth.hackclub.com" target="_blank" rel="noopener">auth.hackclub.com</a>.
-      </p>
-    )}
-
-    {showForm ? (
-      <form class="submit-form" method="post">
-        <h2>{submission ? 'Send it again' : 'Send your project'}</h2>
-        <p class="sheet-note">
-          Open until {closesAt}. You need at least {HACKATIME_MIN_MINUTES} minutes on Hackatime today.
-        </p>
-        {error && <p class="form-error" role="alert">{error}</p>}
-
-        <label>
-          Link to your code
-          <input name="codeUrl" type="url" required placeholder="https://github.com/you/project" value={fill?.codeUrl}>
-        </label>
-        <label>
-          Link to try it
-          <input name="demoUrl" type="url" required placeholder="https://you.github.io/project" value={fill?.demoUrl}>
-        </label>
-        <label>
-          What did you make?
-          <textarea name="description" required minlength="20" maxlength="2000" rows="4">{fill?.description}</textarea>
-        </label>
-
-        <fieldset>
-          <legend>Hackatime projects you worked in</legend>
-          {projects.length ? (
-            projects.map((p) => (
-              <label class="check">
-                <input type="checkbox" name="hackatimeProjects" value={p} checked={fill?.hackatimeProjects.includes(p)}>
-                {p}
-              </label>
-            ))
-          ) : (
-            <p class="sheet-note">No Hackatime projects yet: set up Hackatime and start coding!</p>
+    <!-- class "current" = the page (and part) you're on. The parts of a
+         section only show while you're in that section. -->
+    <nav class="mission-nav">
+      <div class="nav-section current">
+        <a href="#overview" data-go="0"><span class="nav-num">•</span><span class="nav-name">Overview</span></a>
+      </div>
+      {sections.map((section, i) => (
+        <div class="nav-section">
+          <a href={`#guide-${i + 1}`} data-go={i + 1}><span class="nav-num">{i + 1}</span><span class="nav-name">{section.title}</span></a>
+          {section.parts.length > 0 && (
+            <ul class="nav-parts">
+              {section.parts.map((part) => (
+                <li><a href={`#${part.id}`} data-part={part.id}>{part.title}</a></li>
+              ))}
+            </ul>
           )}
-        </fieldset>
+        </div>
+      ))}
+    </nav>
+  </Fragment>
 
-        <label>
-          Screenshot
-          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-screenshot required={!fill}>
-          <input type="hidden" name="screenshotUrl" value={fill?.screenshotUrl}>
-          <span class="upload-status" aria-live="polite"></span>
-        </label>
+  <!-- ===== MIDDLE ===== -->
+  <div class="mission">
 
-        <button class="sheet-button" type="submit">Send it! &gt;</button>
-      </form>
-    ) : (
-      !submission && <p class="sheet-note">{blocked}</p>
-    )}
-  </article>
+    <!-- the overview (page 0) -->
+    <div class="mission-page" data-page="0">
+      <div class="mission-head">
+        <span class="mission-day">Day {day}</span>
+        {countdown ? (
+          <span class="mission-time" data-until={countdown.until}>{countdown.label} <span>--:--:--</span></span>
+        ) : (
+          <span class="mission-time">{shipped ? 'Shipped!' : 'Shipping closed'}</span>
+        )}
+        {!mission.published && <span class="mission-note">Not published yet: only admins can see this</span>}
+      </div>
+
+      <div class="mission-card">
+        <div class="mission-top">
+          <div class="mission-intro">
+            <h1>{mission.title}</h1>
+            <div class="mission-description" set:html={renderGuide(mission.description)} />
+          </div>
+          {mission.imageUrl && <img class="mission-image" src={mission.imageUrl} alt="">}
+        </div>
+        {author && (
+          <p class="mission-author">
+            by {authorPhoto && <img src={authorPhoto} alt="">} @{author}
+          </p>
+        )}
+      </div>
+
+      <div class="mission-row">
+        <div class="mission-expert">
+          <h2>Already an expert?</h2>
+          <div set:html={renderGuide(mission.expertText)} />
+        </div>
+        <div class="mission-reqs">
+          <h2>Requirements:</h2>
+          <ul>
+            {requirements.map((r) => <li>{r}</li>)}
+          </ul>
+        </div>
+        <div class="mission-actions">
+          {sections.length > 0 && <a class="mission-button" href="#guide-1" data-go="1">Start the Guide -&gt;</a>}
+          <!-- the submit page isn't made yet -->
+          <span class="mission-button outline" aria-disabled="true" title="Coming soon">Submit</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- the guide: one page per section -->
+    {sections.map((section, i) => (
+      <div class="mission-page" data-page={i + 1} hidden>
+        <article class="guide-card guide" set:html={section.html} />
+        <div class="guide-buttons">
+          <a class="mission-button outline" href={i === 0 ? '#overview' : `#guide-${i}`} data-go={i}>
+            &lt;- {i === 0 ? 'Overview' : sections[i - 1].title}
+          </a>
+          {i + 1 < sections.length && (
+            <a class="mission-button" href={`#guide-${i + 2}`} data-go={i + 2}>{sections[i + 1].title} -&gt;</a>
+          )}
+        </div>
+      </div>
+    ))}
+  </div>
 </Platform>
 
 <script>
-  // Screenshot: as soon as one is picked, upload it straight to storage
-  // and put its address in the hidden field the form sends.
-  // (runs each time this page is shown: see astro:page-load)
-  document.addEventListener('astro:page-load', () => {
-    const form = document.querySelector<HTMLFormElement>('.submit-form');
-    const file = form?.querySelector<HTMLInputElement>('[data-screenshot]');
-    const hidden = form?.querySelector<HTMLInputElement>('[name="screenshotUrl"]');
-    const status = form?.querySelector<HTMLElement>('.upload-status');
-    const button = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
+  // Switches between the overview and the guide's sections, keeps the
+  // navigation on the left up to date as you scroll, and runs the countdown.
+  // (astro:page-load = every time this page is shown, also after coming
+  // here from the calendar without a reload)
+  let onScroll: (() => void) | null = null;
+  let ticker: ReturnType<typeof setInterval> | undefined;
+  window.addEventListener('scroll', () => onScroll?.(), { passive: true });
 
-    file?.addEventListener('change', async () => {
-      const picked = file.files?.[0];
-      if (!picked || !hidden || !status || !button) return;
-      button.disabled = true;
-      status.textContent = 'Uploading…';
-      try {
-        const res = await fetch('/api/uploads', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: picked.type, size: picked.size }),
-        });
-        const body = await res.json();
-        if (!res.ok) throw new Error(body.error);
-        const put = await fetch(body.uploadUrl, { method: 'PUT', headers: { 'Content-Type': picked.type }, body: picked });
-        if (!put.ok) throw new Error("The upload didn't work. Try again.");
-        hidden.value = body.publicUrl;
-        status.textContent = 'Uploaded!';
-      } catch (e) {
-        hidden.value = '';
-        file.value = '';
-        status.textContent = e instanceof Error ? e.message : "The upload didn't work.";
-      } finally {
-        button.disabled = false;
-      }
+  document.addEventListener('astro:page-load', () => {
+    onScroll = null;
+    clearInterval(ticker);
+    const mission = document.querySelector<HTMLElement>('.mission');
+    if (!mission) return;
+
+    const pages = [...document.querySelectorAll<HTMLElement>('.mission-page')];
+    const navSections = [...document.querySelectorAll<HTMLElement>('.nav-section')];
+    let current = 0;
+
+    // the part of the section you're reading: the last "## Heading" that has
+    // scrolled up past near the top of the screen (or the first one)
+    function markPart() {
+      const headings = [...pages[current].querySelectorAll<HTMLElement>('h2[id]')];
+      let reading = headings[0];
+      for (const h of headings) if (h.getBoundingClientRect().top < 160) reading = h;
+      document.querySelectorAll<HTMLElement>('[data-part]').forEach((a) => {
+        a.classList.toggle('current', !!reading && a.dataset.part === reading.id);
+      });
+    }
+
+    // show page n (0 = overview), back at the top
+    function show(n: number) {
+      if (!pages[n]) n = 0;
+      current = n;
+      pages.forEach((page, i) => (page.hidden = i !== n));
+      navSections.forEach((s, i) => s.classList.toggle('current', i === n));
+      // remember it in the address, so reloading stays on this page
+      history.replaceState(history.state, '', n ? `#guide-${n}` : '#overview');
+      window.scrollTo({ top: 0 });
+      markPart();
+    }
+
+    document.querySelectorAll<HTMLElement>('[data-go]').forEach((link) => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        show(Number(link.dataset.go));
+      });
     });
+
+    // a part on the left: scroll to it
+    document.querySelectorAll<HTMLElement>('[data-part]').forEach((link) => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        document.getElementById(link.dataset.part!)?.scrollIntoView({ behavior: 'smooth' });
+      });
+    });
+
+    onScroll = markPart;
+
+    // open the page in the address (#guide-2, or #part-2-1 for a part)
+    const hash = location.hash.slice(1);
+    const part = hash.match(/^part-(\d+)-\d+$/);
+    show(Number(hash.match(/^guide-(\d+)$/)?.[1] ?? part?.[1] ?? 0));
+    if (part) document.getElementById(hash)?.scrollIntoView();
+
+    // the countdown: hours:minutes:seconds until it closes (or opens)
+    const time = document.querySelector<HTMLElement>('.mission-time[data-until]');
+    if (time) {
+      const until = new Date(time.dataset.until!).getTime();
+      const digits = time.querySelector('span')!;
+      const tick = () => {
+        const left = Math.max(0, Math.floor((until - Date.now()) / 1000));
+        const pad = (n: number) => String(n).padStart(2, '0');
+        digits.textContent = `${pad(Math.floor(left / 3600))}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}`;
+        if (!left) clearInterval(ticker);
+      };
+      tick();
+      ticker = setInterval(tick, 1000);
+    }
   });
 </script>

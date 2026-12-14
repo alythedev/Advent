@@ -82,16 +82,37 @@ body.platform {
 
 
 .dash-center .calendar {
-  max-width: calc(835 * var(--u));   /* calendar size */
-  margin-top: calc(15 * var(--u));   /* moves the calendar down */
+  max-width: calc(820 * var(--u));   /* calendar size (was 835) */
+  /* its bottom stays where it was at the old size (835): the space it lost
+     goes on top. 0.706875 = the calendar picture's height / width. */
+  margin-top: calc(calc(15 * var(--u)) + (min(calc(835 * var(--u)), 100%) - min(calc(820 * var(--u)), 100%)) * 0.706875);
 }
 
-/* doors: no hover grow or animation on this page, just the outlines */
+/* "Day 1 ends in 14:39:40!" just above the calendar */
+.calendar-countdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + calc(12 * var(--u)));   /* 12 = gap above the calendar */
+  margin: 0;
+  text-align: center;
+  font-family: 'Tarif', Georgia, serif;
+  font-size: calc(30 * var(--u));
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #f8f1ef;
+}
+.calendar-countdown span { font-variant-numeric: tabular-nums; }   /* digits don't jiggle */
+
+/* doors: no hover grow or animation on this page */
 .platform .door,
 .platform .door:hover {
   transform: none;
   transition: none;
 }
+
+.platform .door::after { display: none; }   /* no outlines round the doors (the front page keeps them) */
 
 /* ----- Today's door (class "door-today") -----
    A light shine sweeps across it from top-left to bottom-right, over and
@@ -140,7 +161,7 @@ body.platform {
 .door-today.opened::before { display: none; }
 .door-today.opened { cursor: auto; }
 
-/* what's behind the door: a link to the day's mission (placeholder present) */
+/* what's behind the door: "Day 1" and a "View mission" link */
 .door-prize {
   position: absolute;
   inset: 0;
@@ -152,30 +173,72 @@ body.platform {
   gap: 4%;
   opacity: 0;
   pointer-events: none;           /* can't be clicked until the door is open */
-  transition: opacity 0.5s ease 0.35s, scale 0.25s ease;
+  transition: opacity 0.5s ease 0.35s, background-color 0.2s ease;
   text-decoration: none;
 }
 .door-today.opened .door-prize { opacity: 1; pointer-events: auto; }
-.door-today.opened .door-prize:hover { scale: 1.06; }
+/* hovering an open door: its inside lights up a little, to show it can be clicked */
+.door-today.opened .door-prize:hover { background-color: rgba(255, 245, 230, 0.12); }
 
-.platform .door .door-prize img {   /* undoes the door-image sizing from style.css */
-  position: static;
-  width: 55%;
-  left: auto;
-  top: auto;
-  height: auto;
-  rotate: 8deg;
+/* the same size on every door (it scales with the page, like everything else) */
+.door-prize-day {          /* "Day 1" */
+  font-family: 'Tarif', Georgia, serif;
+  font-size: calc(22 * var(--u));
+  font-weight: 700;
+  line-height: 0.9;
+  color: #ffefd9;
 }
 
-.door-prize span {
-  padding: calc(3 * var(--u)) calc(10 * var(--u));
-  background: #c83f34;
-  border-radius: 999px;
-  font-family: 'Tropikal', 'Tarif', Georgia, serif;
-  font-size: calc(15 * var(--u));
+.door-prize-button {       /* "View mission" */
+  padding: calc(2 * var(--u)) calc(4 * var(--u));
+  background: #ffefd9;
+  font-family: 'Tarif', Georgia, serif;
+  font-size: calc(12 * var(--u));
   font-weight: 700;
-  color: #fbeedd;
+  color: #4b3f30;
   white-space: nowrap;
+}
+
+/* ----- Past days' doors (class "door-past") -----
+   Open, and you can still click through to the mission. Diagonal stripes
+   slide slowly across them, like a Minecraft world border: red if you
+   missed that day, green if you shipped to it ("door-shipped", below). */
+.door-today.door-past::before {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 2;                  /* over "Day 1" and the button, like a tinted window */
+  pointer-events: none;        /* clicks go through to the link underneath */
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(150, 18, 24, 0.72) 0 calc(12 * var(--u)),
+    rgba(200, 45, 50, 0.5) calc(12 * var(--u)) calc(24 * var(--u))   /* 24 = one dark + one light stripe */
+  );
+  background-size: calc(24 * 1.41421 * var(--u)) calc(24 * 1.41421 * var(--u));   /* one stripe pair per tile, so tiles join without a seam */
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) rgba(225, 70, 70, 0.7);   /* a thin glowing edge */
+  animation: border-stripes 1.6s linear infinite;   /* 1.6s = how long one stripe takes to move along */
+}
+
+/* slides the stripes sideways by exactly one dark + light pair, so it loops
+   without a jump (24 x 1.414: stripes at 45° repeat that far apart sideways) */
+@keyframes border-stripes {
+  from { background-position: 0 0; }
+  to   { background-position: calc(24 * 1.41421 * var(--u)) 0; }
+}
+
+/* a day you shipped: green stripes instead of red */
+.door-today.door-past.door-shipped::before {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(40, 105, 45, 0.72) 0 calc(12 * var(--u)),
+    rgba(85, 160, 80, 0.5) calc(12 * var(--u)) calc(24 * var(--u))
+  );
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) rgba(110, 190, 100, 0.7);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .door-today.door-past::before { animation: none; }
 }
 
 /* =====================================================
@@ -195,21 +258,25 @@ body.platform {
    translate: -48% pulls it up so its bottom half overlaps the card's top */
 .snow-cap {
   position: absolute;
-  left: calc(-10 * var(--u));
+  left: calc(3 * var(--u));
   top: 0;
-  width: calc(100% + calc(20 * var(--u)));   /* a little wider than the card */
+  width: calc(90% + calc(17 * var(--u)));   /* just a little wider than the card */
   height: auto;
-  translate: 0 -48%;
+  aspect-ratio: 385 / 104;   /* the snow vector's own shape, so it's never stretched */
+  translate: 0 -44%;
   overflow: visible;
   pointer-events: none;
 }
 
-/* the snowman on the snow, and what he says when poked (hover / tap) */
+/* the snowman on the snow (just stands there) */
 .snowman {
   position: absolute;
+  z-index: 10;                   /* in front of everything */
   left: calc(4 * var(--u));
-  bottom: calc(100% + calc(16 * var(--u)));   /* sits on the snow: bigger = higher */
-  width: calc(92 * var(--u));    /* snowman size */
+  bottom: calc(100% + calc(-11 * var(--u)));   /* sits on the snow: bigger = higher */
+  width: calc(145 * var(--u));   /* snowman size (was 92) */
+  rotate: -15deg;                /* his tilt: negative = leans left */
+  transform-origin: 50% 100%;    /* tilts from his base, so he stays on the snow */
 }
 
 .snowman img {
@@ -217,35 +284,6 @@ body.platform {
   width: 100%;
   height: auto;
   transform-origin: 50% 100%;
-}
-
-.snowman-talk {
-  position: absolute;
-  left: 100%;
-  top: calc(8 * var(--u));
-  margin-left: calc(6 * var(--u));
-  font-family: 'Tropikal', 'Tarif', Georgia, serif;
-  font-size: calc(14 * var(--u));
-  font-weight: 700;
-  color: #ffffff;
-  white-space: nowrap;
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-
-.snowman:hover .snowman-talk,
-.snowman:active .snowman-talk { opacity: 1; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .snowman:hover img,
-  .snowman:active img { animation: snowman-wobble 0.5s ease-in-out; }
-}
-
-@keyframes snowman-wobble {
-  0%, 100% { rotate: 0deg; }
-  25%      { rotate: -8deg; }
-  50%      { rotate: 6deg; }
-  75%      { rotate: -3deg; }
 }
 
 .progress-count {
@@ -351,13 +389,58 @@ body.platform {
 }
 
 .player-controls svg {
-  height: calc(20 * var(--u));
+  height: calc(15 * var(--u));
   width: auto;
   fill: #c83f34;
 }
 
 /* no playlist set yet: the buttons are greyed out */
 .player-controls button:disabled { cursor: default; opacity: .4; }
+
+/* the buttons grow a little when hovered */
+.player-controls svg,
+.player-volume button svg { transition: scale 0.15s ease; }
+.player-controls button:not(:disabled):hover svg { scale: 1.08; }      /* play/pause, back, forward */
+.player-volume button:not(:disabled):hover svg { scale: 1.15; }        /* speaker */
+
+/* the song bar (and the volume bar) can be clicked or dragged. The clickable
+   area is taller than the thin line, so it's easy to hit */
+.player-bar[data-player-seek],
+.player-bar[data-player-volume] { cursor: pointer; touch-action: none; }
+.player-bar[data-player-seek]::before,
+.player-bar[data-player-volume]::before {
+  content: "";
+  position: absolute;
+  inset: calc(-8 * var(--u)) calc(-6 * var(--u));
+}
+.player-bar:focus-visible { outline: calc(2 * var(--u)) solid #c83f34; outline-offset: calc(6 * var(--u)); }
+
+/* volume: a speaker button and a shorter bar, in the same style */
+.player-volume {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  margin: calc(10 * var(--u)) calc(40 * var(--u)) 0;
+}
+.player-volume button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #c83f34;
+  cursor: pointer;
+  line-height: 0;
+}
+.player-volume button svg {
+  height: calc(15 * var(--u));
+  width: auto;
+  fill: #c83f34;
+}
+.player-volume .player-bar { flex: 1; margin: 0; }
+.player-volume.muted .waves { display: none; }          /* muted: no sound waves */
+.player-volume.muted .player-bar span { width: 0 !important; }
+.player-volume.off { opacity: .4; }                     /* no playlist yet */
+.player-volume.off button,
+.player-volume.off .player-bar { cursor: default; }
 
 /* song names from YouTube can be long: one line each, cut off with "..." */
 .player-track,
@@ -418,6 +501,16 @@ body.platform {
 
 /* the other items: wavy underline on hover (not the current page) */
 .menu a:not(.current):hover { text-decoration: underline; }
+
+/* when the menu has a 5th item (Admin, for organisers only), squeeze the
+   spacing so it stays the same height as the normal 4-item menu */
+.menu:has(> a:nth-of-type(5)) {
+  padding: calc(14 * var(--u)) 0;
+}
+.menu:has(> a:nth-of-type(5)) a {
+  padding-top: calc(4 * var(--u));
+  padding-bottom: calc(4 * var(--u));
+}
 
 /* =====================================================
    Right: community events (a cream ticket)
@@ -510,26 +603,24 @@ body.platform {
 .profile-name {
   position: absolute;
   left: calc(40 * var(--u));
-  right: calc(34 * var(--u));      /* gap between its end and the card's right edge */
+  max-width: calc(100% - calc(74 * var(--u)));   /* 74 = 40 (left) + 34 (gap before the card's right edge) */
   top: calc(11 * var(--u));
   height: calc(30 * var(--u));
   margin: 0;
-  padding-left: calc(40 * var(--u));   /* the part hidden behind the circle + gap before the name: bigger = name further right */
+  padding-left: calc(43 * var(--u));   /* the part hidden behind the circle + gap before the name: bigger = name further right */
+  padding-right: calc(18 * var(--u));  /* red after the name */
   background: #c83f34;
   border-radius: 10px;
-  text-align: center;
+  text-align: left;
   font-family: 'Tropikal', 'Tarif', Georgia, serif;
   font-size: calc(23 * var(--u));   /* name size */
   font-weight: 700;
   line-height: calc(30 * var(--u));
   color: #e8dcde;
-  /* a name too long to fit ends in "…" instead of spilling out */
-  padding-right: calc(10 * var(--u));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
 /* the photo circle, in front of the band */
 .profile-pic {
   position: absolute;
@@ -576,137 +667,552 @@ button.profile-logout {
 .profile-logout:hover { text-decoration: underline; }
 
 /* =====================================================
-   Middle: a cream sheet of paper, for pages that aren't the calendar
-   (a day's mission). Scrolls inside itself, so the page doesn't.
+   Page transition (the code is at the bottom of Platform.astro)
+   Clicking a link with data-cover (a door's mission link) pulls the blue
+   torn strip down until it covers the whole screen. The next page starts
+   with its own strip covering it, which lifts up and away.
    ===================================================== */
-.sheet {
-  max-width: calc(835 * var(--u));
-  height: calc(560 * var(--u));
-  margin: calc(15 * var(--u)) auto 0;
-  padding: calc(28 * var(--u)) calc(36 * var(--u));
-  overflow-y: auto;
-  background: #fbeedd;
-  border: calc(3 * var(--u)) solid #e3cdb5;
-  border-radius: 10px;
-  color: #7a5b46;
-  font-size: calc(16 * var(--u));
-  line-height: 1.5;
-}
-
-.sheet h1,
-.sheet h2 {
-  font-family: 'Tropikal', 'Tarif', Georgia, serif;
-  color: #c8101a;
-  line-height: 1.1;
-}
-.sheet h1 { margin: 0 0 calc(16 * var(--u)); font-size: calc(36 * var(--u)); }
-.sheet h2 { margin: calc(8 * var(--u)) 0; font-size: calc(24 * var(--u)); }
-
-.sheet-tag {
+.torn.page-cover {          /* .torn too, so style.css's .torn rules can't win */
+  position: fixed;
+  z-index: 100;              /* in front of everything */
+  top: 0;
+  left: 0;
+  right: 0;
   margin: 0;
+  visibility: hidden;        /* only there while it's moving */
+  pointer-events: none;
+  /* starts exactly where the strip is on the calendar: pulled up so only
+     its bottom (the strip's height) is on screen */
+  translate: 0 calc(30px - 100vh);
+}
+.torn.page-cover .top-strip {
+  height: calc(100vh + var(--edge-height));   /* a full screen, plus the teeth below it */
+}
+
+.torn.page-cover.dropping {
+  visibility: visible;
+  pointer-events: auto;      /* no clicking while the page changes */
+  animation: cover-drop 0.7s cubic-bezier(0.65, 0, 0.35, 1) forwards;   /* 0.7s = how long it takes to come down */
+}
+.torn.page-cover.covered {      /* the new page, before the strip lifts */
+  visibility: visible;
+  pointer-events: auto;
+  translate: 0 0;
+}
+.torn.page-cover.lifting {
+  visibility: visible;
+  animation: cover-lift 0.7s cubic-bezier(0.65, 0, 0.35, 1) forwards;   /* how long it takes to go up */
+}
+
+@keyframes cover-drop {
+  from { translate: 0 calc(30px - 100vh); }
+  to   { translate: 0 0; }                              /* covering the screen */
+}
+/* mission pages have no blue strip at the top, so there it comes down
+   from above the screen instead */
+.platform-mission .torn.page-cover.dropping { animation-name: cover-drop-from-above; }
+@keyframes cover-drop-from-above {
+  from { translate: 0 calc(-100% - var(--edge-height)); }
+  to   { translate: 0 0; }
+}
+
+/* arriving on the calendar: it goes back up to become the calendar's own
+   blue strip at the top */
+.platform:not(.platform-mission) .torn.page-cover.lifting { animation-name: cover-lift-to-strip; }
+@keyframes cover-lift-to-strip {
+  from { translate: 0 0; }
+  to   { translate: 0 calc(30px - 100vh); }
+}
+
+@keyframes cover-lift {
+  from { translate: 0 0; }
+  to   { translate: 0 calc(-100% - var(--edge-height)); }   /* gone off the top */
+}
+
+/* =====================================================
+   Small screens (900px wide or less, or short landscape phones)
+   The calendar page rearranges itself into one column (Anson's phone
+   layout, at the bottom of this file). Mission pages aren't made for
+   phones yet, so they show a "needs a bigger screen" message instead
+   (change 900px here and in the phone layout to move that point).
+   ===================================================== */
+.small-screen { display: none; }
+
+@media (max-width: 900px) {
+  body.platform-mission { --base: 1px; }
+  .platform-mission .dash { display: none; }
+
+  .platform-mission .small-screen {
+    display: block;
+    max-width: 340px;
+    margin: auto;
+    padding: 22px 22px 20px;
+    background: repeating-linear-gradient(
+      45deg,
+      #e8dcde 0 8px,
+      #e1d3d5 8px 16px
+    );
+    border: 3px solid #c83f34;
+    border-radius: 10px;
+    text-align: center;
+    color: #c83f34;
+  }
+
+  .small-screen img {
+    display: block;
+    width: 90px;
+    height: auto;
+    margin: -70px auto 8px;   /* the snowman peeks over the top */
+  }
+
+  .small-screen h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    line-height: 1.15;
+  }
+
+  .small-screen p {
+    margin: 0 0 16px;
+    font-size: 16px;
+    line-height: 1.45;
+  }
+
+  .small-screen a {
+    font-family: 'Tropikal', 'Tarif', Georgia, serif;
+    font-weight: 700;
+    color: #c83f34;
+  }
+}
+
+/* =====================================================
+   Mission pages (/app/mission/N): the overview and the guide.
+   Unlike the other platform pages, this one scrolls: the navigation on the
+   left scrolls up with the page and then stays at the top, and the music
+   player + you stay in the bottom right corner.
+   ===================================================== */
+body.platform-mission {
+  --base: min(1px, calc(100vw / 1490));   /* only fits the width: the page scrolls */
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+  display: block;
+  /* the same pattern as the green parts of the site, in beige */
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='%23e3d3bd'%3E%3Cpath transform='translate(42 50) rotate(-14) scale(1.5)' d='M0,-18 L5.3,-7.3 17.1,-5.6 8.6,2.8 10.6,14.6 0,9 -10.6,14.6 -8.6,2.8 -17.1,-5.6 -5.3,-7.3Z'/%3E%3Cpath transform='translate(68 205) rotate(20) scale(0.8)' d='M0,-18 L5.3,-7.3 17.1,-5.6 8.6,2.8 10.6,14.6 0,9 -10.6,14.6 -8.6,2.8 -17.1,-5.6 -5.3,-7.3Z'/%3E%3Cg transform='translate(175 42) rotate(10)'%3E%3Cpath d='M0,-30 L14,-8 H7 L20,12 H10 L24,32 H-24 L-10,12 H-20 L-7,-8 H-14Z'/%3E%3Crect x='-4' y='32' width='8' height='9'/%3E%3C/g%3E%3Cg transform='translate(120 135) rotate(-18)'%3E%3Ccircle r='20'/%3E%3Crect x='-6' y='-27' width='12' height='8' rx='2'/%3E%3C/g%3E%3Cpath transform='translate(200 185) rotate(25)' d='M-4,28 V-14 a12,12 0 0 1 24,0 v4' fill='none' stroke='%23dfcdb4' stroke-width='8' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E") 0 0 / var(--advent-pattern-size) repeat,
+    #e8d9c4;
+}
+
+/* the garland of sweets along the top, the same size as on the front page
+   (drawn 10% wider than the page, with the extra trimmed off both sides).
+   Its picture has empty space above and below: the negative margin hides
+   the top of it */
+.mission-garland {
+  height: 7.3vw;            /* how much of it shows */
+  overflow: hidden;
+  pointer-events: none;
+}
+.mission-garland img {
+  display: block;
+  width: 110%;
+  max-width: none;
+  height: auto;
+  margin-left: -5%;
+  margin-top: -14.7%;       /* bigger = garland higher up */
+}
+
+/* the middle column is centred on the page; the left column sits in the
+   space to its left, and the right column floats in the corner */
+.platform-mission .dash {
+  grid-template-columns: 1fr minmax(0, calc(855 * var(--u))) 1fr;
+  gap: 0;
+  align-content: start;
+  padding: calc(14 * var(--u)) 0 calc(60 * var(--u));
+}
+
+.platform-mission .dash-center { padding: 0; }
+
+.platform-mission .dash-left {
+  --u: var(--base);
+  position: sticky;                  /* scrolls up with the page... */
+  top: calc(32 * var(--u));          /* ...then stays this far from the top */
+  align-self: start;
+  justify-self: start;
+  width: calc(310 * var(--u));
+  padding-left: calc(50 * var(--u));
+  box-sizing: border-box;
+  gap: 0;
+}
+
+.platform-mission .dash-right {
+  /* the same size and place as the right column on the calendar, so you
+     and the music player don't move or change size between the pages.
+     --base is the calendar's (fits the height too), and top / bottom /
+     right are the calendar's spacing round its columns */
+  --base: min(
+    1px,
+    calc((100vh - var(--edge-height) - 70px) / 650),
+    calc(100vw / 1490)
+  );
+  --u: calc(var(--base) * 1.1);
+  position: fixed;
+  z-index: 5;
+  top: calc(30px + var(--edge-height) + calc(36 * var(--base)));
+  bottom: calc(30 * var(--base));
+  right: calc(28 * var(--base));
+  width: calc(247.5 * var(--base));
+  align-self: stretch;     /* fill from top to bottom (the calendar's says "end") */
+  justify-content: center; /* ...with everything in the middle, like the calendar */
+  pointer-events: none;
+}
+/* the menu and events: there (so everything lines up) but invisible */
+.platform-mission .dash-right .menu,
+.platform-mission .dash-right .events { visibility: hidden; }
+
+/* you, and the music player just above you */
+.profile-wrap { position: relative; }
+.platform-mission .profile-wrap { pointer-events: auto; }
+.platform-mission .profile-wrap .player {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + calc(22 * var(--u)));   /* 22 = the gap above you */
+}
+
+/* ----- left: back to the calendar ----- */
+.mission-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(96 * var(--u));
+  height: calc(53 * var(--u));
+  background: #c83f34;
+  color: #fbeedd;
+  transition: scale 0.15s ease;
+}
+.mission-back:hover { scale: 1.05; }
+.mission-back svg { height: calc(28 * var(--u)); width: auto; }
+
+/* ----- left: the navigation ----- */
+.mission-nav {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--u));
+  margin-top: calc(36 * var(--u));
+}
+
+.mission-nav a {
+  display: flex;
+  align-items: baseline;
+  gap: calc(9 * var(--u));
+  font-family: 'Tarif', Georgia, serif;
+  font-size: calc(18 * var(--u));
+  font-weight: 700;
+  color: #d08f89;                    /* not the page you're on: lighter */
+  text-decoration: none;
+}
+.mission-nav a:hover,
+.mission-nav .current > a,
+.nav-parts a.current { color: #c83f34; }   /* the page / part you're on */
+
+.nav-num {
+  flex: none;
+  width: calc(14 * var(--u));
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(27 * var(--u));
+  line-height: 1;
+  text-align: center;
+}
+.nav-section:first-child .nav-num { font-size: calc(19 * var(--u)); }   /* the dot */
+
+.nav-name,
+.nav-parts a {
+  min-width: 0;
+  white-space: nowrap;               /* long names end in "..." */
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* a section's parts, only while you're in it */
+.nav-parts {
+  display: none;
+  margin: calc(4 * var(--u)) 0 calc(6 * var(--u)) calc(23 * var(--u));
+  padding: 0 0 0 calc(14 * var(--u));
+  border-left: calc(2 * var(--u)) solid #d39f9b;
+  list-style: none;
+}
+.nav-section.current .nav-parts { display: block; }
+.nav-parts a {
+  display: block;
+  font-size: calc(17 * var(--u));
+  line-height: 1.65;
+}
+
+/* ----- middle: buttons used on these pages ----- */
+.mission-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 calc(22 * var(--u));
+  background: #c83f34;
+  border: calc(2 * var(--u)) solid #c83f34;
+  border-radius: 3px;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(22 * var(--u));
+  font-weight: 700;
+  color: #fbeedd;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: scale 0.15s ease;
+}
+.mission-button:hover { scale: 1.03; }
+.mission-button.outline {          /* the dashed ones */
+  background: none;
+  border-style: dashed;
+  border-radius: 6px;
+  color: #c83f34;
+}
+.mission-button[aria-disabled="true"] { cursor: default; scale: none; }
+
+/* ----- middle: the overview ----- */
+.mission-head {
+  display: flex;
+  align-items: flex-end;
+  gap: calc(12 * var(--u));
+  padding-left: calc(33 * var(--u));
+  margin-top: calc(16 * var(--u));
+}
+
+.mission-day {           /* the "Day 1" tab */
+  padding: calc(4 * var(--u)) calc(15 * var(--u)) calc(2 * var(--u));
+  background: #c83f34;
+  border-radius: 4px 4px 0 0;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(30 * var(--u));
+  font-weight: 700;
+  color: #fbeedd;
+}
+
+.mission-time {          /* "Ends in 18:48:03" */
+  padding-bottom: calc(2 * var(--u));
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(25 * var(--u));
+  font-weight: 700;
+  color: #c83f34;
+}
+.mission-time span { font-variant-numeric: tabular-nums; }   /* digits don't jiggle */
+
+.mission-note {
+  padding-bottom: calc(6 * var(--u));
+  margin-left: auto;
   font-size: calc(14 * var(--u));
   font-weight: 700;
-  letter-spacing: .08em;
-  text-transform: uppercase;
   color: #9c7656;
 }
 
-.sheet-note { font-size: calc(14 * var(--u)); color: #9c7656; }
-.sheet a { color: #c83f34; }
-
-.sheet hr {
-  margin: calc(24 * var(--u)) 0;
-  border: 0;
-  border-top: calc(2 * var(--u)) dotted #b39275;
+.mission-card {          /* the white card */
+  padding: calc(26 * var(--u)) calc(22 * var(--u)) calc(14 * var(--u));
+  background: #fffdfd;
+  border-radius: 8px;
+  color: #c83f34;
 }
 
-/* the mission's guide (written in Markdown by the organisers) */
-.guide img { max-width: 100%; height: auto; }
+.mission-top {
+  display: flex;
+  align-items: center;
+  gap: calc(40 * var(--u));
+}
+.mission-intro { flex: 1; }
+
+.mission-card h1 {
+  margin: 0 0 calc(10 * var(--u));
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(33 * var(--u));
+  line-height: 1.1;
+}
+
+.mission-description {
+  max-width: calc(600 * var(--u));
+  font-size: calc(16 * var(--u));
+  font-weight: 500;
+  line-height: 1.65;
+}
+.mission-description p { margin: 0 0 calc(8 * var(--u)); }
+.mission-description a { color: #c83f34; }
+
+.mission-image {         /* the picture on the right */
+  flex: none;
+  width: calc(150 * var(--u));
+  max-height: calc(170 * var(--u));
+  object-fit: contain;
+  margin-right: calc(8 * var(--u));
+}
+
+.mission-author {        /* "by @javi", under a dotted line */
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  margin: calc(10 * var(--u)) 0 0;
+  padding-top: calc(10 * var(--u));
+  border-top: calc(3 * var(--u)) dotted #e8dcde;
+  font-size: calc(16 * var(--u));
+  font-weight: 700;
+}
+.mission-author img {
+  width: calc(26 * var(--u));
+  height: calc(26 * var(--u));
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* the row under the card: expert box | requirements | buttons */
+.mission-row {
+  display: grid;
+  grid-template-columns: 358fr 261fr 206fr;   /* their widths, as a share of the row */
+  gap: calc(14 * var(--u));
+  margin-top: calc(14 * var(--u));
+}
+
+.mission-row h2 {
+  margin: 0 0 calc(4 * var(--u));
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(25 * var(--u));
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.mission-expert {        /* green box */
+  padding: calc(18 * var(--u)) calc(26 * var(--u));
+  background: #587547;
+  border-radius: 8px;
+  color: #eef3ea;
+}
+.mission-expert p {
+  margin: 0;
+  font-size: calc(15 * var(--u));
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.7;
+}
+.mission-expert a { color: #eef3ea; }
+
+.mission-reqs {          /* dashed green box */
+  padding: calc(12 * var(--u)) calc(10 * var(--u));
+  border: calc(2 * var(--u)) dashed #587547;
+  border-radius: 8px;
+  color: #587547;
+}
+.mission-reqs ul {
+  margin: 0;
+  padding-left: calc(30 * var(--u));
+  font-size: calc(15 * var(--u));
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.7;
+}
+
+.mission-actions {
+  display: flex;
+  flex-direction: column;
+  gap: calc(13 * var(--u));
+}
+.mission-actions .mission-button:first-child { flex: 1; }          /* Start the Guide: the big one */
+.mission-actions .mission-button.outline { height: calc(45 * var(--u)); box-sizing: border-box; }
+
+/* ----- middle: a section of the guide ----- */
+.guide-card {
+  min-height: calc(500 * var(--u));
+  box-sizing: border-box;
+  padding: calc(18 * var(--u)) calc(22 * var(--u)) calc(30 * var(--u));
+  background: #fffdfd;
+  border-radius: 8px;
+  color: #c83f34;
+  font-size: calc(16 * var(--u));
+  font-weight: 500;
+  line-height: 1.65;
+}
+
+.guide h1,
+.guide h2,
+.guide h3 {
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.guide h1 { margin: 0 0 calc(6 * var(--u)); font-size: calc(35 * var(--u)); }
+.guide h2 {
+  margin: calc(14 * var(--u)) 0 calc(4 * var(--u));
+  font-size: calc(27 * var(--u));
+  scroll-margin-top: calc(24 * var(--u));   /* room above it when you jump to it */
+}
+.guide h2 ~ h2 {          /* a dotted line between the parts */
+  margin-top: calc(22 * var(--u));
+  padding-top: calc(20 * var(--u));
+  border-top: calc(3 * var(--u)) dotted #e8dcde;
+}
+.guide h3 { margin: calc(12 * var(--u)) 0 calc(2 * var(--u)); font-size: calc(21 * var(--u)); }
+.guide p { margin: 0 0 calc(14 * var(--u)); }
+.guide a { color: #c83f34; }
+.guide img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: calc(6 * var(--u)) 0;
+  border-radius: 4px;
+}
+.guide ul,
+.guide ol { margin: 0 0 calc(14 * var(--u)); padding-left: calc(26 * var(--u)); }
+.guide hr { margin: calc(20 * var(--u)) 0; border: 0; border-top: calc(3 * var(--u)) dotted #e8dcde; }
+.guide blockquote {
+  margin: 0 0 calc(14 * var(--u));
+  padding-left: calc(14 * var(--u));
+  border-left: calc(3 * var(--u)) solid #e2a8a3;
+}
+.guide code {
+  padding: 0 calc(4 * var(--u));
+  background: #f6ecea;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
 .guide pre {
   overflow-x: auto;
+  margin: 0 0 calc(14 * var(--u));
   padding: calc(12 * var(--u));
-  background: #f2e2cc;
+  background: #f6ecea;
   border-radius: 6px;
 }
+.guide pre code { padding: 0; background: none; }
+.guide table { border-collapse: collapse; margin: 0 0 calc(14 * var(--u)); }
+.guide th,
+.guide td { padding: calc(4 * var(--u)) calc(10 * var(--u)); border: calc(2 * var(--u)) solid #f2dcd9; }
 
-/* your project's review status */
-.status {
-  padding: calc(14 * var(--u)) calc(18 * var(--u));
-  border-radius: 8px;
-  background: #f2e2cc;
-}
-.status-approved { background: #e6f0d8; }
-.status-changes, .status-rejected { background: #f7dcd6; }
-.status blockquote {
-  margin: calc(8 * var(--u)) 0;
-  padding-left: calc(12 * var(--u));
-  border-left: calc(3 * var(--u)) solid #c83f34;
-}
-.status-links {
+/* the buttons under it: back (left) and next (right) */
+.guide-buttons {
   display: flex;
-  gap: calc(18 * var(--u));
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* the form to send your project */
-.submit-form {
-  display: grid;
-  gap: calc(14 * var(--u));
+  justify-content: space-between;
+  gap: calc(20 * var(--u));
   margin-top: calc(16 * var(--u));
 }
-.submit-form label { display: grid; gap: calc(4 * var(--u)); font-weight: 700; }
-.submit-form label.check { display: flex; align-items: center; gap: calc(8 * var(--u)); font-weight: 400; }
-.submit-form fieldset {
-  margin: 0;
-  padding: calc(8 * var(--u)) calc(12 * var(--u));
-  border: calc(2 * var(--u)) dotted #b39275;
-  border-radius: 6px;
-}
-.submit-form legend { font-weight: 700; }
-.submit-form input[type="url"],
-.submit-form textarea {
-  padding: calc(8 * var(--u)) calc(10 * var(--u));
-  border: calc(2 * var(--u)) solid #e3cdb5;
-  border-radius: 6px;
-  background: #fff;
-  color: #3b2a20;
-  font: inherit;
-  font-weight: 400;
-}
-.upload-status { font-weight: 400; font-size: calc(14 * var(--u)); }
+.guide-buttons .mission-button { height: calc(55 * var(--u)); box-sizing: border-box; min-width: calc(196 * var(--u)); }
+.guide-buttons .mission-button:last-child:not(:first-child) { margin-left: auto; }
+.guide-buttons .mission-button { overflow: hidden; text-overflow: ellipsis; }
 
-.form-error {
-  padding: calc(10 * var(--u)) calc(14 * var(--u));
-  border-radius: 6px;
-  background: #f7dcd6;
-  color: #a10d15;
+/* phones: the "bigger screen" message, under the garland */
+@media (max-width: 900px) {
+  .platform-mission .small-screen { margin: 90px auto 40px; }
 }
 
-.sheet-button {
-  justify-self: start;
-  padding: calc(10 * var(--u)) calc(22 * var(--u));
-  border: calc(3 * var(--u)) solid #a10d15;
-  border-radius: 8px;
-  background: #c8101a;
-  color: #fbeedd;
-  font-family: 'Tropikal', 'Tarif', Georgia, serif;
-  font-size: calc(20 * var(--u));
-  font-weight: 700;
-  cursor: pointer;
-}
-.sheet-button:disabled { opacity: .6; cursor: wait; }
-
-/* Let the document scroll on phones, including short landscape screens. */
+/* =====================================================
+   Phones: the calendar page in one column (by Anson). The page scrolls,
+   including on short landscape screens.
+   ===================================================== */
 @media (max-width: 900px), (max-height: 540px) {
-  body.platform {
+  body.platform:not(.platform-mission) {
     --base: 1px;
     height: auto;
     min-height: 100svh;
     overflow: visible;
   }
-  .dash {
+  body.platform:not(.platform-mission) .dash {
     width: min(100%, 740px);
     margin: 0 auto;
     padding: calc(var(--edge-height) + 14px) 4vw 40px;
@@ -714,14 +1220,14 @@ button.profile-logout {
     gap: 20px;
     align-content: start;
   }
-  .dash-left, .dash-right { display: contents; --u: 1px; }
-  .menu {
+  body.platform:not(.platform-mission) .dash-left, body.platform:not(.platform-mission) .dash-right { display: contents; --u: 1px; }
+  body.platform:not(.platform-mission) .menu {
     order: -2;
     flex-flow: row wrap;
     justify-content: center;
     padding: 0;
   }
-  .menu a {
+  body.platform:not(.platform-mission) .menu a {
     flex: 1 0 auto;
     display: grid;
     place-items: center;
@@ -729,44 +1235,30 @@ button.profile-logout {
     min-height: 46px;
     padding: 6px;
   }
-  .menu-bow { width: 48px; right: -10px; top: -20px; }
-  .dash-center { order: -1; padding: 0; }
-  .dash-center .calendar { margin-top: 0; }
-  .progress-card, .player, .events, .profile {
+  body.platform:not(.platform-mission) .menu-bow { width: 48px; right: -10px; top: -20px; }
+  body.platform:not(.platform-mission) .dash-center { order: -1; padding: 0; }
+  body.platform:not(.platform-mission) .dash-center .calendar {
+    margin-top: 44px;
+    --u: calc(min(92vw, 740px) / 820);   /* the door text and stripes shrink with the calendar */
+  }
+  body.platform:not(.platform-mission) .calendar-countdown { font-size: 22px; bottom: calc(100% + 10px); }
+  body.platform:not(.platform-mission) .progress-card, body.platform:not(.platform-mission) .player, body.platform:not(.platform-mission) .events, body.platform:not(.platform-mission) .profile-wrap {
     width: min(100%, 350px);
     justify-self: center;
   }
-  .progress-card {
+  body.platform:not(.platform-mission) .progress-card {
     margin-top: 0;
     display: flex;
     align-items: center;
     gap: 10px;
     padding: 10px 12px;
   }
-  .snow-cap, .snowman-talk { display: none; }
-  .snowman { position: static; width: 50px; }
-  .progress-count { font-size: 32px; }
-  .progress-label { margin: 0; font-size: 19px; }
-  .player-controls button { min-width: 44px; min-height: 44px; }
-  .profile { margin-top: 16px; }
-  .profile-name { top: 21px; right: 80px; }
-  .profile-logout { min-height: 44px; bottom: 14px; }
-  .sheet {
-    margin: 0;
-    height: auto;
-    padding: 18px 4vw;
-    overflow: visible;
-    overflow-wrap: anywhere;
-  }
-  .sheet h1 { font-size: 30px; }
-  .sheet pre { overflow-x: auto; }
-  .sheet img, .sheet video, .sheet iframe { max-width: 100%; }
-  .submit-form, .submit-form label, .submit-form fieldset { min-width: 0; }
-  .submit-form input:not([type=checkbox]), .submit-form textarea {
-    width: 100%;
-    min-width: 0;
-    font-size: 16px;
-    min-height: 44px;
-  }
-  .sheet-button { width: 100%; }
+  body.platform:not(.platform-mission) .snow-cap, body.platform:not(.platform-mission) .snowman-talk { display: none; }
+  body.platform:not(.platform-mission) .snowman { position: static; width: 50px; }
+  body.platform:not(.platform-mission) .progress-count { font-size: 32px; }
+  body.platform:not(.platform-mission) .progress-label { margin: 0; font-size: 19px; }
+  body.platform:not(.platform-mission) .player-controls button { min-width: 44px; min-height: 44px; }
+  body.platform:not(.platform-mission) .profile-wrap { margin-top: 16px; }
+  body.platform:not(.platform-mission) .profile-name { top: 21px; }
+  body.platform:not(.platform-mission) .profile-logout { min-height: 44px; bottom: 14px; }
 }

@@ -16,26 +16,62 @@ const sent = new Set(
   (await db.select({ day: submissions.day }).from(submissions).where(eq(submissions.userId, user.id))).map((s) => s.day),
 );
 
-// a door can be opened while its mission is open for you, or once you've
-// sent it (to see how the review is going)
+// each door is one of:
+//   'today'  - its mission is open for you right now: shines, click to open it
+//   'past'   - you shipped to it (green), or its day is over without you
+//              shipping (red): already open, and its mission can still be
+//              looked at
+//   'closed' - not opened yet (or not published)
 const doors = missions.map((m) => {
   const state = m.published ? windowState(missionWindow(m.date, user.timezone)) : 'upcoming';
-  return { day: m.day, openable: state === 'open' || sent.has(m.day), sent: sent.has(m.day) };
+  // shipped to it (you can only ship on its own day): open and green, even
+  // if that day isn't over yet
+  const door = sent.has(m.day) ? 'past' : state === 'open' ? 'today' : state === 'closed' ? 'past' : 'closed';
+  return { day: m.day, door, sent: sent.has(m.day) };
 });
+
+// the countdown above the calendar: to the end of today's mission, or, if
+// none is on right now, to when the next one opens (nothing after the last)
+const now = new Date();
+const windows = missions
+  .filter((m) => m.published)
+  .map((m) => ({ day: m.day, ...missionWindow(m.date, user.timezone) }));
+const current = windows.find((w) => w.start <= now && now < w.end);
+const next = windows.filter((w) => w.start > now).sort((a, b) => +a.start - +b.start)[0];
+const countdown = current
+  ? { text: `Day ${current.day} ends in`, until: current.end.toISOString() }
+  : next
+    ? { text: `Day ${next.day} opens in`, until: next.start.toISOString() }
+    : null;
 ---
 <Platform title="Calendar" current="calendar">
   <!-- ===== CALENDAR ===== -->
   <div class="calendar">
+    <!-- the countdown, just above the calendar (kept ticking by the script below) -->
+    {countdown && (
+      <p class="calendar-countdown" data-until={countdown.until}>{countdown.text} <span>--:--:--</span>!</p>
+    )}
     <img class="calendar-bg" src="/assets/calendar/calendar_background.webp" alt="Advent calendar">
-    <!-- a door that can be opened gets class "door-today". Inside it, the
-         link that shows once it's opened, to that day's mission. -->
-    {doors.map(({ day, openable, sent }) =>
-      openable ? (
-        <div class={`door door-${day} door-today`} role="button" tabindex="0" aria-label={`Open day ${day}`}>
+    <!-- today's door gets class "door-today" (click it to open it). Past days'
+         doors get "door-today opened door-past": the same door, already open,
+         with moving stripes over it (sending projects is closed): green if
+         you shipped that day ("door-shipped"), red if you missed it. Inside,
+         the link to that day's mission. -->
+    {doors.map(({ day, door, sent }) =>
+      door === 'today' ? (
+        <div class={`door door-${day} door-today`} role="button" tabindex="0" aria-label={`Open day ${day}`} data-day={day}>
           <img src={`/assets/calendar/door_${day}.webp`} alt={`Day ${day}`}>
-          <a class="door-prize" href={`/app/mission/${day}/`} tabindex="-1">
-            <img src="/assets/present-240.webp" alt="">
-            <span>{sent ? `Day ${day}: your project` : `Day ${day} mission`}</span>
+          <a class="door-prize" href={`/app/mission/${day}/`} tabindex="-1" data-cover>
+            <span class="door-prize-day">Day {day}</span>
+            <span class="door-prize-button">View mission</span>
+          </a>
+        </div>
+      ) : door === 'past' ? (
+        <div class={`door door-${day} door-today opened door-past${sent ? ' door-shipped' : ''}`}>
+          <img src={`/assets/calendar/door_${day}.webp`} alt="">
+          <a class="door-prize" href={`/app/mission/${day}/`} data-cover>
+            <span class="door-prize-day">Day {day}</span>
+            <span class="door-prize-button">View mission</span>
           </a>
         </div>
       ) : (
@@ -46,23 +82,57 @@ const doors = missions.map((m) => {
 </Platform>
 
 <script>
-  // Openable doors: click (or Enter / Space) to open one. The door fades
-  // away and the link to the day's mission behind it becomes clickable.
+  // Today's door: click (or Enter / Space) to open it. The door fades away
+  // and the link to the day's mission behind it becomes clickable.
+  // Once opened, it stays open: this browser remembers it (localStorage),
+  // so coming back to the calendar shows it open straight away.
   // (astro:page-load = every time this page is shown, also after moving
   // here from another platform page without a reload)
+  const remembered = (day: string) => {
+    try { return localStorage.getItem(`advent-door-${day}`) === 'open'; } catch { return false; }
+  };
+  const remember = (day: string) => {
+    try { localStorage.setItem(`advent-door-${day}`, 'open'); } catch {}
+  };
+
+  // the countdown above the calendar: hours:minutes:seconds left. When it
+  // reaches zero the page reloads, to show the next day's doors.
+  let ticker: ReturnType<typeof setInterval> | undefined;
   document.addEventListener('astro:page-load', () => {
-    document.querySelectorAll<HTMLElement>('.door-today').forEach((door) => {
+    clearInterval(ticker);
+    const countdown = document.querySelector<HTMLElement>('.calendar-countdown');
+    if (!countdown) return;
+    const until = new Date(countdown.dataset.until!).getTime();
+    const digits = countdown.querySelector('span')!;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const tick = () => {
+      const left = Math.max(0, Math.floor((until - Date.now()) / 1000));
+      digits.textContent = `${pad(Math.floor(left / 3600))}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}`;
+      if (!left) { clearInterval(ticker); setTimeout(() => location.reload(), 1500); }
+    };
+    tick();
+    ticker = setInterval(tick, 1000);
+  });
+
+  document.addEventListener('astro:page-load', () => {
+    document.querySelectorAll<HTMLElement>('.door-today:not(.opened)').forEach((door) => {
       const prize = door.querySelector<HTMLAnchorElement>('.door-prize')!;
-      function open() {
+      const art = door.querySelector<HTMLElement>(':scope > img')!;
+      function open(animate: boolean) {
         if (door.classList.contains('opened')) return;
+        // already opened before: no fade, it's just open
+        if (!animate) [art, prize].forEach((el) => (el.style.transition = 'none'));
         door.classList.add('opened');
         door.removeAttribute('role');
         door.removeAttribute('tabindex');
         prize.tabIndex = 0;
+        remember(door.dataset.day!);
+        if (!animate) requestAnimationFrame(() => [art, prize].forEach((el) => (el.style.transition = '')));
       }
-      door.addEventListener('click', open);
+      if (remembered(door.dataset.day!)) return open(false);
+      door.addEventListener('click', () => open(true));
       door.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(true); }
       });
     });
   });

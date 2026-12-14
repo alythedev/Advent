@@ -3,6 +3,10 @@
 // the left column (days complete + music player) and the right column
 // (menu, community events, signed-in user). Each page puts its own
 // content in the middle, where <slot /> is.
+//
+// Mission pages (mission={true}) look different: the garland along the top,
+// a beige background, the page scrolls, the page's own navigation on the
+// left (slot="left"), and just the music player + you in the bottom right.
 import '../styles/style.css';
 import '../styles/platform.css';
 import { and, count, eq } from 'drizzle-orm';
@@ -11,15 +15,18 @@ import { TOTAL_DAYS } from '../lib/schedule';
 import { getSetting, MUSIC_PLAYLIST } from '../lib/settings';
 import { slackAvatar, slackUsername } from '../lib/cachet';
 import { ClientRouter } from 'astro:transitions';
+import Player from '../components/Player.astro';
 
 interface Props {
   /** the browser tab title, after "Advent: " */
   title: string;
   /** which menu item is underlined (none on pages that aren't in the menu) */
   current?: 'calendar' | 'toyshop' | 'faq' | 'credits';
+  /** a mission page (see the top of this file) */
+  mission?: boolean;
 }
 
-const { title, current } = Astro.props;
+const { title, current, mission = false } = Astro.props;
 
 // the signed-in user (platform pages always have one: see src/middleware.ts)
 const me = Astro.locals.user!;
@@ -42,7 +49,7 @@ const playlist = (await getSetting(MUSIC_PLAYLIST)) || null;
 
 const menu = [
   { id: 'calendar', label: 'Calendar', href: '/app/' },
-  { id: 'toyshop', label: 'Toy shop', href: '/app/toyshop/' },
+  { id: 'prizes', label: 'Prizes', href: '/app/prizes/' },
   { id: 'faq', label: 'FAQ', href: '/app/faq/' },
   { id: 'credits', label: 'Credits', href: '/app/credits/' },
   // only organisers (ADMIN_SLACK_IDS, or the organisers' Slack channel) see this one
@@ -63,24 +70,42 @@ const menu = [
   <!-- moves between platform pages without reloading, so the music keeps playing -->
   <ClientRouter />
 </head>
-<body class="platform">
+<body class:list={['platform', { 'platform-mission': mission }]}>
 
-  <!-- blue striped strip along the top, torn at the bottom -->
-  <div class="torn torn-bottom">
-    <section class="top-strip"></section>
-    <div class="torn-line bottom" aria-hidden="true"></div>
-  </div>
+  <!-- mission pages: the garland of sweets along the top.
+       Other pages: the blue striped strip, torn at the bottom -->
+  {mission ? (
+    <div class="mission-garland" aria-hidden="true"><img src="/assets/divider-2400.webp" alt=""></div>
+  ) : (
+    <div class="torn torn-bottom">
+      <section class="top-strip"></section>
+      <div class="torn-line bottom" aria-hidden="true"></div>
+    </div>
+  )}
+
+  <!-- mission pages on phones and small screens: shown instead of the page
+       (see platform.css). The calendar has its own phone layout. -->
+  {mission && (
+    <div class="small-screen">
+      <img src="/assets/snowman-240.webp" alt="">
+      <h1>This needs a bigger screen!</h1>
+      <p>Missions work best on laptops and computers. Open this there to follow the guide.</p>
+      <a href="/app/">Back to the calendar</a>
+    </div>
+  )}
 
   <main class="dash">
 
     <!-- ===== LEFT COLUMN ===== -->
     <aside class="dash-left">
+      <!-- mission pages put their own navigation here -->
+      {mission && <slot name="left" />}
+      {!mission && <Fragment>
 
       <!-- days complete, with the snowman sitting on the snow on top -->
       <div class="progress-card">
         <div class="snowman">
           <img src="/assets/snowman-240.webp" alt="">
-          <span class="snowman-talk">hey stop that</span>
         </div>
         <!-- the snow on top of the card (your vector) -->
         <svg class="snow-cap" viewBox="0 0 385 104" aria-hidden="true">
@@ -90,28 +115,9 @@ const menu = [
         <p class="progress-label">Days complete</p>
       </div>
 
-      <!-- music player: plays the YouTube playlist set at /admin (src/scripts/player.ts).
-           transition:persist keeps this exact element, and the music, when
-           you go to another platform page. -->
-      <div class="player" transition:persist="music-player" data-playlist={playlist}>
-        <span class="player-tag">NOW PLAYING</span>
-        <p class="player-track">{playlist ? 'Advent radio' : 'No music yet'}</p>
-        <p class="player-artist">{playlist ? 'Press play!' : 'Check back soon'}</p>
-        <div class="player-bar"><span style="width: 0%"></span></div>
-        <div class="player-controls">
-          <button type="button" aria-label="Previous" data-player="prev" disabled={!playlist}>
-            <svg viewBox="0 0 36 20"><path d="M18 0V20L0 10ZM36 0V20L18 10Z"/></svg>
-          </button>
-          <button type="button" aria-label="Play" data-player="toggle" disabled={!playlist}>
-            <svg viewBox="0 0 20 22"><path d="M2 0V22L20 11Z"/></svg>
-          </button>
-          <button type="button" aria-label="Next" data-player="next" disabled={!playlist}>
-            <svg viewBox="0 0 36 20"><path d="M0 0V20L18 10ZM18 0V20L36 10Z"/></svg>
-          </button>
-        </div>
-        <!-- the hidden YouTube player that actually plays the music -->
-        <div class="player-youtube" aria-hidden="true"><div></div></div>
-      </div>
+      <!-- music player (src/components/Player.astro) -->
+      <Player playlist={playlist} />
+      </Fragment>}
     </aside>
 
     <!-- ===== MIDDLE: each page's own content ===== -->
@@ -122,8 +128,12 @@ const menu = [
     <!-- ===== RIGHT COLUMN ===== -->
     <aside class="dash-right">
 
+      <!-- On mission pages the menu and events are still here but invisible
+           (see platform.css), so you and the music player end up exactly
+           where you are on the calendar. -->
+
       <!-- menu. class="current" marks the page you're on -->
-      <nav class="menu">
+      <nav class="menu" inert={mission}>
         <img class="menu-bow" src="/assets/bow.png" alt="">
         {menu.map((item) => (
           <a class:list={{ current: item.id === current }} href={item.href}>{item.label}</a>
@@ -131,7 +141,7 @@ const menu = [
       </nav>
 
       <!-- community events (looks only for now: will pull from Luma later) -->
-      <div class="events">
+      <div class="events" inert={mission}>
         <svg class="events-shape" viewBox="0 0 225 245" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0,14 L22,2 L45,14 L67,2 L90,14 L112,2 L135,14 L157,2 L180,14 L202,2 L225,14
                    L225,231 L202,243 L180,231 L157,243 L135,231 L112,243 L90,231 L67,243 L45,231 L22,243 L0,231 Z"/>
@@ -147,6 +157,9 @@ const menu = [
 
       <!-- signed-in user: their Slack username and photo.
            The hat is the one from the Advent logo, flipped. -->
+      <div class="profile-wrap">
+      <!-- mission pages: the music player sits just above you -->
+      {mission && <Player playlist={playlist} />}
       <div class="profile">
         <p class="profile-name">{user.name}</p>
         <img class="profile-pic" src={user.avatar} alt="">
@@ -185,13 +198,88 @@ const menu = [
           <button class="profile-logout" type="submit">Log out</button>
         </form>
       </div>
+      </div>
     </aside>
 
   </main>
 
+  <!-- the page transition: links with data-cover (like a door's mission
+       link) pull this blue torn strip down over the whole screen. The next
+       page starts with its own strip already covering it, which then lifts
+       away. (code below, styles in platform.css) -->
+  <div class="page-cover torn torn-bottom" aria-hidden="true">
+    <section class="top-strip"></section>
+    <div class="torn-line bottom"></div>
+  </div>
+
   <!-- the music player's code. Runs once: the player stays as you move between pages -->
   <script>
     import '../scripts/player';
+  </script>
+
+  <!-- the page transition's code (runs once) -->
+  <script>
+    import { navigate } from 'astro:transitions/client';
+
+    let covering = false;       // true from the click until the strip has lifted
+    let dropped: Promise<void>; // done when the strip has finished coming down
+
+    // capture (true): runs before Astro's own link handling
+    document.addEventListener('click', (event) => {
+      const link = (event.target as Element).closest<HTMLAnchorElement>('a[data-cover]');
+      const cover = document.querySelector<HTMLElement>('.page-cover');
+      if (!link || !cover || covering) return;
+      // new tab / window: let the browser do it
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      // people who've turned off animations get the normal page change
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      event.preventDefault();
+      event.stopPropagation();
+
+      covering = true;
+      cover.classList.add('dropping');
+      dropped = new Promise((done) => cover.addEventListener('animationend', () => done(), { once: true }));
+      navigate(link.href);
+    }, true);
+
+    // load the new page while the strip comes down, and only swap once
+    // it's down (and the page is loaded)
+    document.addEventListener('astro:before-preparation', (event) => {
+      if (!covering) return;
+      const load = event.loader;
+      event.loader = async () => {
+        await Promise.all([load(), dropped]);
+      };
+    });
+
+    // no fade: the strip is the transition
+    document.addEventListener('astro:before-swap', (event) => {
+      if (!covering) return;
+      event.viewTransition.skipTransition();
+      event.viewTransition.ready.catch(() => {}); // skipping makes this "fail": that's fine
+    });
+
+    // the new page is in (and not drawn yet): its strip starts covering it
+    document.addEventListener('astro:after-swap', () => {
+      if (covering) document.querySelector('.page-cover')?.classList.add('covered');
+    });
+
+    // once the pictures you'd see are loaded (or after 1 second at most),
+    // lift the strip away
+    document.addEventListener('astro:page-load', async () => {
+      const cover = document.querySelector<HTMLElement>('.page-cover');
+      if (!covering || !cover) return;
+      const pictures = [...document.querySelectorAll('img')].filter((img) => img.getBoundingClientRect().top < innerHeight);
+      await Promise.race([
+        Promise.all(pictures.map((img) => img.decode().catch(() => {}))),
+        new Promise((done) => setTimeout(done, 1000)),
+      ]);
+      cover.classList.replace('covered', 'lifting');
+      cover.addEventListener('animationend', () => {
+        cover.classList.remove('lifting');
+        covering = false;
+      }, { once: true });
+    });
   </script>
 
 </body>
