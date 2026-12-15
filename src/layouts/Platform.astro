@@ -17,6 +17,7 @@ import { getSetting, MUSIC_PLAYLIST } from '../lib/settings';
 import { slackAvatar, slackUsername } from '../lib/cachet';
 import { ClientRouter } from 'astro:transitions';
 import Player from '../components/Player.astro';
+import { communityEvents, LUMA_URL } from '../lib/luma';
 
 interface Props {
   /** the browser tab title, after "Advent: " */
@@ -28,6 +29,9 @@ interface Props {
 }
 
 const { title, current, mission = false } = Astro.props;
+
+// the next 3 community events, from our Luma calendar
+const events = await communityEvents(3);
 
 // the signed-in user (platform pages always have one: see src/middleware.ts)
 const me = Astro.locals.user!;
@@ -142,7 +146,7 @@ const menu = [
         ))}
       </nav>
 
-      <!-- community events (looks only for now: will pull from Luma later) -->
+      <!-- community events: the next 3 on our Luma calendar (src/lib/luma.ts) -->
       <div class="events" inert={mission}>
         <svg class="events-shape" viewBox="0 0 225 245" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0,14 L22,2 L45,14 L67,2 L90,14 L112,2 L135,14 L157,2 L180,14 L202,2 L225,14
@@ -150,11 +154,13 @@ const menu = [
         </svg>
         <h2>Community Events</h2>
         <ul class="events-list">
-          <li><span>Bingo!</span><span>5pm EST, 16/12</span></li>
-          <li><span>Show &amp; Tell</span><span>3pm EST, 17/12</span></li>
-          <li><span>Lock-in</span><span>8pm EST, 18/12</span></li>
+          {events.length ? events.map((event) => (
+            <li><a href={event.url} target="_blank" rel="noopener">{event.name}</a><span>{event.when}</span></li>
+          )) : (
+            <li class="events-none">Nothing here yet!</li>
+          )}
         </ul>
-        <a class="events-button" href="#">View all &amp; RSVP</a>
+        <a class="events-button" href={LUMA_URL} target="_blank" rel="noopener">View all &amp; RSVP</a>
       </div>
 
       <!-- signed-in user: their Slack username and photo.

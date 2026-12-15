@@ -583,6 +583,13 @@ body.platform {
   line-height: 1.75;
 }
 
+.events-list a {             /* event name: opens its Luma page */
+  color: inherit;
+  text-decoration: none;
+}
+.events-list a:hover { text-decoration: underline; }
+.events-none { justify-content: center; }   /* "Nothing here yet!" */
+
 .events-button {
   display: block;
   margin: calc(16 * var(--u)) calc(2 * var(--u)) 0;
