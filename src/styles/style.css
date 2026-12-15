@@ -509,6 +509,74 @@ h1, h2, h3 {
   text-decoration: underline;
 }
 
+/* ----- Profile picture overlays, bottom left of the hero -----
+   A striped corner (a quarter of an oval, red edge along its curve) with
+   two tilted preview cards sticking out of it. Like the sign-up, it sits
+   at the bottom of the screen on load (--pfp-lift = how far that is above
+   the hero's bottom) and drifts down as you scroll (landing.ts). The
+   striped part (.pfp-panel) hangs down much further than the box, so
+   there's never a gap under it; the hero cuts off the rest. */
+.pfp-corner {
+  --pfp-lift: max(var(--edge-height), calc(56.25cqw - 100vh));   /* the same spot as the sign-up */
+  position: absolute;
+  left: 0;
+  bottom: var(--pfp-lift);
+  z-index: 6;
+  width: 18cqw;
+  height: 8cqw;                /* how tall the striped part is on screen */
+  will-change: translate;        /* moved smoothly while scrolling */
+  color: #c83f34;
+  text-decoration: none;
+}
+.pfp-panel {
+  position: absolute;
+  left: 0;
+  top: -15px;                    /* 15px higher than the box: up behind the cards */
+  width: 100%;
+  height: 100vh;                 /* down past the bottom of the hero */
+  background: repeating-linear-gradient(
+    45deg,
+    #e8dcde 0 8px,
+    #e1d3d5 8px 16px
+  );
+  border-top: 0.3cqw solid #c83f34;
+  border-right: 0.3cqw solid #c83f34;
+  border-top-right-radius: 100% 8.8cqw;   /* the curve: as wide as the box, 8.8 tall */
+}
+
+/* the two cards, tilted, overlapping each other */
+.pfp-card {
+  position: absolute;
+  bottom: 5.5cqw;               /* above the text */
+  width: 7.3cqw;
+  height: auto;
+  border-radius: 0.9cqw;
+  box-shadow: 0 0.3cqw 0.8cqw rgba(40, 20, 30, 0.3);
+  transition: translate 0.35s cubic-bezier(0.25, 0.8, 0.2, 1), rotate 0.35s cubic-bezier(0.25, 0.8, 0.2, 1);   /* the same as the icons on Get started */}
+
+.pfp-card-1 { left: 1.8cqw; rotate: -7deg; z-index: 1; }
+.pfp-card-2 { left: 7.7cqw; bottom: 4.5cqw; rotate: 8deg; z-index: 2; }
+/* hovering a card: that one lifts up a little */
+.pfp-card-1:hover { translate: 0 -0.9cqw; rotate: -10deg; }
+.pfp-card-2:hover { translate: 0 -0.9cqw; rotate: 11deg; }
+
+.pfp-text {
+  position: absolute;
+  left: 1.9cqw;
+  bottom: 1.1cqw;
+  font-size: 1.45cqw;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.pfp-here { text-decoration: underline; }   /* wavy (set further up) */
+
+/* phones: no room for it next to the sign-up */
+@media (max-width: 700px) {
+  .pfp-corner { display: none; }
+}
+
 /* ----- Speech bubble above the sign-up -----
    It sits inside the sign-up, so it moves down with it when scrolling.
    script.js shows one message at a time: the bubble pops in, stays,

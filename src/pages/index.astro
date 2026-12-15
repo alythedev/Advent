@@ -108,6 +108,18 @@ const joined = await joinedCount();
       <img src="/assets/hackclub-2026.svg" alt="Hack Club 2026">
     </a>
 
+    <!-- profile picture overlays, bottom left: the two cards are previews
+         (a blank photo with each overlay on it, in public/assets/pfp/).
+         Clicking anywhere here opens Hack Club's pfp maker with the Advent
+         overlays. Like the sign-up, it drifts down as you scroll
+         (data-scroll / data-max, see landing.ts). -->
+    <a class="pfp-corner" href="https://pfp.hackclub.com/c/advent" target="_blank" rel="noopener" data-scroll="0.15" data-max="40">
+      <span class="pfp-panel" aria-hidden="true"></span>
+      <img class="pfp-card pfp-card-1" src="/assets/pfp/preview-frame.webp" alt="" width="320" height="320">
+      <img class="pfp-card pfp-card-2" src="/assets/pfp/preview-stars.webp" alt="" width="320" height="320">
+      <span class="pfp-text">Get your pfp<br>&nbsp;&nbsp;&nbsp;&nbsp;overlay <span class="pfp-here">here</span>!</span>
+    </a>
+
     <!-- logo + tagline -->
     <div class="hero-title">
       <div class="hero-logo">
