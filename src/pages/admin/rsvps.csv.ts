@@ -3,14 +3,9 @@
 import type { APIRoute } from 'astro';
 import { asc } from 'drizzle-orm';
 import { db, rsvps } from '../../db';
+import { csvCell as cell } from '../../lib/adminData';
 
 export const prerender = false;
-
-// quotes a value for CSV (and stops spreadsheets treating it as a formula)
-function cell(value: string): string {
-  const safe = /^[=+\-@]/.test(value) ? `'${value}` : value;
-  return `"${safe.replaceAll('"', '""')}"`;
-}
 
 export const GET: APIRoute = async () => {
   const rows = await db.select().from(rsvps).orderBy(asc(rsvps.createdAt));

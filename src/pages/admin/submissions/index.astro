@@ -1,0 +1,119 @@
+---
+// Every submission, filtered by status, day and a search, 50 to a page.
+// The same filters download as a CSV (/admin/submissions.csv).
+import Admin from '../../../layouts/Admin.astro';
+import AriAction from '../../../components/AriAction.astro';
+import { allMissions } from '../../../lib/missions';
+import { formatDuration } from '../../../lib/hackatime';
+import {
+  ago, filterHref, findSubmissions, formatEt, handleAriAction, PAGE_SIZE, parseFilters, SORTS, STATUSES, STATUS_LABEL, tabCounts,
+  type Filters,
+} from '../../../lib/adminData';
+
+export const prerender = false;
+
+if (Astro.request.method === 'POST') {
+  await handleAriAction(await Astro.request.formData());
+  // back to the same filters and page
+  return Astro.redirect(Astro.url.pathname + Astro.url.search, 303);
+}
+
+const base = '/admin/submissions/';
+const f = parseFilters(Astro.url);
+const [rows, counts, missions] = await Promise.all([findSubmissions(f), tabCounts(f), allMissions()]);
+const titles = new Map(missions.map((m) => [m.day, m.title]));
+
+const shown = counts[f.status];
+const pages = Math.max(1, Math.ceil(shown / PAGE_SIZE));
+const tabs: { key: Filters['status']; label: string }[] = [
+  { key: '', label: 'All' },
+  ...STATUSES.map((st) => ({ key: st, label: STATUS_LABEL[st] })),
+  { key: 'ari', label: 'Not in Ari' },
+];
+const csv = filterHref('/admin/submissions.csv', { ...f, page: 1 }, {});
+const now = Date.now();
+---
+<Admin title="Submissions" section="submissions" subtitle={f.day ? `Day ${f.day}: ${titles.get(f.day) ?? ''}` : 'Every mission'}>
+  <a slot="actions" class="button ghost" href={csv}>Download CSV</a>
+
+  <nav class="tabs" aria-label="Status">
+    {tabs.map((t) => (
+      <a href={filterHref(base, f, { status: t.key })} class:list={{ active: f.status === t.key }}>
+        {t.label}<span class="n">{counts[t.key]}</span>
+      </a>
+    ))}
+  </nav>
+
+  <form class="filters" method="get" action={base}>
+    {f.status && <input type="hidden" name="status" value={f.status}>}
+    <label class="grow">Search
+      <input type="search" name="q" value={f.q} placeholder="Name, email, Slack ID, GitHub, repo link or Ari ID">
+    </label>
+    <label>Day
+      <select name="day">
+        <option value="">All days</option>
+        {missions.map((m) => <option value={m.day} selected={f.day === m.day}>Day {m.day}: {m.title}</option>)}
+      </select>
+    </label>
+    <label>Sort
+      <select name="sort">
+        {Object.entries(SORTS).map(([key, label]) => <option value={key} selected={f.sort === key}>{label}</option>)}
+      </select>
+    </label>
+    <button type="submit">Filter</button>
+    {(f.q || f.day || f.sort !== 'newest') && <a class="button ghost" href={filterHref(base, f, { q: '', day: null, sort: 'newest' })}>Clear</a>}
+  </form>
+
+  <section class="card flush">
+    {rows.length ? (
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>Who</th><th>Mission</th><th>Links</th><th class="num">Hackatime</th><th>Submitted</th><th>Status</th><th>Ari</th></tr>
+          </thead>
+          <tbody>
+            {rows.map(({ s, u }) => (
+              <tr>
+                <td><a href={`${base}${s.id}/`}><img class="thumb" src={s.screenshotUrl} alt="Screenshot" loading="lazy"></a></td>
+                <td>
+                  <div class="person"><a href={`${base}${s.id}/`}>{u.name ?? u.email}</a></div>
+                  <span class="muted">{u.slackId}{u.githubUsername && ` · @${u.githubUsername}`}</span>
+                </td>
+                <td>
+                  <a href={filterHref(base, f, { day: s.day })}>Day {s.day}</a>
+                  <div class="muted">{titles.get(s.day)}</div>
+                </td>
+                <td>
+                  <div class="links">
+                    <a href={s.codeUrl} target="_blank" rel="noopener">code</a>
+                    {s.demoUrl && <a href={s.demoUrl} target="_blank" rel="noopener">demo</a>}
+                    {s.sourceUrl && <a href={s.sourceUrl} target="_blank" rel="noopener">source</a>}
+                  </div>
+                </td>
+                <td class="num">
+                  {formatDuration(s.hackatimeSeconds)}
+                  <div class="muted" title={s.hackatimeProjects.join(', ')}>{s.hackatimeProjects.length} project{s.hackatimeProjects.length === 1 ? '' : 's'}</div>
+                </td>
+                <td><span title={formatEt(s.submittedAt)}>{ago(s.submittedAt, now)}</span><div class="muted">{formatEt(s.submittedAt)}</div></td>
+                <td><span class={`pill ${s.status}`}>{STATUS_LABEL[s.status]}</span></td>
+                <td><AriAction s={s} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ) : (
+      <p class="empty">No submissions match.</p>
+    )}
+    {shown > 0 && (
+      <div class="pager">
+        <span class="muted">{(f.page - 1) * PAGE_SIZE + 1}–{Math.min(f.page * PAGE_SIZE, shown)} of {shown}</span>
+        <span class="pages">
+          {f.page > 1 && <a href={filterHref(base, f, { page: f.page - 1 })}>← Previous</a>}
+          <span class="muted">Page {f.page} of {pages}</span>
+          {f.page < pages && <a href={filterHref(base, f, { page: f.page + 1 })}>Next →</a>}
+        </span>
+      </div>
+    )}
+  </section>
+</Admin>

@@ -1,0 +1,59 @@
+---
+// What people said about each day's guide ("How did you find today's
+// guide?" on the submit form), for the guides' authors.
+import { and, desc, eq, sql } from 'drizzle-orm';
+import Admin from '../../layouts/Admin.astro';
+import { db, submissions, users } from '../../db';
+import { allMissions } from '../../lib/missions';
+import { ago, statsByDay } from '../../lib/adminData';
+
+export const prerender = false;
+
+const [missions, byDay] = await Promise.all([allMissions(), statsByDay()]);
+const asked = Number(Astro.url.searchParams.get('day'));
+// the day asked for, or else the latest one with feedback
+const day = missions.some((m) => m.day === asked)
+  ? asked
+  : [...byDay.values()].filter((d) => d.withFeedback).sort((a, b) => b.day - a.day)[0]?.day ?? 1;
+const mission = missions.find((m) => m.day === day)!;
+
+const rows = await db
+  .select({ id: submissions.id, feedback: submissions.guideFeedback, at: submissions.submittedAt, name: users.name, email: users.email })
+  .from(submissions)
+  .innerJoin(users, eq(users.id, submissions.userId))
+  .where(and(eq(submissions.day, day), sql`coalesce(${submissions.guideFeedback}, '') <> ''`))
+  .orderBy(desc(submissions.submittedAt));
+const total = byDay.get(day)?.total ?? 0;
+const now = Date.now();
+---
+<Admin
+  title="Guide feedback"
+  section="feedback"
+  subtitle={`Day ${day}: ${mission.title}${mission.authorName ? ` · guide by @${mission.authorName}` : ''}`}
+>
+  <nav class="tabs" aria-label="Day">
+    {missions.map((m) => (
+      <a href={`/admin/feedback/?day=${m.day}`} class:list={{ active: m.day === day }}>
+        Day {m.day}<span class="n">{byDay.get(m.day)?.withFeedback ?? 0}</span>
+      </a>
+    ))}
+  </nav>
+
+  <p class="muted">{rows.length} of {total} submissions left feedback.</p>
+
+  {rows.length ? (
+    <div class="feedback-list">
+      {rows.map((r) => (
+        <article class="card feedback">
+          <p class="quote">{r.feedback}</p>
+          <div class="by">
+            <span>{r.name ?? r.email}</span>
+            <a href={`/admin/submissions/${r.id}/`}>{ago(r.at, now)} · see submission</a>
+          </div>
+        </article>
+      ))}
+    </div>
+  ) : (
+    <section class="card"><p class="empty">No feedback for this day yet.</p></section>
+  )}
+</Admin>

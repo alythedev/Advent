@@ -1,0 +1,55 @@
+---
+// Every day of the calendar: when it runs, whether it's live, and how many
+// submissions it has, with links to edit it and see what came in.
+import Admin from '../../../layouts/Admin.astro';
+import { allMissions } from '../../../lib/missions';
+import { formatDuration } from '../../../lib/hackatime';
+import { missionWindow, windowState } from '../../../lib/schedule';
+import { STATUSES, STATUS_LABEL, statsByDay } from '../../../lib/adminData';
+
+export const prerender = false;
+
+const [missions, byDay] = await Promise.all([allMissions(), statsByDay()]);
+const now = new Date();
+const dateLabel = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+const published = missions.filter((m) => m.published).length;
+---
+<Admin title="Missions" section="missions" subtitle={`${published} of ${missions.length} published`}>
+  <div class="mission-grid">
+    {missions.map((m) => {
+      const state = m.published ? windowState(missionWindow(m.date), now) : 'draft';
+      const d = byDay.get(m.day);
+      return (
+        <article class:list={['card', 'mission', { 'is-open': state === 'open' }]}>
+          <div class="top">
+            <span class="day">Day {m.day} · {dateLabel(m.date)}</span>
+            <span class={`pill ${state}`}>{state === 'open' ? 'Open now' : state === 'draft' ? 'Draft' : state === 'upcoming' ? 'Upcoming' : 'Closed'}</span>
+          </div>
+          <h3>{m.title} {m.cad && <span class="tag">CAD</span>}</h3>
+          {m.authorName && <span class="muted">Guide by @{m.authorName}</span>}
+          {d ? (
+            <Fragment>
+              <div class="numbers">
+                <span><strong>{d.total}</strong>submissions</span>
+                <span><strong>{d.byStatus.approved}</strong>approved</span>
+                <span><strong>{formatDuration(d.medianSeconds)}</strong>median time</span>
+              </div>
+              <div class="bar-track" title={STATUSES.map((st) => `${STATUS_LABEL[st]}: ${d.byStatus[st]}`).join(' · ')}>
+                {STATUSES.map((st) => d.byStatus[st] > 0 && <span class={`seg-${st}`} style={`width:${(d.byStatus[st] / d.total) * 100}%`}></span>)}
+              </div>
+            </Fragment>
+          ) : (
+            <span class="muted">No submissions yet.</span>
+          )}
+          <div class="links">
+            <a href={`/admin/missions/${m.day}/`}>Edit</a>
+            <a href={`/app/mission/${m.day}/`}>Preview</a>
+            {d && <a href={`/admin/submissions/?day=${m.day}`}>Submissions</a>}
+            {d?.withFeedback ? <a href={`/admin/feedback/?day=${m.day}`}>Feedback ({d.withFeedback})</a> : null}
+          </div>
+        </article>
+      );
+    })}
+  </div>
+</Admin>

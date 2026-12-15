@@ -10,7 +10,7 @@ export const prerender = false;
 
 const day = Number(Astro.params.day);
 const mission = (await allMissions()).find((m) => m.day === day);
-if (!mission) return Astro.redirect('/admin/');
+if (!mission) return Astro.redirect('/admin/missions/');
 
 let saved = false;
 let error: string | null = null;
@@ -42,10 +42,19 @@ if (Astro.request.method === 'POST') {
   }
 }
 ---
-<Admin title={`Day ${day}`}>
+<Admin
+  title={mission.title || `Day ${day}`}
+  section="missions"
+  subtitle={`Day ${day}${mission.published ? '' : ' · draft'}`}
+  back={{ href: '/admin/missions/', label: 'Missions' }}
+>
+  <Fragment slot="actions">
+    <a class="button ghost" href={`/admin/submissions/?day=${day}`}>Submissions</a>
+    <a class="button ghost" href={`/app/mission/${day}/`}>Preview</a>
+  </Fragment>
   {saved && <p class="notice">Saved.</p>}
   {error && <p class="notice error">{error}</p>}
-  <form class="stack" method="post">
+  <form class="stack card" method="post">
     <label>Date <span class="muted">(opens at midnight ET, for 24 hours)</span>
       <input type="date" name="date" value={mission.date} required>
     </label>
@@ -99,7 +108,7 @@ if (Astro.request.method === 'POST') {
     <label class="inline"><input type="checkbox" name="published" checked={mission.published}> Published (unpublished missions never open)</label>
     <button type="submit">Save</button>
   </form>
-  <p><a href={`/app/mission/${day}/`}>Preview it</a> <span class="muted">(save first)</span></p>
+  <p class="muted">Preview shows the saved version: save first.</p>
 </Admin>
 
 <script>

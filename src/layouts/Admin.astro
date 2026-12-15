@@ -1,26 +1,73 @@
 ---
-// A plain frame for the organisers' pages under /admin.
+// The frame for the organisers' pages under /admin: a sidebar to move
+// between them, and the page's title (with room for buttons beside it).
 import '../styles/style.css';
 import '../styles/admin.css';
+import { count, isNull } from 'drizzle-orm';
+import { db, submissions } from '../db';
+import { platformOpen } from '../lib/settings';
 
-interface Props { title: string }
-const { title } = Astro.props;
+export type Section = 'overview' | 'submissions' | 'missions' | 'feedback' | 'settings';
+
+interface Props {
+  title: string;
+  section: Section;
+  /** a smaller line under the title */
+  subtitle?: string;
+  /** where "back" goes, for pages inside a section */
+  back?: { href: string; label: string };
+}
+const { title, section, subtitle, back } = Astro.props;
+
+// the sidebar's badges
+const [{ unsent }] = await db.select({ unsent: count() }).from(submissions).where(isNull(submissions.ariId));
+const open = await platformOpen();
+const user = Astro.locals.user;
+
+const links: { key: Section; href: string; label: string; badge?: number }[] = [
+  { key: 'overview', href: '/admin/', label: 'Overview' },
+  { key: 'submissions', href: '/admin/submissions/', label: 'Submissions', badge: unsent || undefined },
+  { key: 'missions', href: '/admin/missions/', label: 'Missions' },
+  { key: 'feedback', href: '/admin/feedback/', label: 'Guide feedback' },
+  { key: 'settings', href: '/admin/settings/', label: 'Settings' },
+];
 ---
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Advent admin: {title}</title>
+  <title>{title} · Advent admin</title>
   <link rel="icon" type="image/png" href="/assets/favicon.png">
 </head>
 <body class="admin">
-  <nav class="admin-nav">
-    <a href="/admin/">Advent admin</a>
-    <a href="/app/">Back to the calendar</a>
-  </nav>
+  <aside class="admin-side">
+    <a class="brand" href="/admin/">Advent <span>admin</span></a>
+    <nav>
+      {links.map((l) => (
+        <a href={l.href} class:list={{ active: l.key === section }} aria-current={l.key === section ? 'page' : undefined}>
+          {l.label}
+          {l.badge && <span class="badge" title="Not taken by Ari">{l.badge}</span>}
+        </a>
+      ))}
+    </nav>
+    <div class="side-foot">
+      <a href="/admin/settings/" class:list={['platform-state', { open }]}>
+        <span class="dot"></span> Platform {open ? 'open' : 'closed'}
+      </a>
+      <a href="/app/">Back to the calendar →</a>
+      {user && <span class="who">{user.name ?? user.email}</span>}
+    </div>
+  </aside>
   <main>
-    <h1>{title}</h1>
+    <header class="page-head">
+      <div>
+        {back && <a class="back" href={back.href}>← {back.label}</a>}
+        <h1>{title}</h1>
+        {subtitle && <p class="subtitle">{subtitle}</p>}
+      </div>
+      <div class="head-actions"><slot name="actions" /></div>
+    </header>
     <slot />
   </main>
 </body>

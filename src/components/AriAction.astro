@@ -1,0 +1,26 @@
+---
+// A submission's place in Ari, with a button to send it (again) when it needs
+// one. The page it's on handles the POST with handleAriAction.
+import type { Submission } from '../db';
+
+interface Props {
+  s: Pick<Submission, 'id' | 'ariId' | 'ariError' | 'status'>;
+  /** show Ari's ID too */
+  showId?: boolean;
+}
+const { s, showId = false } = Astro.props;
+---
+{s.ariId && s.status === 'rejected' ? (
+  <form method="post" class="inline-form">
+    {showId && <span class="muted">{s.ariId}</span>}
+    {s.ariError && <span class="error muted">{s.ariError}</span>}
+    <button class="small ghost" name="reship" value={s.id}>Send to Ari again</button>
+  </form>
+) : s.ariId ? (
+  showId ? <span class="muted">{s.ariId}</span> : <span class="muted">Sent</span>
+) : (
+  <form method="post" class="inline-form">
+    {s.ariError ? <span class="error muted">{s.ariError}</span> : <span class="muted">Not sent</span>}
+    <button class="small" name="resend" value={s.id}>Send to Ari</button>
+  </form>
+)}

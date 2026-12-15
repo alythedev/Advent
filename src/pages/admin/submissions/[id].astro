@@ -1,0 +1,144 @@
+---
+// One submission in full: the screenshot, what they wrote, their links and
+// Hackatime, the review, CAD files, and the rest of what they've sent.
+import { asc, eq } from 'drizzle-orm';
+import Admin from '../../../layouts/Admin.astro';
+import AriAction from '../../../components/AriAction.astro';
+import { db, missions, modelFiles, submissions, users } from '../../../db';
+import { formatDuration } from '../../../lib/hackatime';
+import { ariState, formatEt, handleAriAction, STATUS_LABEL } from '../../../lib/adminData';
+
+export const prerender = false;
+
+const id = Astro.params.id ?? '';
+if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+  return Astro.redirect('/admin/submissions/');
+}
+
+if (Astro.request.method === 'POST') {
+  await handleAriAction(await Astro.request.formData());
+  return Astro.redirect(Astro.url.pathname, 303);
+}
+
+const [row] = await db
+  .select({ s: submissions, u: users, m: missions })
+  .from(submissions)
+  .innerJoin(users, eq(users.id, submissions.userId))
+  .innerJoin(missions, eq(missions.day, submissions.day))
+  .where(eq(submissions.id, id))
+  .limit(1);
+if (!row) return Astro.redirect('/admin/submissions/');
+const { s, u, m } = row;
+
+const [files, theirs] = await Promise.all([
+  db.select().from(modelFiles).where(eq(modelFiles.submissionId, s.id)).orderBy(asc(modelFiles.name)),
+  db
+    .select({ id: submissions.id, day: submissions.day, status: submissions.status })
+    .from(submissions)
+    .where(eq(submissions.userId, u.id))
+    .orderBy(asc(submissions.day)),
+]);
+const size = (bytes: number) => (bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.ceil(bytes / 1e3)} KB`);
+const ari = ariState(s);
+---
+<Admin
+  title={u.name ?? u.email ?? 'Submission'}
+  section="submissions"
+  subtitle={`Day ${s.day}: ${m.title}`}
+  back={{ href: `/admin/submissions/?day=${s.day}`, label: `Day ${s.day} submissions` }}
+>
+  <span slot="actions" class={`pill ${s.status}`}>{STATUS_LABEL[s.status]}</span>
+
+  {ari !== 'sent' && (
+    <p class:list={['notice', ari === 'failed' ? 'error' : 'warn']}>
+      {ari === 'failed' ? `Ari didn't take this: ${s.ariError}` : "This hasn't been sent to Ari."}
+    </p>
+  )}
+
+  <div class="detail">
+    <div class="grid" style="margin:0">
+      <section class="card">
+        <a href={s.screenshotUrl} target="_blank" rel="noopener"><img class="shot" src={s.screenshotUrl} alt="Their screenshot"></a>
+      </section>
+      <section class="card">
+        <h2>What they made</h2>
+        <p class="description">{s.description}</p>
+      </section>
+      {s.guideFeedback && (
+        <section class="card">
+          <h2>Guide feedback</h2>
+          <p class="quote">{s.guideFeedback}</p>
+        </section>
+      )}
+      {s.reviewNote && (
+        <section class="card">
+          <h2>Reviewer's note</h2>
+          <p class="quote">{s.reviewNote}</p>
+          {s.reviewedAt && <p class="muted">{formatEt(s.reviewedAt)}</p>}
+        </section>
+      )}
+      {files.length > 0 && (
+        <section class="card">
+          <h2>CAD files</h2>
+          <table>
+            <tbody>
+              {files.map((file) => <tr><td>{file.name}</td><td class="num muted">{size(file.size)}</td></tr>)}
+            </tbody>
+          </table>
+        </section>
+      )}
+    </div>
+
+    <div class="grid" style="margin:0">
+      <section class="card">
+        <h2>Links</h2>
+        <dl class="facts">
+          <dt>{m.cad ? 'Printables' : 'Code'}</dt><dd><a href={s.codeUrl} target="_blank" rel="noopener">{s.codeUrl}</a></dd>
+          {s.demoUrl && <Fragment><dt>Demo</dt><dd><a href={s.demoUrl} target="_blank" rel="noopener">{s.demoUrl}</a></dd></Fragment>}
+          {s.sourceUrl && <Fragment><dt>Source</dt><dd><a href={s.sourceUrl} target="_blank" rel="noopener">{s.sourceUrl}</a></dd></Fragment>}
+        </dl>
+      </section>
+
+      <section class="card">
+        <h2>Hackatime</h2>
+        <dl class="facts">
+          <dt>Time</dt><dd><strong>{formatDuration(s.hackatimeSeconds)}</strong></dd>
+          <dt>Projects</dt><dd>{s.hackatimeProjects.join(', ')}</dd>
+          <dt>Window</dt><dd>{formatEt(s.windowStart)} – {formatEt(s.windowEnd)}</dd>
+          <dt>Sent</dt><dd>{formatEt(s.submittedAt)}</dd>
+        </dl>
+      </section>
+
+      <section class="card">
+        <h2>Review</h2>
+        <dl class="facts">
+          <dt>Status</dt><dd><span class={`pill ${s.status}`}>{STATUS_LABEL[s.status]}</span></dd>
+          <dt>Ari</dt><dd><AriAction s={s} showId /></dd>
+        </dl>
+      </section>
+
+      <section class="card">
+        <h2>Who</h2>
+        <dl class="facts">
+          <dt>Name</dt><dd>{u.name ?? '-'}</dd>
+          <dt>Email</dt><dd>{u.email ?? '-'}</dd>
+          <dt>Slack</dt><dd>{u.slackId ?? '-'}</dd>
+          {u.githubUsername && <Fragment><dt>GitHub</dt><dd><a href={`https://github.com/${u.githubUsername}`} target="_blank" rel="noopener">@{u.githubUsername}</a></dd></Fragment>}
+          <dt>Time zone</dt><dd>{u.timezone}</dd>
+          <dt>Verified</dt><dd>{u.verificationStatus ?? '-'}{u.yswsEligible ? ' · YSWS eligible' : ''}</dd>
+          {u.bannedAt && <Fragment><dt>Banned</dt><dd class="error">{formatEt(u.bannedAt)}</dd></Fragment>}
+        </dl>
+        {theirs.length > 1 && (
+          <Fragment>
+            <h3 style="margin:16px 0 8px;font-size:17px">Their submissions</h3>
+            <div class="links">
+              {theirs.map((t) => t.id === s.id
+                ? <strong>Day {t.day}</strong>
+                : <a href={`/admin/submissions/${t.id}/`} title={STATUS_LABEL[t.status]}>Day {t.day}</a>)}
+            </div>
+          </Fragment>
+        )}
+      </section>
+    </div>
+  </div>
+</Admin>
