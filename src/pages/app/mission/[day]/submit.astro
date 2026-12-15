@@ -247,7 +247,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
         const body = await res.json();
         if (!res.ok) throw new Error(body.error);
         const put = await fetch(body.uploadUrl, { method: 'PUT', headers: { 'Content-Type': picked.type }, body: picked });
-        if (!put.ok) throw new Error("The upload didn't work. Try again.");
+        if (!put.ok) throw new Error((await put.json().catch(() => null))?.error || "The upload didn't work. Try again.");
         hidden.value = body.publicUrl;
         preview.src = URL.createObjectURL(picked);
         drop.classList.add('has-image');

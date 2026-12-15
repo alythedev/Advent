@@ -742,6 +742,22 @@ button.profile-logout {
   from { translate: 0 calc(30px - 100vh); }
   to   { translate: 0 0; }                              /* covering the screen */
 }
+/* the calendar's logo: leaving the calendar, it slides up off the screen
+   first (0.25s), then the strip comes down. Arriving, it stays up there
+   while the strip goes back up, then slides back down at the end */
+.dash-logo { transition: translate 0.25s cubic-bezier(0.2, 0.8, 0.3, 1); }   /* coming down: eases in to land */
+body:has(.page-cover.dropping) .dash-logo {
+  z-index: 101;                       /* in front of the strip while it goes */
+  translate: 0 calc(-100% - 80px);    /* 80 = past the gap above it */
+  transition: translate 0.25s cubic-bezier(0.6, 0, 0.8, 0.4);              /* going up: speeds away */
+}
+body:has(.page-cover.covered) .dash-logo,
+body:has(.page-cover.lifting) .dash-logo {
+  translate: 0 calc(-100% - 80px);
+  transition: none;                   /* already up there when the page appears */
+}
+.platform:not(.platform-mission) .torn.page-cover.dropping { animation-delay: 0.25s; }   /* waits for the logo */
+
 /* mission pages have no blue strip at the top, so there it comes down
    from above the screen instead */
 .platform-mission .torn.page-cover.dropping { animation-name: cover-drop-from-above; }
@@ -779,7 +795,9 @@ button.profile-logout {
    ===================================================== */
 /* mission pages: always keep room for the scrollbar, so nothing moves
    sideways when you go from the short overview to a long guide page */
-html:has(body.platform-mission) { scrollbar-gutter: stable; }
+/* (a real scrollbar, always there, instead of empty space kept for one:
+   the blue strip can't cover that empty space, so it showed as a gap) */
+html:has(body.platform-mission) { overflow-y: scroll; }
 
 body.platform-mission {
   --base: min(1px, calc(90vw / 1490));   /* only fits the width: the page scrolls */

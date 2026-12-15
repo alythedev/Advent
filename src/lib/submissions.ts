@@ -110,7 +110,7 @@ export async function submitMission(
     }
   }
 
-  if (!isOurScreenshot(screenshotUrl, user.id)) return { ok: false, error: 'Upload a screenshot of your project.' };
+  if (!(await isOurScreenshot(screenshotUrl, user.id))) return { ok: false, error: 'Upload a screenshot of your project.' };
   if (description.length < 20) return { ok: false, error: 'Tell us a bit more about what you made (20 characters or more).' };
   if (description.length > 2000) return { ok: false, error: 'Keep the description under 2000 characters.' };
 

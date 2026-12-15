@@ -25,8 +25,13 @@ const NO_STORE = 'private, no-store';
 export const onRequest = defineMiddleware(async (context, next) => {
   const response = await guard(context, next);
   try {
-    for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
-    if (!context.isPrerendered) response.headers.set('Cache-Control', NO_STORE);
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      if (!response.headers.has(name)) response.headers.set(name, value);   // a stricter one of its own stays
+    }
+    // screenshots (/uploads/...) are the same for everyone and set their own
+    if (!context.isPrerendered && !context.url.pathname.startsWith('/uploads/')) {
+      response.headers.set('Cache-Control', NO_STORE);
+    }
   } catch {
     // some responses' headers can't be changed: send them as they are
   }

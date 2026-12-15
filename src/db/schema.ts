@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  customType,
   date,
   integer,
   pgEnum,
@@ -158,3 +159,22 @@ export const rsvps = pgTable('rsvps', {
 });
 
 export type Rsvp = typeof rsvps.$inferSelect;
+
+/** Postgres' type for raw bytes (drizzle has no built-in one). */
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+
+/**
+ * Screenshots, kept in the database when no S3 bucket is set up (see
+ * src/lib/storage.ts). The row is made when the upload starts (data is
+ * empty until the file arrives), and the picture is served at
+ * /uploads/<id>.<extension>.
+ */
+export const screenshots = pgTable('screenshots', {
+  id: text('id').primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  type: text('type').notNull(),
+  data: bytea('data'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
