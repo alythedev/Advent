@@ -34,6 +34,9 @@ export const users = pgTable('users', {
   verificationStatus: text('verification_status'),
   yswsEligible: boolean('ysws_eligible').notNull().default(false),
   bannedAt: timestamp('banned_at', { withTimezone: true }),
+  /** asked on their first submission, then filled in for them after that
+   *  (they can change it on any submission) */
+  githubUsername: text('github_username'),
   ...timestamps,
 });
 
@@ -68,6 +71,10 @@ export const missions = pgTable('missions', {
   /** the guide, in Markdown. Each "# Heading" starts a section (its own
    *  page in the guide), each "## Heading" a part inside that section */
   guide: text('guide').notNull().default(''),
+  /** a CAD mission: the submit form asks for a Printables link instead of a
+   *  GitHub repo and playable link (time still comes from Hackatime, where
+   *  Lapse shows up as a project) */
+  cad: boolean('cad').notNull().default(false),
   /** unpublished missions never open, even on their date */
   published: boolean('published').notNull().default(false),
   ...timestamps,
@@ -91,8 +98,10 @@ export const submissions = pgTable(
     day: integer('day')
       .notNull()
       .references(() => missions.day),
+    /** the GitHub repo, or the Printables page (CAD missions) */
     codeUrl: text('code_url').notNull(),
-    demoUrl: text('demo_url').notNull(),
+    /** the playable link (none for CAD missions) */
+    demoUrl: text('demo_url'),
     screenshotUrl: text('screenshot_url').notNull(),
     description: text('description').notNull(),
     hackatimeProjects: text('hackatime_projects')
@@ -101,6 +110,8 @@ export const submissions = pgTable(
       .default(sql`'{}'::text[]`),
     /** coding time in those projects inside the mission's window, at submit time */
     hackatimeSeconds: integer('hackatime_seconds').notNull(),
+    /** "How did you find today's guide?" (optional) */
+    guideFeedback: text('guide_feedback'),
     /** the mission's 24 hours (midnight to midnight ET) */
     windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
     windowEnd: timestamp('window_end', { withTimezone: true }).notNull(),

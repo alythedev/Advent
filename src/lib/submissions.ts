@@ -1,7 +1,7 @@
 // Submitting a day's mission: checks everything, saves it, sends it to Ari.
 import { HACKATIME_MIN_MINUTES } from 'astro:env/server';
 import { and, eq } from 'drizzle-orm';
-import { db, submissions, type Mission, type Submission, type User } from '../db';
+import { db, submissions, users, type Mission, type Submission, type User } from '../db';
 import { sendToAri } from './ari';
 import { formatDuration, HackatimeError, listProjects, secondsBetween } from './hackatime';
 import { missionWindow, windowState } from './schedule';
@@ -19,7 +19,7 @@ export async function findSubmission(userId: string, day: number): Promise<Submi
 /** Whether this person may send this mission now, and if not, why. */
 export function canSubmit(user: User, mission: Mission, existing: Submission | null): string | null {
   if (user.bannedAt) return "Your account can't submit missions. Ask in #advent if you think that's a mistake.";
-  if (!user.slackId) return 'Your Hack Club account has no Slack ID linked, which Hackatime needs.';
+  if (!user.slackId) return 'Your Hack Club account has no Slack ID linked, which submissions need.';
   if (!mission.published) return 'This mission is closed.';
   if (existing && existing.status !== 'changes') return "You've already sent this mission.";
   // after "changes", it can be sent again even once the day is over:
@@ -40,7 +40,44 @@ function httpUrl(value: FormDataEntryValue | null): string | null {
   }
 }
 
+function text(form: FormData, name: string, max = 200): string {
+  return String(form.get(name) ?? '').trim().slice(0, max);
+}
+
+/** "github.com/owner/repo" from a link to the repo, or null if it isn't one */
+function githubRepo(url: string): { owner: string; repo: string } | null {
+  const u = new URL(url);
+  if (u.hostname !== 'github.com' && u.hostname !== 'www.github.com') return null;
+  const [owner, repo] = u.pathname.split('/').filter(Boolean);
+  return owner && repo ? { owner, repo: repo.replace(/\.git$/, '') } : null;
+}
+
+/** Whether the GitHub repo has a README. Asks GitHub; if GitHub doesn't
+ *  answer (or limits us), it lets it through rather than blocking someone. */
+async function hasReadme(owner: string, repo: string): Promise<boolean> {
+  try {
+    const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/readme`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'advent.hackclub.com' },
+      signal: AbortSignal.timeout(8000),
+    });
+    return res.status !== 404;
+  } catch {
+    return true;
+  }
+}
+
 export type SubmitResult = { ok: true } | { ok: false; error: string };
+
+/** What the form asks for. CAD missions (ticked at /admin) ask for a
+ *  Printables link instead of a playable link and a GitHub repo; everything
+ *  else is the same (Lapse shows up in Hackatime as a project). */
+export function formFor(mission: Pick<Mission, 'cad'>) {
+  return {
+    playable: !mission.cad,        // a live, deployed link
+    repo: !mission.cad,            // a GitHub repo with a README (CAD: a Printables link instead)
+    github: !mission.cad,          // GitHub username required (not asked on CAD missions)
+  } as const;
+}
 
 export async function submitMission(
   user: User,
@@ -50,25 +87,48 @@ export async function submitMission(
 ): Promise<SubmitResult> {
   const blocked = canSubmit(user, mission, existing);
   if (blocked) return { ok: false, error: blocked };
+  const asks = formFor(mission);
 
   const codeUrl = httpUrl(form.get('codeUrl'));
   const demoUrl = httpUrl(form.get('demoUrl'));
   const screenshotUrl = String(form.get('screenshotUrl') ?? '');
   const description = String(form.get('description') ?? '').trim();
   const projects = [...new Set(form.getAll('hackatimeProjects').map(String).filter(Boolean))];
+  const githubUsername = asks.github ? text(form, 'githubUsername', 39).replace(/^@/, '') : '';
+  const guideFeedback = String(form.get('guideFeedback') ?? '').trim().slice(0, 2000) || null;
 
-  if (!codeUrl) return { ok: false, error: 'Add a link to your code (e.g. a GitHub repo).' };
-  if (!demoUrl) return { ok: false, error: 'Add a link where people can try your project.' };
+  // the links
+  if (asks.playable && !demoUrl) return { ok: false, error: 'Add the playable link: a live, deployed link to your project.' };
+  if (asks.repo) {
+    if (!codeUrl) return { ok: false, error: 'Add a link to your GitHub repo.' };
+    const repo = githubRepo(codeUrl);
+    if (!repo) return { ok: false, error: 'The code link has to be a GitHub repo (github.com/you/project).' };
+    if (!(await hasReadme(repo.owner, repo.repo))) return { ok: false, error: 'Your GitHub repo needs a README.' };
+  } else {
+    if (!codeUrl || !/(^|\.)printables\.com$/.test(new URL(codeUrl).hostname)) {
+      return { ok: false, error: 'Add the link to your design on Printables (printables.com/model/...).' };
+    }
+  }
+
   if (!isOurScreenshot(screenshotUrl, user.id)) return { ok: false, error: 'Upload a screenshot of your project.' };
   if (description.length < 20) return { ok: false, error: 'Tell us a bit more about what you made (20 characters or more).' };
   if (description.length > 2000) return { ok: false, error: 'Keep the description under 2000 characters.' };
+
+  // time: Hackatime (Lapse recordings show up there as projects too)
   if (!projects.length) return { ok: false, error: 'Pick the Hackatime project(s) you worked in.' };
+
+  // their GitHub username
+  if (githubUsername && !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(githubUsername)) {
+    return { ok: false, error: "That doesn't look like a GitHub username." };
+  }
+  if (asks.github && !githubUsername) return { ok: false, error: 'Add your GitHub username.' };
 
   const window = existing
     ? { start: existing.windowStart, end: existing.windowEnd }
     : missionWindow(mission.date);
   const now = new Date();
-  let seconds: number;
+  // the Hackatime check: those projects are theirs, with enough time today
+  let seconds = 0;
   try {
     const known = new Set(await listProjects(user.slackId!));
     if (projects.some((p) => !known.has(p))) return { ok: false, error: "One of those isn't one of your Hackatime projects." };
@@ -84,13 +144,19 @@ export async function submitMission(
     };
   }
 
+  // remember their GitHub username for next time
+  if (githubUsername && githubUsername !== user.githubUsername) {
+    await db.update(users).set({ githubUsername }).where(eq(users.id, user.id));
+  }
+
   const fields = {
     codeUrl,
-    demoUrl,
+    demoUrl: asks.playable ? demoUrl : null,
     screenshotUrl,
     description,
     hackatimeProjects: projects,
     hackatimeSeconds: seconds,
+    guideFeedback,
     status: 'in_review' as const,
     ariError: null,
     reviewNote: null,

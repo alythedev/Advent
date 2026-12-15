@@ -32,6 +32,8 @@ if (Astro.request.method === 'POST') {
       expertText: text('expertText'),
       requirements: text('requirements'),
       guide: text('guide'),
+      // a CAD mission: the submit form asks for a Printables link instead of a repo
+      cad: form.get('cad') === 'on',
       published: form.get('published') === 'on',
     };
     Object.assign(mission, changes);
@@ -46,6 +48,10 @@ if (Astro.request.method === 'POST') {
   <form class="stack" method="post">
     <label>Date <span class="muted">(opens at midnight ET, for 24 hours)</span>
       <input type="date" name="date" value={mission.date} required>
+    </label>
+    <label class="inline">
+      <input type="checkbox" name="cad" checked={mission.cad}>
+      CAD mission <span class="muted">(people send a Printables link instead of a GitHub repo and playable link)</span>
     </label>
 
     <h2>Overview</h2>

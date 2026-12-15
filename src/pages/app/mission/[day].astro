@@ -6,12 +6,14 @@
 //   - the guide's sections: one per "# Heading" in the guide's Markdown,
 //     with its "## Headings" listed under it on the left
 // Everything here is written by the organisers at /admin/missions.
+// In narrow windows (like half the screen) the navigation on the left
+// becomes a bar across the top with a dropdown: see platform.css.
 import { eq } from 'drizzle-orm';
 import Platform from '../../../layouts/Platform.astro';
 import { db, missions } from '../../../db';
 import { guideSections, renderGuide } from '../../../lib/missions';
 import { missionWindow, windowState } from '../../../lib/schedule';
-import { findSubmission } from '../../../lib/submissions';
+import { canSubmit, findSubmission } from '../../../lib/submissions';
 
 export const prerender = false;
 
@@ -30,6 +32,12 @@ if (!Astro.locals.isAdmin && !submission && (!mission.published || state === 'up
 }
 
 const sections = guideSections(mission.guide);
+
+// the Submit buttons go to the submit page while you can send your project,
+// and once you have (to see how the review is going); otherwise they're
+// greyed out
+const submitOpen = !canSubmit(user, mission, submission) || !!submission;
+const submitHref = `/app/mission/${day}/submit`;
 
 // next to the day: "Shipped!" once you've sent your project; otherwise a
 // countdown to when shipping closes (or opens, for admins looking early),
@@ -53,23 +61,20 @@ const authorPhoto = mission.authorSlackId.trim() ? `https://cachet.dunkirk.sh/us
 
   <!-- ===== LEFT: back to the calendar + this mission's navigation ===== -->
   <Fragment slot="left">
-    <a class="mission-back" href="/app/" aria-label="Back to the calendar" title="Back to the calendar" data-cover>
-      <!-- an arrow pointing left, and a little calendar -->
-      <svg viewBox="0 0 64 30" aria-hidden="true">
-        <path d="M14 4L3 15L14 26" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-        <rect x="28" y="5" width="32" height="23" rx="3" fill="none" stroke="currentColor" stroke-width="3"/>
-        <path d="M28 12H60" stroke="currentColor" stroke-width="3"/>
-        <path d="M36 2V8M52 2V8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-        <rect x="34" y="16" width="5" height="4" fill="currentColor"/><rect x="42" y="16" width="5" height="4" fill="currentColor"/><rect x="50" y="16" width="5" height="4" fill="currentColor"/>
-        <rect x="34" y="22" width="5" height="3" fill="currentColor"/><rect x="42" y="22" width="5" height="3" fill="currentColor"/>
-      </svg>
-    </a>
+    <a class="mission-back" href="/app/" data-cover>&lt; Back to Calendar</a>
+
+    <!-- narrow windows (like half the screen): the navigation folds into a
+         dropdown, opened with this button (it shows the section you're on).
+         Hidden on bigger windows. -->
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="mission-nav">
+      <span class="nav-toggle-label">Overview</span>
+    </button>
 
     <!-- class "current" = the page (and part) you're on. The parts of a
          section only show while you're in that section. -->
-    <nav class="mission-nav">
+    <nav class="mission-nav" id="mission-nav">
       <div class="nav-section current">
-        <a href="#overview" data-go="0"><span class="nav-num">•</span><span class="nav-name">Overview</span></a>
+        <a href="#overview" data-go="0"><span class="nav-num"><span class="nav-dot"></span></span><span class="nav-name">Overview</span></a>
       </div>
       {sections.map((section, i) => (
         <div class="nav-section">
@@ -129,8 +134,11 @@ const authorPhoto = mission.authorSlackId.trim() ? `https://cachet.dunkirk.sh/us
         </div>
         <div class="mission-actions">
           {sections.length > 0 && <a class="mission-button" href="#guide-1" data-go="1">Start the Guide -&gt;</a>}
-          <!-- the submit page isn't made yet -->
-          <span class="mission-button outline" aria-disabled="true" title="Coming soon">Submit</span>
+          {submitOpen ? (
+            <a class="mission-button outline" href={submitHref} data-cover>{submission ? 'Your project' : 'Submit'}</a>
+          ) : (
+            <span class="mission-button outline" aria-disabled="true">Submit</span>
+          )}
         </div>
       </div>
     </div>
@@ -138,7 +146,18 @@ const authorPhoto = mission.authorSlackId.trim() ? `https://cachet.dunkirk.sh/us
     <!-- the guide: one page per section -->
     {sections.map((section, i) => (
       <div class="mission-page" data-page={i + 1} hidden>
-        <article class="guide-card guide" set:html={section.html} />
+        <!-- the paper (zigzag top and bottom, faint outline: see platform.css) -->
+        <div class="guide-paper">
+          <article class="guide-card guide">
+            <Fragment set:html={section.html} />
+            {/* the end of the guide: send your project */}
+            {i + 1 === sections.length && submitOpen && (
+              <div class="guide-submit">
+                <a class="mission-button" href={submitHref} data-cover>{submission ? 'See your project' : 'Submit your project!'}</a>
+              </div>
+            )}
+          </article>
+        </div>
         <div class="guide-buttons">
           <a class="mission-button outline" href={i === 0 ? '#overview' : `#guide-${i}`} data-go={i}>
             &lt;- {i === 0 ? 'Overview' : sections[i - 1].title}
@@ -161,6 +180,14 @@ const authorPhoto = mission.authorSlackId.trim() ? `https://cachet.dunkirk.sh/us
   let ticker: ReturnType<typeof setInterval> | undefined;
   window.addEventListener('scroll', () => onScroll?.(), { passive: true });
 
+  // the dropdown (narrow windows): clicking anywhere else closes it
+  document.addEventListener('click', (e) => {
+    const target = e.target as Element;
+    if (target.closest('.mission-nav, .nav-toggle')) return;
+    document.querySelector('.mission-nav.open')?.classList.remove('open');
+    document.querySelector('.nav-toggle')?.setAttribute('aria-expanded', 'false');
+  });
+
   document.addEventListener('astro:page-load', () => {
     onScroll = null;
     clearInterval(ticker);
@@ -169,7 +196,17 @@ const authorPhoto = mission.authorSlackId.trim() ? `https://cachet.dunkirk.sh/us
 
     const pages = [...document.querySelectorAll<HTMLElement>('.mission-page')];
     const navSections = [...document.querySelectorAll<HTMLElement>('.nav-section')];
+    const nav = document.querySelector<HTMLElement>('.mission-nav')!;
+    const toggle = document.querySelector<HTMLButtonElement>('.nav-toggle')!;
+    const toggleLabel = toggle.querySelector('span')!;
     let current = 0;
+
+    // narrow windows: the dropdown
+    function openNav(open: boolean) {
+      nav.classList.toggle('open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+    }
+    toggle.addEventListener('click', () => openNav(!nav.classList.contains('open')));
 
     // the part of the section you're reading: the last "## Heading" that has
     // scrolled up past near the top of the screen (or the first one)
@@ -188,6 +225,9 @@ const authorPhoto = mission.authorSlackId.trim() ? `https://cachet.dunkirk.sh/us
       current = n;
       pages.forEach((page, i) => (page.hidden = i !== n));
       navSections.forEach((s, i) => s.classList.toggle('current', i === n));
+      // the dropdown button shows where you are: "Overview", or "2 Sketching the Snowflake"
+      const name = navSections[n]?.querySelector('.nav-name')?.textContent ?? '';
+      toggleLabel.textContent = n ? `${n}  ${name}` : name;
       // remember it in the address, so reloading stays on this page
       history.replaceState(history.state, '', n ? `#guide-${n}` : '#overview');
       window.scrollTo({ top: 0 });
@@ -197,6 +237,7 @@ const authorPhoto = mission.authorSlackId.trim() ? `https://cachet.dunkirk.sh/us
     document.querySelectorAll<HTMLElement>('[data-go]').forEach((link) => {
       link.addEventListener('click', (e) => {
         e.preventDefault();
+        openNav(false);
         show(Number(link.dataset.go));
       });
     });
@@ -205,6 +246,7 @@ const authorPhoto = mission.authorSlackId.trim() ? `https://cachet.dunkirk.sh/us
     document.querySelectorAll<HTMLElement>('[data-part]').forEach((link) => {
       link.addEventListener('click', (e) => {
         e.preventDefault();
+        openNav(false);
         document.getElementById(link.dataset.part!)?.scrollIntoView({ behavior: 'smooth' });
       });
     });

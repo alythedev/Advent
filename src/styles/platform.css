@@ -754,15 +754,16 @@ button.profile-logout {
 }
 
 /* =====================================================
-   Small screens (900px wide or less, or short landscape phones)
-   The calendar page rearranges itself into one column (Anson's phone
-   layout, at the bottom of this file). Mission pages aren't made for
-   phones yet, so they show a "needs a bigger screen" message instead
-   (change 900px here and in the phone layout to move that point).
+   Small screens
+   The calendar page rearranges itself into one column at 900px wide or
+   less (Anson's phone layout, at the bottom of this file). Mission pages
+   have a narrow layout down to 500px (further down); below that, on
+   phones, they show a "needs a bigger screen" message instead (change
+   500px here and further down to move that point).
    ===================================================== */
 .small-screen { display: none; }
 
-@media (max-width: 900px) {
+@media (max-width: 500px) {
   body.platform-mission { --base: 1px; }
   .platform-mission .dash { display: none; }
 
@@ -814,8 +815,18 @@ button.profile-logout {
    left scrolls up with the page and then stays at the top, and the music
    player + you stay in the bottom right corner.
    ===================================================== */
+/* mission pages: always keep room for the scrollbar, so nothing moves
+   sideways when you go from the short overview to a long guide page */
+html:has(body.platform-mission) { scrollbar-gutter: stable; }
+
 body.platform-mission {
-  --base: min(1px, calc(100vw / 1490));   /* only fits the width: the page scrolls */
+  --base: min(1px, calc(90vw / 1490));   /* only fits the width: the page scrolls */
+  /* the calendar's size unit, for the music player + you in the corner */
+  --corner-base: min(
+    1px,
+    calc((100vh - var(--edge-height) - 70px) / 650),
+    calc(100vw / 1490)
+  );
   height: auto;
   min-height: 100vh;
   overflow: visible;
@@ -826,31 +837,20 @@ body.platform-mission {
     #e8d9c4;
 }
 
-/* the garland of sweets along the top, the same size as on the front page
-   (drawn 10% wider than the page, with the extra trimmed off both sides).
-   Its picture has empty space above and below: the negative margin hides
-   the top of it */
-.mission-garland {
-  height: 7.3vw;            /* how much of it shows */
-  overflow: hidden;
-  pointer-events: none;
-}
-.mission-garland img {
-  display: block;
-  width: 110%;
-  max-width: none;
-  height: auto;
-  margin-left: -5%;
-  margin-top: -14.7%;       /* bigger = garland higher up */
-}
-
 /* the middle column is centred on the page; the left column sits in the
    space to its left, and the right column floats in the corner */
 .platform-mission .dash {
-  grid-template-columns: 1fr minmax(0, calc(855 * var(--u))) 1fr;
+  /* the guide is up to 855 wide, but always leaves room on both sides for
+     the music player + you (275.5 = their width + gap from the edge),
+     plus a 24 gap. minmax(0, ...) = long names in the navigation can't
+     push it sideways (they end in ".." instead) */
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(0, min(calc(855 * var(--u)), calc(100% - 2 * (275.5 * var(--corner-base) + 24 * var(--u)))))
+    minmax(0, 1fr);
   gap: 0;
   align-content: start;
-  padding: calc(14 * var(--u)) 0 calc(60 * var(--u));
+  padding: calc(32 * var(--u)) 0 calc(60 * var(--u));   /* 32 = the same as the navigation's gap from the top once it's pinned, so it never moves */
 }
 
 .platform-mission .dash-center { padding: 0; }
@@ -861,7 +861,8 @@ body.platform-mission {
   top: calc(32 * var(--u));          /* ...then stays this far from the top */
   align-self: start;
   justify-self: start;
-  width: calc(310 * var(--u));
+  /* never closer than 24 to the guide (long names end in ".." instead) */
+  width: min(calc(310 * var(--u)), calc(100% - calc(24 * var(--u))));
   padding-left: calc(50 * var(--u));
   box-sizing: border-box;
   gap: 0;
@@ -872,11 +873,7 @@ body.platform-mission {
      and the music player don't move or change size between the pages.
      --base is the calendar's (fits the height too), and top / bottom /
      right are the calendar's spacing round its columns */
-  --base: min(
-    1px,
-    calc((100vh - var(--edge-height) - 70px) / 650),
-    calc(100vw / 1490)
-  );
+  --base: var(--corner-base);
   --u: calc(var(--base) * 1.1);
   position: fixed;
   z-index: 5;
@@ -904,71 +901,93 @@ body.platform-mission {
 
 /* ----- left: back to the calendar ----- */
 .mission-back {
-  display: flex;
+  display: inline-flex;
+  align-self: flex-start;    /* only as wide as its text + padding */
   align-items: center;
-  justify-content: center;
-  width: calc(96 * var(--u));
-  height: calc(53 * var(--u));
-  background: #c83f34;
+  height: calc(43 * var(--u));
+  padding: 0 calc(13 * var(--u));
+  /* red diagonal stripes and a dark red border, like Start the Guide */
+  background: repeating-linear-gradient(
+    45deg,
+    #c83f34 0 calc(10 * var(--u)),
+    #d04b40 calc(10 * var(--u)) calc(20 * var(--u))   /* 20 = one stripe of each colour */
+  );
+  border: calc(3 * var(--u)) solid #a10d15;
+  border-radius: 8px;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(22 * var(--u));
+  font-weight: 700;
   color: #fbeedd;
-  transition: scale 0.15s ease;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: box-shadow 0.15s ease;
 }
-.mission-back:hover { scale: 1.05; }
-.mission-back svg { height: calc(28 * var(--u)); width: auto; }
+
+/* hovering it: a faint light over it, like Start the Guide (raise 0.12 for brighter) */
+.mission-back:hover { box-shadow: inset 0 0 0 999px rgba(255, 245, 230, 0.12); }
 
 /* ----- left: the navigation ----- */
 .mission-nav {
   display: flex;
   flex-direction: column;
-  gap: calc(4 * var(--u));
-  margin-top: calc(36 * var(--u));
+  gap: calc(5 * var(--u));           /* space between the sections */
+  margin: calc(30 * var(--u)) 0 0 calc(19 * var(--u));   /* 30 = below the button, 19 = in from its left edge */
 }
 
 .mission-nav a {
   display: flex;
   align-items: baseline;
-  gap: calc(9 * var(--u));
+  gap: calc(10 * var(--u));
   font-family: 'Tarif', Georgia, serif;
   font-size: calc(18 * var(--u));
-  font-weight: 700;
-  color: #d08f89;                    /* not the page you're on: lighter */
+  font-weight: 400;
+  line-height: 1.3;
+  color: #d4867f;                    /* not the page you're on: lighter */
   text-decoration: none;
 }
 .mission-nav a:hover,
 .mission-nav .current > a,
 .nav-parts a.current { color: #c83f34; }   /* the page / part you're on */
 
-.nav-num {
+.nav-num {                           /* the section numbers */
   flex: none;
-  width: calc(14 * var(--u));
+  width: calc(16 * var(--u));
   font-family: 'Tropikal', 'Tarif', Georgia, serif;
-  font-size: calc(27 * var(--u));
+  font-size: calc(24 * var(--u));
+  font-weight: 700;
   line-height: 1;
   text-align: center;
 }
-.nav-section:first-child .nav-num { font-size: calc(19 * var(--u)); }   /* the dot */
+.nav-dot {                           /* Overview's round dot */
+  display: inline-block;
+  width: calc(8 * var(--u));
+  height: calc(8 * var(--u));
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: calc(2 * var(--u));
+}
 
 .nav-name,
 .nav-parts a {
   min-width: 0;
-  white-space: nowrap;               /* long names end in "..." */
+  white-space: nowrap;               /* long names end in ".." */
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* a section's parts, only while you're in it */
+/* a section's parts, only while you're in it: a thin line on their left */
 .nav-parts {
   display: none;
-  margin: calc(4 * var(--u)) 0 calc(6 * var(--u)) calc(23 * var(--u));
-  padding: 0 0 0 calc(14 * var(--u));
-  border-left: calc(2 * var(--u)) solid #d39f9b;
+  margin: calc(6 * var(--u)) 0 calc(2 * var(--u)) calc(23 * var(--u));
+  padding: calc(2 * var(--u)) 0 calc(2 * var(--u)) calc(14 * var(--u));
+  border-left: calc(2 * var(--u)) solid #dea7a1;
   list-style: none;
 }
 .nav-section.current .nav-parts { display: block; }
+.nav-parts li + li { margin-top: calc(4 * var(--u)); }
 .nav-parts a {
   display: block;
-  font-size: calc(17 * var(--u));
-  line-height: 1.65;
+  font-size: calc(18 * var(--u));    /* same size as the sections */
 }
 
 /* ----- middle: buttons used on these pages ----- */
@@ -1006,13 +1025,20 @@ body.platform-mission {
   margin-top: calc(16 * var(--u));
 }
 
-.mission-day {           /* the "Day 1" tab */
-  padding: calc(4 * var(--u)) calc(15 * var(--u)) calc(2 * var(--u));
-  background: #c83f34;
-  border-radius: 4px 4px 0 0;
+.mission-day {           /* the "Day 1" tab: red stripes and a dark red border, like Start the Guide */
+  padding: calc(6 * var(--u)) calc(20 * var(--u)) calc(3 * var(--u));
+  background: repeating-linear-gradient(
+    45deg,
+    #c83f34 0 calc(10 * var(--u)),
+    #d04b40 calc(10 * var(--u)) calc(20 * var(--u))   /* 20 = one stripe of each colour */
+  );
+  border: calc(3 * var(--u)) solid #a10d15;
+  border-bottom: 0;                  /* open at the bottom: it sits on the white card */
+  border-radius: 8px 8px 0 0;
   font-family: 'Tropikal', 'Tarif', Georgia, serif;
-  font-size: calc(30 * var(--u));
+  font-size: max(28px, calc(38 * var(--u)));   /* was 30 */
   font-weight: 700;
+  line-height: 1.1;
   color: #fbeedd;
 }
 
@@ -1033,9 +1059,10 @@ body.platform-mission {
   color: #9c7656;
 }
 
-.mission-card {          /* the white card */
+.mission-card {          /* the white card, with a faint outline (the guide paper's colour) */
   padding: calc(26 * var(--u)) calc(22 * var(--u)) calc(14 * var(--u));
   background: #fffdfd;
+  border: 3px solid #d9bdb0;
   border-radius: 8px;
   color: #c83f34;
 }
@@ -1050,13 +1077,16 @@ body.platform-mission {
 .mission-card h1 {
   margin: 0 0 calc(10 * var(--u));
   font-family: 'Tropikal', 'Tarif', Georgia, serif;
-  font-size: calc(33 * var(--u));
+  font-size: max(28px, calc(35 * var(--u)));   /* the same size as a guide page's title */
   line-height: 1.1;
 }
 
+/* the text on the overview: the same size and colour as the guide's text
+   (dark brown, 18, never smaller than 16px) */
 .mission-description {
   max-width: calc(600 * var(--u));
-  font-size: calc(16 * var(--u));
+  color: #4a2c2a;
+  font-size: max(16px, calc(18 * var(--u)));
   font-weight: 500;
   line-height: 1.65;
 }
@@ -1078,8 +1108,8 @@ body.platform-mission {
   margin: calc(10 * var(--u)) 0 0;
   padding-top: calc(10 * var(--u));
   border-top: calc(3 * var(--u)) dotted #e8dcde;
-  font-size: calc(16 * var(--u));
-  font-weight: 700;
+  font-size: max(16px, calc(18 * var(--u)));
+  font-weight: 500;                  /* not bold */
 }
 .mission-author img {
   width: calc(26 * var(--u));
@@ -1099,39 +1129,45 @@ body.platform-mission {
 .mission-row h2 {
   margin: 0 0 calc(4 * var(--u));
   font-family: 'Tropikal', 'Tarif', Georgia, serif;
-  font-size: calc(25 * var(--u));
+  font-size: max(22px, calc(27 * var(--u)));   /* the same size as the guide's headings */
   font-weight: 700;
   line-height: 1.15;
 }
 
-.mission-expert {        /* green box */
+.mission-expert {        /* green box, with diagonal stripes and a darker border */
   padding: calc(18 * var(--u)) calc(26 * var(--u));
-  background: #587547;
+  background: repeating-linear-gradient(
+    45deg,
+    #587547 0 calc(10 * var(--u)),
+    #5f7d4e calc(10 * var(--u)) calc(20 * var(--u))   /* 20 = one stripe of each colour */
+  );
+  border: calc(3 * var(--u)) solid #3f5832;
   border-radius: 8px;
-  color: #eef3ea;
+  color: #fffaf2;                    /* the heading: the same colour as the text under it */
 }
+
 .mission-expert p {
   margin: 0;
-  font-size: calc(15 * var(--u));
-  font-style: italic;
-  font-weight: 500;
-  line-height: 1.7;
+  color: #fffaf2;                    /* a bit brighter than before, for contrast on the green */
+  font-size: max(16px, calc(18 * var(--u)));   /* the guide's text size */
+  font-weight: 500;                  /* not italic any more: easier to read */
+  line-height: 1.6;
 }
-.mission-expert a { color: #eef3ea; }
+.mission-expert a { color: #fffaf2; }
 
 .mission-reqs {          /* dashed green box */
-  padding: calc(12 * var(--u)) calc(10 * var(--u));
+  padding: calc(12 * var(--u)) calc(14 * var(--u));
   border: calc(2 * var(--u)) dashed #587547;
   border-radius: 8px;
   color: #587547;
 }
 .mission-reqs ul {
   margin: 0;
-  padding-left: calc(30 * var(--u));
-  font-size: calc(15 * var(--u));
-  font-style: italic;
-  font-weight: 500;
-  line-height: 1.7;
+  padding-left: calc(24 * var(--u));
+  color: #587547;                    /* the list: the same green as the "Requirements:" heading */
+  font-size: max(16px, calc(18 * var(--u)));   /* the guide's text size */
+  font-weight: 500;                  /* not italic any more */
+  line-height: 1.6;
 }
 
 .mission-actions {
@@ -1139,33 +1175,81 @@ body.platform-mission {
   flex-direction: column;
   gap: calc(13 * var(--u));
 }
-.mission-actions .mission-button:first-child { flex: 1; }          /* Start the Guide: the big one */
+.mission-actions .mission-button:first-child { flex: 1; }
+/* Start the Guide: the big one */
 .mission-actions .mission-button.outline { height: calc(45 * var(--u)); box-sizing: border-box; }
 
+/* Start the Guide: red diagonal stripes and a dark red border. Hovering it
+   doesn't grow it: it lights up a little, like an open door on the calendar */
+.mission-actions .mission-button:first-child {
+  background: repeating-linear-gradient(
+    45deg,
+    #c83f34 0 calc(10 * var(--u)),
+    #d04b40 calc(10 * var(--u)) calc(20 * var(--u))   /* 20 = one stripe of each colour */
+  );
+  border: calc(3 * var(--u)) solid #a10d15;
+  border-radius: 8px;   /* same as the expert and requirements boxes */
+  transition: box-shadow 0.15s ease;
+}
+
+.mission-actions .mission-button:first-child:hover {
+  scale: none;
+  box-shadow: inset 0 0 0 999px rgba(255, 245, 230, 0.12);   /* a faint light over it: raise 0.12 for brighter */
+}
+
+/* Submit: a wavy underline on hover instead of growing */
+.mission-actions .mission-button.outline:hover,
+.guide-submit .mission-button:hover { scale: none; text-decoration: underline; }
+
 /* ----- middle: a section of the guide ----- */
+/* the paper: a white card with a faint outline down its sides, and a row
+   of small zigzag teeth (with the same outline) along its top and bottom.
+   The teeth are little pictures repeated along the edge, so the page stays
+   light to draw, even zoomed right in. Outline colour: #d9bdb0 (in the
+   side borders and in both tooth pictures, as %23d9bdb0). */
 .guide-card {
+  --tooth: calc(50 * var(--u));      /* tooth width (its height is half): smaller = smaller teeth */
+  position: relative;
   min-height: calc(500 * var(--u));
   box-sizing: border-box;
-  padding: calc(18 * var(--u)) calc(22 * var(--u)) calc(30 * var(--u));
+  margin: calc(var(--tooth) / 2) 0;  /* room above and below for the teeth */
+  padding: calc(30 * var(--u)) calc(40 * var(--u)) calc(30 * var(--u));   /* 40 = in from the sides: shorter lines are easier to read */
   background: #fffdfd;
-  border-radius: 8px;
-  color: #c83f34;
-  font-size: calc(16 * var(--u));
+  border-left: 3px solid #d9bdb0;
+  border-right: 3px solid #d9bdb0;
+  color: #4a2c2a;                    /* the text: dark brown (headings and links stay red) */
+  /* 18, but never smaller than 16px, so it stays readable in a small window
+     (like half the screen, next to Onshape) */
+  font-size: max(16px, calc(18 * var(--u)));
   font-weight: 500;
   line-height: 1.65;
 }
-
+.guide-card::before,
+.guide-card::after {
+  content: "";
+  position: absolute;
+  left: -1px;                        /* over the side borders, so they join up */
+  right: -3px;
+  height: calc(var(--tooth) / 2 + 1px);
+  background-size: var(--tooth) 100%;
+  background-repeat: round;          /* whole teeth only: they stretch a tiny bit to fit */
+  pointer-events: none;
+}
+.guide-card::before { bottom: 100%; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 11' preserveAspectRatio='none'%3E%3Cpolygon points='0,11.5 10,1.6 20,11.5' fill='%23fffdfd'/%3E%3Cpolyline points='0,11 10,1.6 20,11' fill='none' stroke='%23d9bdb0' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); }   /* top teeth */
+.guide-card::after  { top: 100%;    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 11' preserveAspectRatio='none'%3E%3Cpolygon points='0,-0.5 10,9.4 20,-0.5' fill='%23fffdfd'/%3E%3Cpolyline points='0,0 10,9.4 20,0' fill='none' stroke='%23d9bdb0' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); }   /* bottom teeth */
 .guide h1,
 .guide h2,
 .guide h3 {
   font-family: 'Tropikal', 'Tarif', Georgia, serif;
   font-weight: 700;
   line-height: 1.15;
+  color: #c83f34;
 }
-.guide h1 { margin: 0 0 calc(6 * var(--u)); font-size: calc(35 * var(--u)); }
+/* headings: never smaller than the px sizes either (same reason as the text) */
+.guide h1 { margin: 0 0 calc(6 * var(--u)); font-size: max(28px, calc(35 * var(--u))); }
 .guide h2 {
   margin: calc(14 * var(--u)) 0 calc(4 * var(--u));
-  font-size: calc(27 * var(--u));
+  font-size: max(22px, calc(27 * var(--u)));
   scroll-margin-top: calc(24 * var(--u));   /* room above it when you jump to it */
 }
 .guide h2 ~ h2 {          /* a dotted line between the parts */
@@ -1173,7 +1257,7 @@ body.platform-mission {
   padding-top: calc(20 * var(--u));
   border-top: calc(3 * var(--u)) dotted #e8dcde;
 }
-.guide h3 { margin: calc(12 * var(--u)) 0 calc(2 * var(--u)); font-size: calc(21 * var(--u)); }
+.guide h3 { margin: calc(12 * var(--u)) 0 calc(2 * var(--u)); font-size: max(18px, calc(21 * var(--u))); }
 .guide p { margin: 0 0 calc(14 * var(--u)); }
 .guide a { color: #c83f34; }
 .guide img {
@@ -1213,17 +1297,224 @@ body.platform-mission {
 .guide-buttons {
   display: flex;
   justify-content: space-between;
-  gap: calc(20 * var(--u));
-  margin-top: calc(16 * var(--u));
+  gap: calc(30 * var(--u));
+  margin-top: calc(38 * var(--u));
+  padding: 0 calc(5 * var(--u));   /* the small gap left of the left button and right of the right one */
 }
-.guide-buttons .mission-button { height: calc(55 * var(--u)); box-sizing: border-box; min-width: calc(196 * var(--u)); }
+.guide-buttons .mission-button { height: calc(50 * var(--u)); box-sizing: border-box; min-width: calc(196 * var(--u)); }
 .guide-buttons .mission-button:last-child:not(:first-child) { margin-left: auto; }
 .guide-buttons .mission-button { overflow: hidden; text-overflow: ellipsis; }
+/* hovering them: a wavy underline instead of growing */
+.guide-buttons .mission-button:hover { scale: none; text-decoration: underline; }
 
-/* phones: the "bigger screen" message, under the garland */
-@media (max-width: 900px) {
-  .platform-mission .small-screen { margin: 90px auto 40px; }
+/* the next-section button (the red one): red stripes and a dark red border,
+   and it lights up a little on hover, like Start the Guide */
+.guide-buttons .mission-button:not(.outline) {
+  background: repeating-linear-gradient(
+    45deg,
+    #c83f34 0 calc(10 * var(--u)),
+    #d04b40 calc(10 * var(--u)) calc(20 * var(--u))   /* 20 = one stripe of each colour */
+  );
+  border: calc(3 * var(--u)) solid #a10d15;
+  border-radius: 8px;
+  transition: box-shadow 0.15s ease;
 }
+.guide-buttons .mission-button:not(.outline):hover {
+  text-decoration: none;
+  box-shadow: inset 0 0 0 999px rgba(255, 245, 230, 0.12);   /* a faint light over it: raise 0.12 for brighter */
+}
+
+/* the submit button at the very end of the guide, on the paper */
+.guide-submit {
+  display: flex;
+  justify-content: center;
+  margin-top: calc(28 * var(--u));
+  padding-top: calc(24 * var(--u));
+  border-top: calc(3 * var(--u)) dotted #e8dcde;   /* a dotted line above it, like between the parts */
+}
+.guide-submit .mission-button { height: calc(68 * var(--u)); padding: 0 calc(44 * var(--u)); font-size: max(22px, calc(27 * var(--u))); }   /* 68 tall (was 55), text 27 (was 22) */
+
+/* phones: the "bigger screen" message (room above for the snowman peeking over) */
+@media (max-width: 500px) {
+  .platform-mission .small-screen { margin: 90px auto 40px; }
+  .platform-mission .corner-toggle { display: none; }
+}
+
+/* the dropdown button and the round corner button: only in narrow windows (below) */
+.nav-toggle,
+.corner-toggle { display: none; }
+
+/* =====================================================
+   Mission pages in narrow windows (1100px wide or less: like half the
+   screen, next to Onshape). Nothing shrinks any more: everything is its
+   real size, and
+   - the guide takes the whole width (up to 855px)
+   - "< Back to Calendar" and the navigation become a bar across the top,
+     which stays there as you scroll; the navigation is a dropdown
+   - you and the music player fold into a round button in the corner
+   (change 1100px to move that point; under 501px it's the phone message)
+   ===================================================== */
+@media (min-width: 501px) and (max-width: 1100px) {
+  body.platform-mission { --base: 1px; --corner-base: 1px; }
+
+  .platform-mission .dash {
+    display: block;
+    padding: 0 0 100px;              /* 100 = room at the bottom for the round button */
+  }
+
+  /* the bar across the top */
+  .platform-mission .dash-left {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    width: auto;
+    justify-self: stretch;           /* the whole width (the wide layout says "start") */
+    padding: 12px 20px;
+    background: #e8d9c4;
+    border-bottom: 2px solid #dcc7aa;
+  }
+  .platform-mission .mission-back { align-self: center; flex: none; }
+
+  /* the dropdown button: dashed, shows the section you're on */
+  .nav-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    height: 43px;
+    box-sizing: border-box;
+    padding: 0 14px;
+    background: none;
+    border: 2px dashed #c83f34;
+    border-radius: 8px;
+    font-family: 'Tropikal', 'Tarif', Georgia, serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: #c83f34;
+    cursor: pointer;
+  }
+  .nav-toggle span {
+    min-width: 0;
+    white-space: pre;                /* keeps the space after the number */
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .nav-toggle::after {               /* the little arrow */
+    content: "";
+    flex: none;
+    border: 6px solid transparent;
+    border-top: 8px solid #c83f34;
+    border-bottom: 0;
+    transition: rotate 0.15s ease;
+  }
+  .nav-toggle[aria-expanded="true"]::after { rotate: 180deg; }
+  .nav-toggle:hover span { text-decoration: underline; }
+
+  /* the navigation: a white panel under the bar, while it's open */
+  .platform-mission .mission-nav {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 20px;
+    width: min(360px, calc(100vw - 40px));
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 16px 18px;
+    background: #fffdfd;
+    border: 3px solid #d9bdb0;
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(74, 44, 42, 0.18);
+  }
+  .platform-mission .mission-nav.open { display: flex; }
+
+  /* the guide (and the overview) in the middle, the whole width */
+  .platform-mission .dash-center {
+    max-width: 855px;
+    margin: 0 auto;
+    padding: 5px 20px 0;             /* 5 = gap between the bar on top and the paper's teeth */
+  }
+  .guide h2 { scroll-margin-top: 90px; }   /* room for the bar when you jump to a part */
+
+  /* the overview's row: expert box and requirements side by side, the
+     buttons under them */
+  .platform-mission .mission-row { grid-template-columns: 1fr 1fr; }
+  .platform-mission .mission-actions { grid-column: 1 / -1; flex-direction: row; }
+  .platform-mission .mission-actions .mission-button { flex: 1; height: 52px; box-sizing: border-box; }
+
+  /* the round button in the corner: your photo, with a music note */
+  .corner-toggle {
+    display: block;
+    position: fixed;
+    z-index: 7;
+    right: 16px;
+    bottom: 16px;
+    width: 60px;
+    height: 60px;
+    padding: 0;
+    background: #e8dcde;
+    border: 3px solid #c83f34;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(74, 44, 42, 0.25);
+    transition: box-shadow 0.15s ease;
+  }
+  .corner-toggle:hover { box-shadow: 0 4px 12px rgba(74, 44, 42, 0.25), inset 0 0 0 999px rgba(255, 245, 230, 0.15); }
+  .corner-toggle img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .corner-note {                     /* the red badge with the note */
+    position: absolute;
+    right: -6px;
+    top: -6px;
+    width: 24px;
+    height: 24px;
+    background: #c83f34;
+    border: 2px solid #fbeedd;
+    border-radius: 50%;
+    font-size: 14px;
+    line-height: 21px;
+    text-align: center;
+    color: #fbeedd;
+  }
+
+  /* you and the music player: above the round button, while it's open.
+     Hidden with visibility (not display: none), so the music keeps playing */
+  .platform-mission .dash-right {
+    --u: 1px;
+    top: auto;
+    bottom: 92px;                    /* just above the round button */
+    right: 16px;
+    width: 250px;
+    visibility: hidden;
+    opacity: 0;
+    translate: 0 10px;
+    transition: opacity 0.15s ease, translate 0.15s ease, visibility 0s linear 0.15s;
+  }
+  .corner-open .dash-right {
+    visibility: visible;
+    opacity: 1;
+    translate: 0 0;
+    transition: opacity 0.15s ease, translate 0.15s ease;
+  }
+  .platform-mission .dash-right .menu,
+  .platform-mission .dash-right .events { display: none; }
+}
+
+/* very narrow (under 700px): the overview's boxes one under the other */
+@media (max-width: 700px) {
+  .platform-mission .mission-row { grid-template-columns: 1fr; }
+  .platform-mission .mission-actions { grid-column: auto; }
+  .platform-mission .mission-top { flex-direction: column-reverse; align-items: flex-start; gap: 16px; }
+}
+
 
 /* =====================================================
    Phones: the calendar page in one column (by Anson). The page scrolls,
@@ -1294,3 +1585,177 @@ body.platform-mission {
   body.platform:not(.platform-mission) .profile-name { top: 21px; }
   body.platform:not(.platform-mission) .profile-logout { min-height: 44px; bottom: 14px; }
 }
+
+/* ===== the submit page (/app/mission/3/submit) =====
+   The same paper as the guide, with the form on it. */
+.mission-button[aria-disabled="true"] { opacity: 0.5; }   /* Submit, once shipping is closed */
+
+.submit-card { min-height: 0; color: #c83f34; }   /* the submit page keeps its red text */
+
+/* no teeth along the top of the paper here (the Day tab sits on it): a
+   plain top edge with the same faint outline instead. The bottom keeps its teeth */
+.submit-card::before { display: none; }
+.submit-card {
+  margin-top: 0;
+  border-top: 3px solid #d9bdb0;
+}
+.submit-card h1 {
+  margin: 0 0 calc(8 * var(--u));
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(35 * var(--u));
+  line-height: 1.15;
+}
+.submit-card a { color: #c83f34; }
+.submit-mission { margin: 0 0 calc(18 * var(--u)); font-size: calc(18 * var(--u)); font-weight: 500; color: #9c7656; }   /* "By filling this form...", under the title */
+.submit-mission strong { font-weight: 700; color: #c83f34; }   /* the mission's name and the deadline: bold and red */
+
+.submit-intro { margin: 0 0 calc(20 * var(--u)); color: #9c7656; }
+.submit-intro strong { color: #c83f34; }
+.submit-note { margin: calc(10 * var(--u)) 0; color: #9c7656; }
+
+.submit-error {                      /* "Add a link to your code", etc. */
+  margin: 0 0 calc(20 * var(--u));
+  padding: calc(10 * var(--u)) calc(14 * var(--u));
+  background: #fbe3e0;
+  border-left: calc(4 * var(--u)) solid #c83f34;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+/* each question: its name, then the box */
+.submit-field {
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+  margin: 0 0 calc(22 * var(--u));
+  padding: 0;
+  border: 0;
+}
+.submit-field > span,
+.submit-field legend {
+  padding: 0;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(22 * var(--u));
+  font-weight: 700;
+  line-height: 1.2;
+}
+.submit-field legend { margin-bottom: calc(6 * var(--u)); }
+
+.req { color: #e2a8a3; }             /* the * after required questions */
+.submit-field input[type="url"],
+.submit-field input[type="text"],
+.submit-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: calc(10 * var(--u)) calc(14 * var(--u));
+  background: #fff8f6;
+  border: calc(2 * var(--u)) solid #ecc9c4;
+  border-radius: 4px;
+  font: inherit;
+  color: #c83f34;
+  outline: none;
+}
+.submit-field textarea { resize: vertical; line-height: 1.5; }
+.submit-field input::placeholder,
+.submit-field textarea::placeholder { color: #dcaaa4; }
+.submit-field input[type="url"]:focus,
+.submit-field input[type="text"]:focus,
+.submit-field textarea:focus { border-color: #c83f34; background: #fffdfd; }
+
+/* Hackatime projects: tags you click to pick (red = picked) */
+.submit-projects { display: flex; flex-wrap: wrap; gap: calc(8 * var(--u)); }
+.submit-projects input { position: absolute; opacity: 0; pointer-events: none; }
+.submit-projects span {
+  display: block;
+  padding: calc(5 * var(--u)) calc(14 * var(--u));
+  border: calc(2 * var(--u)) dashed #c83f34;
+  border-radius: 6px;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+}
+.submit-projects span:hover { background: #fbe9e6; }
+.submit-projects input:checked + span { background: #c83f34; border-style: solid; color: #fbeedd; }
+.submit-projects input:focus-visible + span { outline: calc(2 * var(--u)) solid #c83f34; outline-offset: calc(2 * var(--u)); }
+
+/* the screenshot box: dashed, click to pick; shows the picture once uploaded */
+.submit-drop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(160 * var(--u));
+  padding: calc(14 * var(--u));
+  background: #fff8f6;
+  border: calc(2 * var(--u)) dashed #dea7a1;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: center;
+}
+.submit-drop:hover { border-color: #c83f34; }
+.submit-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.submit-drop img { display: none; max-width: 100%; max-height: calc(320 * var(--u)); border-radius: 4px; }
+.submit-drop.has-image img { display: block; }
+.submit-drop.has-image .submit-drop-text { display: none; }
+.submit-drop-text { color: #b98a80; font-weight: 700; }
+.upload-status { font-size: calc(14 * var(--u)); font-weight: 700; color: #9c7656; }
+
+.submit-end {                         /* the Ship it! button, under a dotted line */
+  display: flex;
+  justify-content: center;
+  margin-top: calc(28 * var(--u));
+  padding-top: calc(24 * var(--u));
+  border-top: calc(3 * var(--u)) dotted #e8dcde;
+}
+.submit-end .mission-button { height: calc(68 * var(--u)); padding: 0 calc(44 * var(--u)); font-size: max(22px, calc(27 * var(--u))); cursor: pointer; }   /* the same size as "Submit your project" at the end of the guide */
+.submit-end .mission-button:disabled { opacity: 0.5; cursor: wait; }
+
+/* "Ship it!" here, and "Submit your project" at the end of the guide: red
+   stripes and a dark red border, and they light up a little on hover, like
+   Start the Guide */
+.submit-end .mission-button,
+.guide-submit .mission-button {
+  background: repeating-linear-gradient(
+    45deg,
+    #c83f34 0 calc(10 * var(--u)),
+    #d04b40 calc(10 * var(--u)) calc(20 * var(--u))   /* 20 = one stripe of each colour */
+  );
+  border: calc(3 * var(--u)) solid #a10d15;
+  border-radius: 8px;
+  color: #fbeedd;                    /* cream text (the guide's links are red, and this is one) */
+  transition: box-shadow 0.15s ease;
+}
+.submit-end .mission-button:hover,
+.guide-submit .mission-button:hover {
+  scale: none;
+  text-decoration: none;
+  box-shadow: inset 0 0 0 999px rgba(255, 245, 230, 0.12);   /* a faint light over it: raise 0.12 for brighter */
+}
+
+/* after sending: how the review is going (colour per status) */
+.submit-status {
+  margin: calc(10 * var(--u)) 0 calc(22 * var(--u));
+  padding: calc(16 * var(--u)) calc(20 * var(--u));
+  background: #fbe9e6;
+  border-left: calc(5 * var(--u)) solid #c83f34;
+  border-radius: 4px;
+}
+.submit-status.status-approved { background: #e6f2e2; border-left-color: #3f8a3a; }
+.submit-status.status-changes  { background: #fdf0dc; border-left-color: #d98a1c; }
+.submit-status.status-rejected { background: #efe8e6; border-left-color: #9c7656; }
+.submit-status h2 {
+  margin: 0 0 calc(4 * var(--u));
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(27 * var(--u));
+}
+.submit-status p { margin: 0; }
+.submit-status blockquote {
+  margin: calc(12 * var(--u)) 0 0;
+  padding: calc(8 * var(--u)) calc(14 * var(--u));
+  background: #fffdfd;
+  border-radius: 4px;
+  font-style: italic;
+}
+.submit-sent { display: flex; gap: calc(20 * var(--u)); align-items: flex-start; margin-top: calc(14 * var(--u)); }
+.submit-sent img { width: calc(180 * var(--u)); border-radius: 4px; }
+.submit-sent ul { margin: 0; padding-left: calc(20 * var(--u)); }

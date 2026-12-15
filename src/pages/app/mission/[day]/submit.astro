@@ -1,0 +1,280 @@
+---
+// Sending your project for one day's mission, at
+// advent.hackclub.com/app/mission/3/submit (from the Submit buttons on the
+// mission page). Once it's sent, this page shows how the review is going.
+// The checks, saving and sending to Ari are all in src/lib/submissions.ts.
+import { HACKATIME_MIN_MINUTES } from 'astro:env/server';
+import { eq } from 'drizzle-orm';
+import Platform from '../../../../layouts/Platform.astro';
+import { db, missions } from '../../../../db';
+import { formatDuration, HackatimeError, listProjects } from '../../../../lib/hackatime';
+import { missionWindow, windowState } from '../../../../lib/schedule';
+import { canSubmit, findSubmission, formFor, submitMission } from '../../../../lib/submissions';
+
+export const prerender = false;
+
+const user = Astro.locals.user!;
+const day = Number(Astro.params.day);
+const [mission] = Number.isInteger(day) ? await db.select().from(missions).where(eq(missions.day, day)).limit(1) : [];
+if (!mission) return Astro.redirect('/app/');
+
+const window = missionWindow(mission.date);
+const state = windowState(window);
+const submission = await findSubmission(user.id, day);
+// same rule as the mission page: hidden until it opens (admins can always look)
+if (!Astro.locals.isAdmin && !submission && (!mission.published || state === 'upcoming')) {
+  return Astro.redirect('/app/');
+}
+
+let error: string | null = null;
+let posted: FormData | null = null;   // what was just sent, if it was
+if (Astro.request.method === 'POST') {
+  posted = await Astro.request.formData();
+  const result = await submitMission(user, mission, submission, posted);
+  // after sending, load the page again so refreshing doesn't send it twice
+  if (result.ok) return Astro.redirect(`/app/mission/${day}/submit`, 303);
+  error = result.error;
+}
+
+// why you can't send it (closed, already sent...), or null if you can
+const blocked = canSubmit(user, mission, submission);
+// what this mission's form asks for (CAD missions are ticked at /admin)
+const asks = formFor(mission);
+let projects: string[] = [];
+if (!blocked) {
+  try {
+    projects = await listProjects(user.slackId!);
+  } catch (e) {
+    if (!(e instanceof HackatimeError)) throw e;
+    error ??= e.message;
+  }
+}
+
+// what's filled in: what you just typed if it didn't go through, or what
+// you sent before (when sending it again after "changes"). Your GitHub
+// username is remembered from your last submission.
+const was = (name: string, before: string | null | undefined) => String(posted?.get(name) ?? before ?? '');
+const fill = {
+  codeUrl: was('codeUrl', submission?.codeUrl),
+  demoUrl: was('demoUrl', submission?.demoUrl),
+  description: was('description', submission?.description),
+  screenshotUrl: was('screenshotUrl', submission?.screenshotUrl),
+  projects: posted ? posted.getAll('hackatimeProjects').map(String) : (submission?.hackatimeProjects ?? []),
+  githubUsername: was('githubUsername', user.githubUsername),
+  guideFeedback: was('guideFeedback', submission?.guideFeedback),
+};
+
+const statusText = {
+  in_review: { title: 'Shipped!', text: 'A reviewer will look at it soon.' },
+  changes: { title: 'Changes asked for', text: 'The reviewer asked for some changes. Fix them and send it again below.' },
+  approved: { title: 'Approved!', text: 'That door counts towards your prizes.' },
+  rejected: { title: 'Not approved', text: "This one wasn't approved." },
+} as const;
+
+// "Monday 14 December, 23:59" in your own time
+let closesAt: string;
+try {
+  closesAt = window.end.toLocaleString('en-GB', {
+    timeZone: user.timezone, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
+  });
+} catch {
+  closesAt = window.end.toUTCString();
+}
+
+// next to the day, like on the mission page
+const countdown = !submission && state === 'open' ? window.end.toISOString() : null;
+---
+<Platform title={`Day ${day}: Submit`} mission>
+
+  <Fragment slot="left">
+    <a class="mission-back" href={`/app/mission/${day}/`} data-cover>&lt; Back to Mission</a>
+  </Fragment>
+
+  <div class="mission">
+    <div class="mission-head">
+      <span class="mission-day">Day {day}</span>
+      {countdown ? (
+        <span class="mission-time" data-until={countdown}>Submissions close in <span>--:--:--</span></span>
+      ) : (
+        <span class="mission-time">{submission ? 'Shipped!' : 'Shipping closed'}</span>
+      )}
+    </div>
+
+    <div class="guide-paper">
+      <article class="guide-card submit-card">
+        <h1>{submission && submission.status !== 'changes' ? 'Your project' : 'Submit your project!'}</h1>
+        <p class="submit-mission">
+          {submission && submission.status !== 'changes'
+            ? <Fragment>Day {day} of Advent: <strong>"{mission.title}"</strong></Fragment>
+            : <Fragment>By filling this form, you're submitting a project to Day {day} of Advent: <strong>"{mission.title}"</strong>. Submissions are open until <strong>{closesAt} your time</strong>.</Fragment>}
+        </p>
+
+        <!-- once you've sent it: how the review is going -->
+        {submission && (
+          <section class={`submit-status status-${submission.status}`}>
+            <h2>{statusText[submission.status].title}</h2>
+            <p>{statusText[submission.status].text}</p>
+            {submission.reviewNote && <blockquote>{submission.reviewNote}</blockquote>}
+            <div class="submit-sent">
+              <img src={submission.screenshotUrl} alt="Your screenshot">
+              <ul>
+                <li><a href={submission.codeUrl} target="_blank" rel="noopener">{asks.repo ? 'Your code' : 'Your design'}</a></li>
+                {submission.demoUrl && <li><a href={submission.demoUrl} target="_blank" rel="noopener">Try it</a></li>}
+                <li>{formatDuration(submission.hackatimeSeconds)} on Hackatime</li>
+              </ul>
+            </div>
+          </section>
+        )}
+
+        {/* how much time you need (only while you can still send it) */}
+        {!blocked && (
+          <p class="submit-intro">To submit, you need at least {HACKATIME_MIN_MINUTES} minutes on Hackatime today.</p>
+        )}
+
+
+        {/* the form (or why you can't send it) */}
+        {blocked ? (
+          !submission && <p class="submit-note">{blocked}</p>
+        ) : (
+          <form class="submit-form" method="post">
+            {error && <p class="submit-error" role="alert">{error}</p>}
+
+            {/* the links: CAD missions ask for a Printables link instead */}
+            {asks.playable && (
+              <label class="submit-field">
+                <span>Playable URL (this must be a live, deployed link to the website) <span class="req">*</span></span>
+                <input name="demoUrl" type="url" required placeholder="https://you.github.io/project" value={fill.demoUrl}>
+              </label>
+            )}
+            {asks.repo ? (
+              <label class="submit-field">
+                <span>Code URL (a GitHub repo, with a README) <span class="req">*</span></span>
+                <input name="codeUrl" type="url" required placeholder="https://github.com/you/project" value={fill.codeUrl}>
+              </label>
+            ) : (
+              <label class="submit-field">
+                <span>Printables URL (your design, uploaded to Printables) <span class="req">*</span></span>
+                <input name="codeUrl" type="url" required placeholder="https://www.printables.com/model/..." value={fill.codeUrl}>
+              </label>
+            )}
+
+            <label class="submit-field">
+              <span>Description <span class="req">*</span></span>
+              <textarea name="description" required minlength="20" maxlength="2000" rows="5" placeholder="tell us about what you made! what did you learn, what was tricky?">{fill.description}</textarea>
+            </label>
+
+            <div class="submit-field">
+              <span>Screenshot <span class="req">*</span></span>
+              {/* class "has-image" = one is uploaded, shown inside the box */}
+              <label class:list={['submit-drop', { 'has-image': fill.screenshotUrl }]}>
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-screenshot required={!fill.screenshotUrl}>
+                <img src={fill.screenshotUrl || undefined} alt="">
+                <span class="submit-drop-text">Click to add a picture (PNG, JPEG, WebP or GIF, up to 8 MB)</span>
+              </label>
+              <input type="hidden" name="screenshotUrl" value={fill.screenshotUrl}>
+              <span class="upload-status" aria-live="polite"></span>
+            </div>
+
+            {/* the time: Hackatime (Lapse recordings show up there too) */}
+            <fieldset class="submit-field">
+              <legend>Hackatime Project Name(s) <span class="req">*</span></legend>
+              {projects.length ? (
+                <div class="submit-projects">
+                  {projects.map((p) => (
+                    <label>
+                      <input type="checkbox" name="hackatimeProjects" value={p} checked={fill.projects.includes(p)}>
+                      <span>{p}</span>
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <p class="submit-note">No Hackatime projects yet: set up <a href="https://hackatime.hackclub.com" target="_blank" rel="noopener">Hackatime</a> and start coding!</p>
+              )}
+            </fieldset>
+
+            {/* your GitHub username: remembered for next time (not asked on CAD missions) */}
+            {asks.github && (
+              <label class="submit-field">
+                <span>GitHub Username <span class="req">*</span></span>
+                <input name="githubUsername" type="text" required autocomplete="username" placeholder="your-github-name" value={fill.githubUsername}>
+              </label>
+            )}
+
+            <label class="submit-field">
+              <span>How did you find today's guide?</span>
+              <textarea name="guideFeedback" maxlength="2000" rows="2" placeholder="was it gg friggin ez? do you wish it went into more detail? was it easy to follow?">{fill.guideFeedback}</textarea>
+            </label>
+
+            <div class="submit-end">
+              <button class="mission-button" type="submit">{submission ? 'Send it again ->' : 'Submit!'}</button>
+            </div>
+          </form>
+        )}
+      </article>
+    </div>
+  </div>
+</Platform>
+
+<script>
+  // The screenshot: as soon as one is picked, upload it straight to storage,
+  // show it in the box, and put its address in the hidden field the form
+  // sends. Also the countdown next to the day.
+  // (astro:page-load = every time this page is shown)
+  let ticker: ReturnType<typeof setInterval> | undefined;
+
+  document.addEventListener('astro:page-load', () => {
+    clearInterval(ticker);
+
+    const form = document.querySelector<HTMLFormElement>('.submit-form');
+    const file = form?.querySelector<HTMLInputElement>('[data-screenshot]');
+    const drop = form?.querySelector<HTMLElement>('.submit-drop');
+    const preview = drop?.querySelector('img');
+    const hidden = form?.querySelector<HTMLInputElement>('[name="screenshotUrl"]');
+    const status = form?.querySelector<HTMLElement>('.upload-status');
+    const button = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
+
+    file?.addEventListener('change', async () => {
+      const picked = file.files?.[0];
+      if (!picked || !hidden || !status || !button || !drop || !preview) return;
+      button.disabled = true;
+      status.textContent = 'Uploading…';
+      try {
+        const res = await fetch('/api/uploads', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: picked.type, size: picked.size }),
+        });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.error);
+        const put = await fetch(body.uploadUrl, { method: 'PUT', headers: { 'Content-Type': picked.type }, body: picked });
+        if (!put.ok) throw new Error("The upload didn't work. Try again.");
+        hidden.value = body.publicUrl;
+        preview.src = URL.createObjectURL(picked);
+        drop.classList.add('has-image');
+        status.textContent = 'Uploaded!';
+      } catch (e) {
+        hidden.value = '';
+        file.value = '';
+        drop.classList.remove('has-image');
+        status.textContent = e instanceof Error ? e.message : "The upload didn't work.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    // the countdown: hours:minutes:seconds until it closes
+    const time = document.querySelector<HTMLElement>('.mission-time[data-until]');
+    if (time) {
+      const until = new Date(time.dataset.until!).getTime();
+      const digits = time.querySelector('span')!;
+      const tick = () => {
+        const left = Math.max(0, Math.floor((until - Date.now()) / 1000));
+        const pad = (n: number) => String(n).padStart(2, '0');
+        digits.textContent = `${pad(Math.floor(left / 3600))}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}`;
+        if (!left) clearInterval(ticker);
+      };
+      tick();
+      ticker = setInterval(tick, 1000);
+    }
+  });
+</script>

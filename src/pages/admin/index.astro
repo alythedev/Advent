@@ -88,14 +88,15 @@ const rows = await db
 
   <h2>Submissions ({rows.length})</h2>
   <table>
-    <thead><tr><th>Day</th><th>Who</th><th>Links</th><th>Hackatime</th><th>Status</th><th>Ari</th></tr></thead>
+    <thead><tr><th>Day</th><th>Who</th><th>Links</th><th>Hackatime</th><th>Guide feedback</th><th>Status</th><th>Ari</th></tr></thead>
     <tbody>
       {rows.map(({ s, u }) => (
         <tr>
           <td>{s.day}</td>
           <td>{u.name ?? u.email}<br><span class="muted">{u.slackId} · {u.timezone}</span></td>
-          <td><a href={s.codeUrl} target="_blank" rel="noopener">code</a> · <a href={s.demoUrl} target="_blank" rel="noopener">demo</a> · <a href={s.screenshotUrl} target="_blank" rel="noopener">screenshot</a></td>
+          <td><a href={s.codeUrl} target="_blank" rel="noopener">code</a>{s.demoUrl && <Fragment> · <a href={s.demoUrl} target="_blank" rel="noopener">demo</a></Fragment>} · <a href={s.screenshotUrl} target="_blank" rel="noopener">screenshot</a></td>
           <td>{formatDuration(s.hackatimeSeconds)}<br><span class="muted">{s.hackatimeProjects.join(', ')}</span></td>
+          <td>{s.guideFeedback ?? <span class="muted">-</span>}</td>
           <td>{s.status}</td>
           <td>
             {s.ariId ? <span class="muted">{s.ariId}</span> : (

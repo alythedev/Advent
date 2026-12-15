@@ -4,9 +4,10 @@
 // (menu, community events, signed-in user). Each page puts its own
 // content in the middle, where <slot /> is.
 //
-// Mission pages (mission={true}) look different: the garland along the top,
+// Mission pages (mission={true}) look different: no strip along the top,
 // a beige background, the page scrolls, the page's own navigation on the
 // left (slot="left"), and just the music player + you in the bottom right.
+// In narrow windows those fold into a round button in the corner.
 import '../styles/style.css';
 import '../styles/platform.css';
 import { and, count, eq } from 'drizzle-orm';
@@ -72,11 +73,8 @@ const menu = [
 </head>
 <body class:list={['platform', { 'platform-mission': mission }]}>
 
-  <!-- mission pages: the garland of sweets along the top.
-       Other pages: the blue striped strip, torn at the bottom -->
-  {mission ? (
-    <div class="mission-garland" aria-hidden="true"><img src="/assets/divider-2400.webp" alt=""></div>
-  ) : (
+  <!-- the blue striped strip, torn at the bottom (not on mission pages) -->
+  {!mission && (
     <div class="torn torn-bottom">
       <section class="top-strip"></section>
       <div class="torn-line bottom" aria-hidden="true"></div>
@@ -206,6 +204,16 @@ const menu = [
 
   </main>
 
+  <!-- mission pages in narrow windows: you and the music player fold into
+       this round button in the corner; clicking it opens them above it.
+       Hidden on bigger windows (see platform.css). -->
+  {mission && (
+    <button class="corner-toggle" type="button" aria-label="Music and your profile" aria-expanded="false">
+      <img src={user.avatar} alt="">
+      <span class="corner-note" aria-hidden="true">&#9835;</span>
+    </button>
+  )}
+
   <!-- the page transition: links with data-cover (like a door's mission
        link) pull this blue torn strip down over the whole screen. The next
        page starts with its own strip already covering it, which then lifts
@@ -218,6 +226,21 @@ const menu = [
   <!-- the music player's code. Runs once: the player stays as you move between pages -->
   <script>
     import '../scripts/player';
+  </script>
+
+  <!-- the round corner button's code (runs once): opens and closes the
+       music player + you; clicking anywhere else closes them -->
+  <script>
+    document.addEventListener('click', (event) => {
+      const target = event.target as Element;
+      const button = document.querySelector('.corner-toggle');
+      if (!button) return;
+      const open = target.closest('.corner-toggle')
+        ? !document.body.classList.contains('corner-open')
+        : target.closest('.profile-wrap') ? true : false;
+      document.body.classList.toggle('corner-open', open);
+      button.setAttribute('aria-expanded', String(open));
+    });
   </script>
 
   <!-- the page transition's code (runs once) -->

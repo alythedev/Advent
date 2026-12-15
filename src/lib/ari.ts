@@ -42,6 +42,11 @@ export async function sendToAri(submissionId: string, opts: { resend?: boolean }
 
   try {
     if (!u.email || !u.slackId) throw new Error('This account has no email or Slack ID from Hack Club Auth.');
+    // CAD missions go on Ari's hardware track, where there's no playable link
+    // and the "repo" is the Printables page; the rest on its software track
+    const track = m.cad
+      ? { track: 'hardware' as const }
+      : { track: 'software' as const, demo_url: s.demoUrl ?? s.codeUrl };
     const result = await ari().ships.create({
       external_id: s.id,
       title: `Advent day ${s.day}: ${m.title}`.slice(0, 200),
@@ -52,15 +57,17 @@ export async function sendToAri(submissionId: string, opts: { resend?: boolean }
         slack_id: u.slackId,
         program_minutes: Math.round(s.hackatimeSeconds / 60),
       },
+      ...track,
       repo_url: s.codeUrl,
-      demo_url: s.demoUrl,
       thumbnail_url: s.screenshotUrl,
       hackatime_projects: s.hackatimeProjects,
-      evidence: ['commits'],
+      ...(m.cad ? {} : { evidence: ['commits'] as const }),
       shipped_at: s.submittedAt,
       meta: {
         advent_day: s.day,
         mission_title: m.title,
+        cad_mission: m.cad,
+        github_username: u.githubUsername,
         window_start: s.windowStart.toISOString(),
         window_end: s.windowEnd.toISOString(),
         time_zone: u.timezone,
