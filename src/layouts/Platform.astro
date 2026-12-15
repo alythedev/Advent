@@ -163,7 +163,8 @@ const menu = [
       <!-- mission pages: the music player sits just above you -->
       {mission && <Player playlist={playlist} />}
       <div class="profile">
-        <p class="profile-name">{user.name}</p>
+        <!-- --name-length lets the CSS shrink long names to fit -->
+        <p class="profile-name" style={`--name-length: ${[...user.name].length}`}>{user.name}</p>
         <img class="profile-pic" src={user.avatar} alt="">
         <svg class="profile-hat" viewBox="52 20 378 292" aria-hidden="true">
           <!-- red outline round the part of the hat that sticks out above the

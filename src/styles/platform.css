@@ -603,6 +603,7 @@ body.platform {
    ===================================================== */
 .profile {
   position: relative;
+  container-type: inline-size;   /* so the name can size itself to the card (cqw) */
   height: calc(79 * var(--u));
   background: repeating-linear-gradient(
     45deg,
@@ -618,17 +619,25 @@ body.platform {
 .profile-name {
   position: absolute;
   left: calc(40 * var(--u));
-  max-width: calc(100% - calc(74 * var(--u)));   /* 74 = 40 (left) + 34 (gap before the card's right edge) */
+  max-width: calc(100% - calc(52 * var(--u)));   /* 52 = 40 (left) + 12 (gap before the card's right edge) */
   top: calc(11 * var(--u));
   height: calc(30 * var(--u));
   margin: 0;
-  padding-left: calc(43 * var(--u));   /* the part hidden behind the circle + gap before the name: bigger = name further right */
-  padding-right: calc(18 * var(--u));  /* red after the name */
+  padding-left: calc(38 * var(--u));   /* the part hidden behind the circle + gap before the name: bigger = name further right */
+  padding-right: calc(12 * var(--u));  /* red after the name */
   background: #c83f34;
   border-radius: 10px;
   text-align: left;
   font-family: 'Tropikal', 'Tarif', Georgia, serif;
-  font-size: calc(23 * var(--u));   /* name size */
+  /* name size: 23 normally; long names shrink to fit the card (down to 13,
+     then they're cut off with "..."). 100cqw = the card's width,
+     102 = everything in the band that isn't the name (40 + 12 + 38 + 12),
+     0.53 = roughly how wide a letter is for its size in this font */
+  font-size: clamp(
+    calc(13 * var(--u)),
+    calc((100cqw - calc(102 * var(--u))) / (var(--name-length, 1) * 0.53)),
+    calc(23 * var(--u))
+  );
   font-weight: 700;
   line-height: calc(30 * var(--u));
   color: #e8dcde;
