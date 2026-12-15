@@ -1604,7 +1604,7 @@ body.platform.platform-prizes { background: #27233a; }
     order: -3;
     justify-self: center;
     width: min(60vw, 230px);
-    margin-top: calc(20px - var(--edge-height));   /* up over the blue strip (20 = room above it) */
+    margin-top: calc(40px - var(--edge-height));   /* up over the blue strip (20 = room above it) */
   }
   body.platform:not(.platform-mission) .dash-center { order: -1; padding: 0; }
   body.platform:not(.platform-mission) .dash-center .calendar {
