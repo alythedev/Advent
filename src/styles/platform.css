@@ -1736,6 +1736,15 @@ body.platform.platform-prizes { background: #27233a; }
 .submit-field legend { margin-bottom: calc(6 * var(--u)); }
 
 .req { color: #e2a8a3; }             /* the * after required questions */
+/* "Did you use Onshape?": Yes shows the share link, No the file box */
+.submit-choice { display: flex; gap: calc(24 * var(--u)); }
+.submit-choice label { display: flex; align-items: center; gap: calc(8 * var(--u)); cursor: pointer; }
+.submit-choice input { width: calc(18 * var(--u)); height: calc(18 * var(--u)); accent-color: #c83f34; margin: 0; }
+.source-link,
+.source-files { display: none; flex-direction: column; gap: calc(6 * var(--u)); margin-top: calc(14 * var(--u)); }
+.submit-source:has(input[value="yes"]:checked) .source-link,
+.submit-source:has(input[value="no"]:checked) .source-files { display: flex; }
+
 .submit-field input[type="url"],
 .submit-field input[type="text"],
 .submit-field textarea {

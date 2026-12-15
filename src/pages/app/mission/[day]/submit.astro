@@ -8,7 +8,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import Platform from '../../../../layouts/Platform.astro';
 import { db, missions, modelFiles } from '../../../../db';
 import { formatDuration, HackatimeError, projectOptions, type ProjectOption } from '../../../../lib/hackatime';
-import { MAX_MODEL_FILES, MODEL_EXTENSIONS } from '../../../../lib/modelFiles';
+import { MAX_MODEL_FILES, MODEL_EXTENSIONS, SOURCE_EXTENSIONS } from '../../../../lib/modelFiles';
 import { missionWindow, windowState } from '../../../../lib/schedule';
 import { canSubmit, findSubmission, formFor, submitMission } from '../../../../lib/submissions';
 
@@ -59,6 +59,9 @@ const was = (name: string, before: string | null | undefined) => String(posted?.
 const fill = {
   codeUrl: was('codeUrl', submission?.codeUrl),
   demoUrl: was('demoUrl', submission?.demoUrl),
+  sourceUrl: was('sourceUrl', submission?.sourceUrl),
+  // did they use Onshape: what they picked, or (sent before) whether there's a share link
+  usedOnshape: was('usedOnshape', submission ? (submission.sourceUrl ? 'yes' : 'no') : ''),
   description: was('description', submission?.description),
   screenshotUrl: was('screenshotUrl', submission?.screenshotUrl),
   projects: posted ? posted.getAll('hackatimeProjects').map(String) : (submission?.hackatimeProjects ?? []),
@@ -151,6 +154,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
               <ul>
                 <li><a href={submission.codeUrl} target="_blank" rel="noopener">{asks.repo ? 'Your code' : 'Your design'}</a></li>
                 {submission.demoUrl && <li><a href={submission.demoUrl} target="_blank" rel="noopener">Try it</a></li>}
+                {submission.sourceUrl && <li><a href={submission.sourceUrl} target="_blank" rel="noopener">Your source files</a></li>}
                 {asks.models && files.length > 0 && <li>{files.length === 1 ? '1 design file' : `${files.length} design files`}: {files.map((f) => f.name).join(', ')}</li>}
                 <li>{formatDuration(submission.hackatimeSeconds)} on Hackatime</li>
               </ul>
@@ -189,10 +193,34 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                 <input name="codeUrl" type="url" required placeholder="https://www.printables.com/model/..." value={fill.codeUrl}>
               </label>
             )}
+            {/* CAD missions: the source files. Onshape: its public share link;
+                other editors: the files themselves (they upload like the design
+                files below and are sent with them). Which one shows depends on
+                the yes / no (platform.css). */}
+            {asks.source && (
+              <fieldset class="submit-field submit-source">
+                <legend>Did you use Onshape? <span class="req">*</span></legend>
+                <div class="submit-choice">
+                  <label><input type="radio" name="usedOnshape" value="yes" required checked={fill.usedOnshape === 'yes'}> Yes</label>
+                  <label><input type="radio" name="usedOnshape" value="no" checked={fill.usedOnshape === 'no'}> No</label>
+                </div>
+                <label class="source-link">
+                  <span>Onshape document link <span class="req">*</span></span>
+                  <input name="sourceUrl" type="url" placeholder="https://cad.onshape.com/documents/..." value={fill.sourceUrl}>
+                </label>
+                <div class="source-files">
+                  <span>Source file(s) from your CAD editor ({SOURCE_EXTENSIONS.join(', ')}) <span class="req">*</span></span>
+                  <file-pond data-source-files max-files="5" max-size="50MB" accept={SOURCE_EXTENSIONS.join(',')}>
+                    <input type="file" name="modelFiles" multiple>
+                  </file-pond>
+                  <span class="upload-status submit-source-status" aria-live="polite"></span>
+                </div>
+              </fieldset>
+            )}
 
             {asks.models && (
               <div class="submit-field">
-                <span>Design files: a STEP export (.step) is required, add STL, 3MF, F3D or others too if you like (up to {MAX_MODEL_FILES}, 50 MB each) <span class="req">*</span></span>
+                <span>Design file(s) (.STEP only, up to {MAX_MODEL_FILES}, 50 MB each) <span class="req">*</span></span>
                 <file-pond
                   data-model-files
                   data-files={JSON.stringify(files.map((f) => ({ id: f.id, name: f.name, size: f.size })))}
@@ -347,6 +375,45 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
     });
   }
 
+  // CAD missions' source files: "Did you use Onshape?" Yes = the share link
+  // (required), No = upload the files (a second file box, sent with the
+  // design files under "modelFiles")
+  function setUpSource(form: HTMLFormElement) {
+    const box = form.querySelector<HTMLElement>('.submit-source');
+    if (!box) return;
+    const link = box.querySelector<HTMLInputElement>('[name="sourceUrl"]')!;
+    const choice = () => box.querySelector<HTMLInputElement>('[name="usedOnshape"]:checked')?.value;
+    const update = () => { link.required = choice() === 'yes'; };
+    box.querySelectorAll('[name="usedOnshape"]').forEach((r) => r.addEventListener('change', update));
+    update();
+
+    const pond = box.querySelector<FilePondElement>('file-pond[data-source-files]')!;
+    pond.locale = { ...locale, storeError: "Couldn't upload this file. Remove it and try again." };
+    pond.extensions = [
+      [FormPostStore, { url: '/api/model-files', name: 'modelFiles', shouldStore: () => true }],
+      FileSizeValidator,
+      ListCountValidator,
+    ];
+    const status = box.querySelector<HTMLElement>('.submit-source-status');
+    pond.addEventListener('entrieschange', () => { if (status) status.textContent = ''; });
+
+    // "No": don't send the form without the files, or while they upload
+    form.addEventListener('submit', (event) => {
+      if (choice() !== 'no') return;
+      const entries = pond.currentEntries;
+      const problem = !entries.length
+        ? 'Upload your source files.'
+        : !entries.every((e) => typeof e.state?.value === 'string')
+          ? 'Wait for your files to finish uploading (or remove the ones that failed).'
+          : null;
+      if (problem) {
+        event.preventDefault();
+        if (status) status.textContent = problem;
+        box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+  }
+
   // The Hackatime picker: search by name, and add up today's time in the
   // ticked projects as you tick them
   function setUpPicker(form: HTMLFormElement) {
@@ -391,6 +458,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
 
     const form = document.querySelector<HTMLFormElement>('.submit-form');
     if (form) setUpModelFiles(form);
+    if (form) setUpSource(form);
     if (form) setUpPicker(form);
     const file = form?.querySelector<HTMLInputElement>('[data-screenshot]');
     const drop = form?.querySelector<HTMLElement>('.submit-drop');

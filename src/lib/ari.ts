@@ -71,6 +71,7 @@ export async function sendToAri(submissionId: string, opts: { resend?: boolean; 
         mission_title: m.title,
         cad_mission: m.cad,
         github_username: u.githubUsername,
+        source_url: s.sourceUrl,
         window_start: s.windowStart.toISOString(),
         window_end: s.windowEnd.toISOString(),
         time_zone: u.timezone,

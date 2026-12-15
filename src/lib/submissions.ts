@@ -4,7 +4,7 @@ import { and, eq, inArray, isNull, notInArray } from 'drizzle-orm';
 import { db, modelFiles, submissions, users, type Mission, type Submission, type User } from '../db';
 import { sendToAri } from './ari';
 import { formatDuration, HackatimeError, listProjects, secondsBetween } from './hackatime';
-import { isStepName, MAX_MODEL_FILES, pickedFiles } from './modelFiles';
+import { isSourceName, isStepName, MAX_MODEL_FILES, pickedFiles } from './modelFiles';
 import { missionWindow, windowState } from './schedule';
 import { deleteObject, isOurScreenshot } from './storage';
 
@@ -78,6 +78,7 @@ export function formFor(mission: Pick<Mission, 'cad'>) {
     repo: !mission.cad,            // a GitHub repo with a README (CAD: a Printables link instead)
     github: !mission.cad,          // GitHub username required (not asked on CAD missions)
     models: mission.cad,           // CAD files, a STEP export among them
+    source: mission.cad,           // the source files: Onshape's public share link, or (other editors) the file
   } as const;
 }
 
@@ -93,6 +94,8 @@ export async function submitMission(
 
   const codeUrl = httpUrl(form.get('codeUrl'));
   const demoUrl = httpUrl(form.get('demoUrl'));
+  const usedOnshape = String(form.get('usedOnshape') ?? '');   // "yes" / "no"
+  const sourceUrl = usedOnshape === 'yes' ? httpUrl(form.get('sourceUrl')) : null;
   const screenshotUrl = String(form.get('screenshotUrl') ?? '');
   const description = String(form.get('description') ?? '').trim();
   const projects = [...new Set(form.getAll('hackatimeProjects').map(String).filter(Boolean))];
@@ -112,6 +115,12 @@ export async function submitMission(
     }
   }
 
+  // CAD missions: the source files (Onshape: its public share link)
+  if (asks.source) {
+    if (usedOnshape !== 'yes' && usedOnshape !== 'no') return { ok: false, error: 'Tell us if you used Onshape.' };
+    if (usedOnshape === 'yes' && !sourceUrl) return { ok: false, error: 'Add your Onshape document link.' };
+  }
+
   // CAD missions: the files themselves, a STEP export among them
   const fileIds = asks.models ? [...new Set(form.getAll('modelFiles').map(String).filter(Boolean))] : [];
   if (asks.models) {
@@ -120,6 +129,10 @@ export async function submitMission(
     const files = await pickedFiles(user.id, fileIds, existing?.id ?? null);
     if (!files) return { ok: false, error: "One of those files didn't finish uploading. Remove it and add it again." };
     if (!files.some((f) => isStepName(f.name))) return { ok: false, error: 'Add a STEP export of your design (.step or .stp).' };
+    // not Onshape: the source file itself, uploaded
+    if (asks.source && usedOnshape === 'no' && !files.some((f) => isSourceName(f.name))) {
+      return { ok: false, error: 'Upload your source files (.f3d, .sldprt, .FCStd, or a .zip of them).' };
+    }
   }
 
   if (!(await isOurScreenshot(screenshotUrl, user.id))) return { ok: false, error: 'Upload a screenshot of your project.' };
@@ -164,6 +177,7 @@ export async function submitMission(
   const fields = {
     codeUrl,
     demoUrl: asks.playable ? demoUrl : null,
+    sourceUrl: asks.source ? sourceUrl : null,
     screenshotUrl,
     description,
     hackatimeProjects: projects,

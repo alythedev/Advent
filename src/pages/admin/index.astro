@@ -98,7 +98,7 @@ const rows = await db
         <tr>
           <td>{s.day}</td>
           <td>{u.name ?? u.email}<br><span class="muted">{u.slackId} · {u.timezone}</span></td>
-          <td><a href={s.codeUrl} target="_blank" rel="noopener">code</a>{s.demoUrl && <Fragment> · <a href={s.demoUrl} target="_blank" rel="noopener">demo</a></Fragment>} · <a href={s.screenshotUrl} target="_blank" rel="noopener">screenshot</a></td>
+          <td><a href={s.codeUrl} target="_blank" rel="noopener">code</a>{s.demoUrl && <Fragment> · <a href={s.demoUrl} target="_blank" rel="noopener">demo</a></Fragment>}{s.sourceUrl && <Fragment> · <a href={s.sourceUrl} target="_blank" rel="noopener">source</a></Fragment>} · <a href={s.screenshotUrl} target="_blank" rel="noopener">screenshot</a></td>
           <td>{formatDuration(s.hackatimeSeconds)}<br><span class="muted">{s.hackatimeProjects.join(', ')}</span></td>
           <td>{s.guideFeedback ?? <span class="muted">-</span>}</td>
           <td>{s.status}</td>

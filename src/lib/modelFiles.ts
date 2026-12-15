@@ -34,6 +34,13 @@ export function isStepName(name: string): boolean {
   return MODEL_EXTENSIONS[extensionOf(name)] === 'STEP';
 }
 
+/** The editor's own files (not exports): the "source files" for people who
+ *  didn't use Onshape. A ZIP counts too: it can hold any other editor's. */
+export const SOURCE_EXTENSIONS = ['.f3d', '.f3z', '.fcstd', '.sldprt', '.sldasm', '.zip'];
+export function isSourceName(name: string): boolean {
+  return SOURCE_EXTENSIONS.includes(extensionOf(name));
+}
+
 /** A name that's safe as a file in the repo: no folders, no odd characters. */
 export function cleanName(raw: string): string | null {
   const base = raw.split(/[\\/]/).pop() ?? '';
