@@ -6,6 +6,7 @@ import { startSession } from '../../lib/session';
 import { isAdmin } from '../../lib/admin';
 import { platformOpen } from '../../lib/settings';
 import { addRsvp, cleanEmail } from '../../lib/rsvps';
+import { addToAdventChannel } from '../../lib/slack';
 
 export const prerender = false;
 
@@ -25,6 +26,8 @@ export const GET: APIRoute = async ({ url, cookies, redirect }) => {
     redirectUri: new URL('/auth/callback', url).toString(),
   });
   const identity = await fetchIdentity(accessToken);
+  // everyone who signs in (or RSVPs by signing in) joins #advent
+  addToAdventChannel(identity.slack_id);
 
   // Before the platform opens only organisers get in. Anyone else is
   // RSVPed with their Hack Club email and sent back to the landing page.

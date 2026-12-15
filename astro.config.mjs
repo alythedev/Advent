@@ -39,6 +39,9 @@ export default defineConfig({
       // organisers' channel below, whose members are admins too
       SLACK_BOT_TOKEN: envField.string({ ...secret, optional: true }),
       SLACK_ADMIN_CHANNEL: envField.string({ ...secret, default: 'C0CQ4BPBS04' }),
+      // #advent: everyone who signs in or RSVPs is added to it (email RSVPs
+      // are DMed why) (the bot must be in it; empty turns this off)
+      SLACK_ADVENT_CHANNEL: envField.string({ ...secret, default: 'C0CPEUY6RQV' }),
 
       // Hackatime: coding time needed inside a mission's 24 hours to submit
       HACKATIME_URL: envField.string({ ...secret, default: 'https://hackatime.hackclub.com', url: true }),

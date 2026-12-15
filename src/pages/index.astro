@@ -11,6 +11,7 @@ import '../styles/style.css';
 import { platformOpen } from '../lib/settings';
 import { addRsvp, cleanEmail, joinedCount } from '../lib/rsvps';
 import { isAdminEmail } from '../lib/admin';
+import { addRsvpToAdventChannel } from '../lib/slack';
 import { HCA_ISSUER } from 'astro:env/server';
 
 export const prerender = false;
@@ -31,7 +32,9 @@ if (Astro.request.method === 'POST' && !open) {
     // organisers can still sign in before opening: off to Hack Club Auth
     result = { status: 'signin', url: `/auth/login?${new URLSearchParams({ email, tz })}` };
   } else {
-    await addRsvp(email, tz);
+    // a new RSVP joins #advent (and is DMed why), once per email so the
+    // form can't be used to spam someone
+    if (await addRsvp(email, tz)) addRsvpToAdventChannel(email);
     result = { status: 'thanks', url: '/?rsvp=thanks' };
   }
   if (Astro.request.headers.get('accept')?.includes('application/json')) {

@@ -27,11 +27,11 @@ Needs Node 22.23.4+, [pnpm](https://pnpm.io) and Docker (for Postgres).
 pnpm install
 cp .env.example .env      # then fill it in: astro.config.mjs describes every setting
 docker compose up -d      # Postgres on localhost:5433
-pnpm db:migrate           # create the tables
-pnpm dev                  # http://localhost:4321
+pnpm dev                  # http://localhost:4321 (applies new migrations first)
 ```
 
-Other commands: `pnpm check` (type-check), `pnpm build` then `pnpm start` (production server),
+Other commands: `pnpm check` (type-check), `pnpm build` then `pnpm start` (production server,
+which also applies new migrations as it starts), `pnpm db:migrate` (just the migrations),
 `pnpm db:generate` (a new migration after changing `src/db/schema.ts`), `pnpm db:studio`.
 
 ## How it works

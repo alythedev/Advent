@@ -11,12 +11,15 @@ export function cleanEmail(input: unknown): string | null {
   return email;
 }
 
-/** Saves an RSVP. Signing up twice is fine: the first one is kept. */
-export async function addRsvp(email: string, timezone?: string | null): Promise<void> {
-  await db
+/** Saves an RSVP. Signing up twice is fine: the first one is kept. Resolves
+ *  true if this email hadn't RSVPed before. */
+export async function addRsvp(email: string, timezone?: string | null): Promise<boolean> {
+  const added = await db
     .insert(rsvps)
     .values({ email, timezone: timezone && isValidTimeZone(timezone) ? timezone : null })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning({ email: rsvps.email });
+  return added.length > 0;
 }
 
 /** Everyone who's joined: RSVPs plus people who've signed in, each email once. */
