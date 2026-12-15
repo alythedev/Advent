@@ -24,8 +24,10 @@ function describe(error: unknown): string {
 }
 
 /** Send (or, after "changes", send again) a submission for review.
- *  The outcome is saved on the submission: ariId, or ariError. */
-export async function sendToAri(submissionId: string, opts: { resend?: boolean } = {}): Promise<void> {
+ *  The outcome is saved on the submission: ariId, or ariError.
+ *  reopen (an admin sending a rejected one again): once Ari takes it, it's
+ *  back to in_review, without the old reviewer's note. */
+export async function sendToAri(submissionId: string, opts: { resend?: boolean; reopen?: boolean } = {}): Promise<void> {
   if (!ariConfigured()) {
     await db.update(submissions).set({ ariError: 'Ari is not set up yet.' }).where(eq(submissions.id, submissionId));
     return;
@@ -42,11 +44,13 @@ export async function sendToAri(submissionId: string, opts: { resend?: boolean }
 
   try {
     if (!u.email || !u.slackId) throw new Error('This account has no email or Slack ID from Hack Club Auth.');
-    // CAD missions go on Ari's hardware track, where there's no playable link
-    // and the "repo" is the Printables page; the rest on its software track
+    // CAD missions go on Ari's hardware track. Ari auto-rejects any repo it
+    // can't git clone, and a Printables page isn't one, so the repo is the one
+    // Advent serves for the submission (src/pages/git) and the Printables page
+    // is the demo link. The rest go on its software track.
     const track = m.cad
-      ? { track: 'hardware' as const }
-      : { track: 'software' as const, demo_url: s.demoUrl ?? s.codeUrl };
+      ? { track: 'hardware' as const, repo_url: `${import.meta.env.SITE}/git/${s.id}.git`, demo_url: s.codeUrl }
+      : { track: 'software' as const, repo_url: s.codeUrl, demo_url: s.demoUrl ?? s.codeUrl };
     const result = await ari().ships.create({
       external_id: s.id,
       title: `Advent day ${s.day}: ${m.title}`.slice(0, 200),
@@ -58,7 +62,6 @@ export async function sendToAri(submissionId: string, opts: { resend?: boolean }
         program_minutes: Math.round(s.hackatimeSeconds / 60),
       },
       ...track,
-      repo_url: s.codeUrl,
       thumbnail_url: s.screenshotUrl,
       hackatime_projects: s.hackatimeProjects,
       ...(m.cad ? {} : { evidence: ['commits'] as const }),
@@ -76,7 +79,14 @@ export async function sendToAri(submissionId: string, opts: { resend?: boolean }
         ? { is_update: true, update_message: 'Sent again after the changes the reviewer asked for.' }
         : {}),
     });
-    await db.update(submissions).set({ ariId: result.id, ariError: null }).where(eq(submissions.id, s.id));
+    await db
+      .update(submissions)
+      .set({
+        ariId: result.id,
+        ariError: null,
+        ...(opts.reopen ? { status: 'in_review' as const, reviewNote: null, reviewedAt: null } : {}),
+      })
+      .where(eq(submissions.id, s.id));
   } catch (error) {
     console.error('[ari] send failed', submissionId, error);
     await db.update(submissions).set({ ariError: describe(error) }).where(eq(submissions.id, s.id));

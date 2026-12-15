@@ -15,9 +15,13 @@ export const prerender = false;
 let musicError: string | null = null;
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
-  // "Send to Ari again", for submissions Ari didn't take
+  // "Send to Ari", for submissions Ari didn't take
   const id = String(form.get('resend') ?? '');
   if (id) await sendToAri(id);
+  // "Send to Ari again", for rejected ones (such as CAD missions Ari
+  // auto-rejected before it got a repo it could clone)
+  const reship = String(form.get('reship') ?? '');
+  if (reship) await sendToAri(reship, { reopen: true });
   // open or close the platform
   if (form.has('open')) await setSetting(PLATFORM_OPEN, form.get('open') === 'true' ? 'true' : 'false');
   // the music player's playlist
@@ -99,7 +103,13 @@ const rows = await db
           <td>{s.guideFeedback ?? <span class="muted">-</span>}</td>
           <td>{s.status}</td>
           <td>
-            {s.ariId ? <span class="muted">{s.ariId}</span> : (
+            {s.ariId && s.status === 'rejected' ? (
+              <form method="post">
+                <span class="muted">{s.ariId}</span>
+                {s.ariError && <span class="error">{s.ariError}</span>}
+                <button name="reship" value={s.id}>Send to Ari again</button>
+              </form>
+            ) : s.ariId ? <span class="muted">{s.ariId}</span> : (
               <form method="post">
                 {s.ariError && <span class="error">{s.ariError}</span>}
                 <button name="resend" value={s.id}>Send to Ari</button>
