@@ -98,6 +98,8 @@ const menu = [
 
     <!-- ===== LEFT COLUMN ===== -->
     <aside class="dash-left">
+      <!-- the top-left corner: the calendar puts the Advent logo here -->
+      <slot name="corner" />
       <!-- mission pages put their own navigation here -->
       {mission && <slot name="left" />}
       {!mission && <Fragment>

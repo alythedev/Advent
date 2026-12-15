@@ -45,6 +45,10 @@ const countdown = current
     : null;
 ---
 <Platform title="Calendar" current="calendar">
+  <!-- the Advent logo, top left (the same one as the landing page's footer) -->
+  <a slot="corner" class="dash-logo" href="/">
+    <img src="/assets/advent.svg" alt="Advent" width="1013" height="716">
+  </a>
   <!-- ===== CALENDAR ===== -->
   <div class="calendar">
     <!-- the countdown, just above the calendar (kept ticking by the script below) -->

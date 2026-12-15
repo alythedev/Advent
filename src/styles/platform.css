@@ -74,6 +74,21 @@ body.platform {
   --u: calc(var(--base) * 1.1);   /* sidebars 10% bigger: change 1.1 to resize them */
 }   /* both side columns end at the same line at the bottom */
 
+/* the Advent logo in the top-left corner of the page (calendar only),
+   hanging down over the blue strip along the top like part of it */
+.dash-logo {
+  position: absolute;
+  top: calc(6 * var(--u));     /* distance from the top of the page */
+  left: calc(28 * var(--u));   /* in line with the left column */
+  z-index: 5;                  /* over the strip (the page-change cover is 100) */
+  width: calc(250 * var(--u)); /* logo size: change this, the height follows */
+  line-height: 0;
+}
+.dash-logo img {
+  width: 100%;
+  height: auto;
+}
+
 /* ----- Calendar ----- */
 .dash-center {
   position: relative;
@@ -1236,6 +1251,14 @@ body.platform-mission {
     padding: 6px;
   }
   body.platform:not(.platform-mission) .menu-bow { width: 48px; right: -10px; top: -20px; }
+  /* the logo: centred at the very top, above the menu */
+  body.platform:not(.platform-mission) .dash-logo {
+    position: static;
+    order: -3;
+    justify-self: center;
+    width: min(60vw, 230px);
+    margin-top: calc(-1 * var(--edge-height));   /* up over the blue strip */
+  }
   body.platform:not(.platform-mission) .dash-center { order: -1; padding: 0; }
   body.platform:not(.platform-mission) .dash-center .calendar {
     margin-top: 44px;
