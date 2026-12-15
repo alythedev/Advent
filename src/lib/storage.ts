@@ -1,13 +1,11 @@
-// Screenshots. Two ways to keep them:
-// - an S3-compatible bucket, when the S3_ settings are filled in: the browser
-//   uploads straight to it with a short-lived presigned URL
-// - otherwise, our own database (the "screenshots" table): the browser
-//   uploads to /api/uploads/<id> and the picture is served at
-//   /uploads/<id>.<extension>. Nothing to set up.
-// Either way the browser does the same thing: ask /api/uploads where to put
-// the file, PUT it there, then send the public URL with the form.
-import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+// Uploaded files (screenshots and CAD files) are kept in an S3-compatible
+// bucket (Cloudflare R2), set up with the S3_ settings. The bucket can be
+// private: every file is uploaded through this server and served by it.
+// - screenshots: POST /api/uploads says where to PUT it (/api/uploads/<id>),
+//   and it's served at /uploads/<id>.<extension>. Older screenshots kept in
+//   the database (before R2) are still served from there.
+// - CAD files: see src/lib/modelFiles.ts.
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import {
   S3_ACCESS_KEY_ID,
   S3_BUCKET,
@@ -16,7 +14,7 @@ import {
   S3_REGION,
   S3_SECRET_ACCESS_KEY,
 } from 'astro:env/server';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq, isNotNull, or } from 'drizzle-orm';
 import { db, screenshots } from '../db';
 import { randomToken } from './session';
 
@@ -28,10 +26,12 @@ export const IMAGE_TYPES = {
 } as const;
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8 MB
 
+export const NOT_SET_UP = "Uploads aren't set up yet. Tell the organisers in #advent.";
+
 let client: S3Client | null = null;
 
 export function storageConfigured(): boolean {
-  return Boolean(S3_ENDPOINT && S3_BUCKET && S3_ACCESS_KEY_ID && S3_SECRET_ACCESS_KEY && S3_PUBLIC_URL);
+  return Boolean(S3_ENDPOINT && S3_BUCKET && S3_ACCESS_KEY_ID && S3_SECRET_ACCESS_KEY);
 }
 
 function s3(): S3Client {
@@ -44,26 +44,39 @@ function s3(): S3Client {
   return client;
 }
 
-/** A URL the browser can PUT the image to, and where it'll be public after.
- *  origin: the address this site is being visited at (for the database way). */
-export async function startScreenshotUpload(userId: string, type: keyof typeof IMAGE_TYPES, size: number, origin: string) {
-  if (!storageConfigured()) {
-    const id = randomToken(12);
-    await db.insert(screenshots).values({ id, userId, type });
-    return { uploadUrl: `/api/uploads/${id}`, publicUrl: `${origin}/uploads/${id}.${IMAGE_TYPES[type]}` };
-  }
-  const key = `screenshots/${userId}/${randomToken(12)}.${IMAGE_TYPES[type]}`;
-  const uploadUrl = await getSignedUrl(
-    s3(),
-    new PutObjectCommand({ Bucket: S3_BUCKET, Key: key, ContentType: type, ContentLength: size }),
-    { expiresIn: 300 },
-  );
-  return { uploadUrl, publicUrl: `${S3_PUBLIC_URL!.replace(/\/$/, '')}/${key}` };
+export async function putObject(key: string, bytes: Uint8Array, type: string): Promise<void> {
+  await s3().send(new PutObjectCommand({ Bucket: S3_BUCKET, Key: key, Body: bytes, ContentType: type, ContentLength: bytes.length }));
 }
 
-/** Only accept screenshots this person uploaded (to our bucket, or our database). */
+/** The object's bytes, or null if there's no such object. */
+export async function getObject(key: string): Promise<Buffer | null> {
+  try {
+    const res = await s3().send(new GetObjectCommand({ Bucket: S3_BUCKET, Key: key }));
+    return Buffer.from(await res.Body!.transformToByteArray());
+  } catch (error) {
+    if ((error as { name?: string }).name === 'NoSuchKey') return null;
+    throw error;
+  }
+}
+
+export async function deleteObject(key: string): Promise<void> {
+  await s3().send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: key }));
+}
+
+export const screenshotKey = (id: string, type: keyof typeof IMAGE_TYPES) => `screenshots/${id}.${IMAGE_TYPES[type]}`;
+
+/** Where the browser PUTs the picture, and where it'll be public after.
+ *  origin: the address this site is being visited at. */
+export async function startScreenshotUpload(userId: string, type: keyof typeof IMAGE_TYPES, origin: string) {
+  const id = randomToken(12);
+  await db.insert(screenshots).values({ id, userId, type });
+  return { uploadUrl: `/api/uploads/${id}`, publicUrl: `${origin}/uploads/${id}.${IMAGE_TYPES[type]}` };
+}
+
+/** Only accept screenshots this person uploaded. */
 export async function isOurScreenshot(url: string, userId: string): Promise<boolean> {
-  // the database way: /uploads/<id>.<extension> on this site, uploaded by them
+  // /uploads/<id>.<extension> on this site, uploaded by them (to R2, or to
+  // the database before R2)
   const local = /^https?:\/\/[^/]+\/uploads\/([A-Za-z0-9_-]+)\.(png|jpg|webp|gif)$/.exec(url);
   if (local) {
     const host = new URL(url).hostname;
@@ -71,10 +84,17 @@ export async function isOurScreenshot(url: string, userId: string): Promise<bool
     const [row] = await db
       .select({ id: screenshots.id })
       .from(screenshots)
-      .where(and(eq(screenshots.id, local[1]), eq(screenshots.userId, userId), isNotNull(screenshots.data)))
+      .where(
+        and(
+          eq(screenshots.id, local[1]),
+          eq(screenshots.userId, userId),
+          or(isNotNull(screenshots.data), isNotNull(screenshots.storedAt)),
+        ),
+      )
       .limit(1);
     return Boolean(row);
   }
+  // a public bucket address, from when the browser uploaded straight to it
   if (!S3_PUBLIC_URL) return false;
   const base = `${S3_PUBLIC_URL.replace(/\/$/, '')}/screenshots/${userId}/`;
   // just a file name after the person's folder: no "../" or extra folders

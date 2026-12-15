@@ -12,7 +12,7 @@ export default defineConfig({
   adapter: node({ mode: 'standalone' }),
   trailingSlash: 'ignore',
 
-  // The addresses the server may believe it's being visited at. Coolify's proxy
+  // The addresses the server may believe it's being visited at. Orchard's proxy
   // passes the real one along (Host / X-Forwarded-*), but Astro only trusts it
   // if it's listed here; otherwise every request looks like it came to
   // http://localhost:4321, which breaks sign-in links and form posts.
@@ -53,7 +53,8 @@ export default defineConfig({
       ARI_SIGNING_SECRET: envField.string({ ...secret, optional: true }),
       ARI_WEBHOOK_SECRET: envField.string({ ...secret, optional: true }),
 
-      // S3-compatible bucket for screenshots (Cloudflare R2, MinIO...)
+      // S3-compatible bucket (Cloudflare R2) for every upload: screenshots and
+      // CAD files. Uploads go through this server, so it can be private.
       S3_ENDPOINT: envField.string({ ...secret, optional: true, url: true }),
       S3_REGION: envField.string({ ...secret, default: 'auto' }),
       S3_BUCKET: envField.string({ ...secret, optional: true }),

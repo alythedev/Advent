@@ -1,11 +1,12 @@
 // Submitting a day's mission: checks everything, saves it, sends it to Ari.
 import { HACKATIME_MIN_MINUTES } from 'astro:env/server';
-import { and, eq } from 'drizzle-orm';
-import { db, submissions, users, type Mission, type Submission, type User } from '../db';
+import { and, eq, inArray, isNull, notInArray } from 'drizzle-orm';
+import { db, modelFiles, submissions, users, type Mission, type Submission, type User } from '../db';
 import { sendToAri } from './ari';
 import { formatDuration, HackatimeError, listProjects, secondsBetween } from './hackatime';
+import { isStepName, MAX_MODEL_FILES, pickedFiles } from './modelFiles';
 import { missionWindow, windowState } from './schedule';
-import { isOurScreenshot } from './storage';
+import { deleteObject, isOurScreenshot } from './storage';
 
 export async function findSubmission(userId: string, day: number): Promise<Submission | null> {
   const [row] = await db
@@ -76,6 +77,7 @@ export function formFor(mission: Pick<Mission, 'cad'>) {
     playable: !mission.cad,        // a live, deployed link
     repo: !mission.cad,            // a GitHub repo with a README (CAD: a Printables link instead)
     github: !mission.cad,          // GitHub username required (not asked on CAD missions)
+    models: mission.cad,           // CAD files, a STEP export among them
   } as const;
 }
 
@@ -108,6 +110,16 @@ export async function submitMission(
     if (!codeUrl || !/(^|\.)printables\.com$/.test(new URL(codeUrl).hostname)) {
       return { ok: false, error: 'Add the link to your design on Printables (printables.com/model/...).' };
     }
+  }
+
+  // CAD missions: the files themselves, a STEP export among them
+  const fileIds = asks.models ? [...new Set(form.getAll('modelFiles').map(String).filter(Boolean))] : [];
+  if (asks.models) {
+    if (!fileIds.length) return { ok: false, error: 'Upload your design files, a STEP export (.step) among them.' };
+    if (fileIds.length > MAX_MODEL_FILES) return { ok: false, error: `Upload up to ${MAX_MODEL_FILES} files.` };
+    const files = await pickedFiles(user.id, fileIds, existing?.id ?? null);
+    if (!files) return { ok: false, error: "One of those files didn't finish uploading. Remove it and add it again." };
+    if (!files.some((f) => isStepName(f.name))) return { ok: false, error: 'Add a STEP export of your design (.step or .stp).' };
   }
 
   if (!(await isOurScreenshot(screenshotUrl, user.id))) return { ok: false, error: 'Upload a screenshot of your project.' };
@@ -175,6 +187,23 @@ export async function submitMission(
       .returning({ id: submissions.id });
     if (!row) return { ok: false, error: "You've already sent this mission." };
     id = row.id;
+  }
+
+  // the files go with it (before Ari clones its repo); any it had before
+  // that weren't sent again are dropped
+  if (asks.models) {
+    const dropped = await db.transaction(async (tx) => {
+      const gone = await tx
+        .delete(modelFiles)
+        .where(and(eq(modelFiles.submissionId, id), notInArray(modelFiles.id, fileIds)))
+        .returning({ key: modelFiles.key });
+      await tx
+        .update(modelFiles)
+        .set({ submissionId: id })
+        .where(and(inArray(modelFiles.id, fileIds), eq(modelFiles.userId, user.id), isNull(modelFiles.submissionId)));
+      return gone;
+    });
+    await Promise.all(dropped.map((f) => deleteObject(f.key).catch(() => {})));
   }
 
   await sendToAri(id, { resend: Boolean(existing) });

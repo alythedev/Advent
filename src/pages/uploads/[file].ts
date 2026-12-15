@@ -1,9 +1,10 @@
-// A screenshot kept in our database (see src/lib/storage.ts), at
-// /uploads/<id>.<extension>. Public, so reviewers on Ari can see it.
+// A screenshot, at /uploads/<id>.<extension>: from R2, or from the database
+// for ones from before R2 (see src/lib/storage.ts). Public, so reviewers on
+// Ari can see it.
 import type { APIRoute } from 'astro';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db, screenshots } from '../../db';
-import { IMAGE_TYPES } from '../../lib/storage';
+import { getObject, IMAGE_TYPES, screenshotKey } from '../../lib/storage';
 
 export const prerender = false;
 
@@ -11,18 +12,19 @@ export const GET: APIRoute = async ({ params }) => {
   const match = /^([A-Za-z0-9_-]+)\.(png|jpg|webp|gif)$/.exec(params.file ?? '');
   if (!match) return new Response('Not found', { status: 404 });
   const [row] = await db
-    .select({ type: screenshots.type, data: screenshots.data })
+    .select({ type: screenshots.type, data: screenshots.data, storedAt: screenshots.storedAt })
     .from(screenshots)
-    .where(and(eq(screenshots.id, match[1]), isNotNull(screenshots.data)))
+    .where(eq(screenshots.id, match[1]))
     .limit(1);
   // the extension has to match too
-  if (!row?.data || IMAGE_TYPES[row.type as keyof typeof IMAGE_TYPES] !== match[2]) {
-    return new Response('Not found', { status: 404 });
-  }
-  return new Response(new Uint8Array(row.data), {
+  const type = row?.type as keyof typeof IMAGE_TYPES | undefined;
+  if (!row || !type || IMAGE_TYPES[type] !== match[2]) return new Response('Not found', { status: 404 });
+  const data = row.data ?? (row.storedAt ? await getObject(screenshotKey(match[1], type)) : null);
+  if (!data) return new Response('Not found', { status: 404 });
+  return new Response(new Uint8Array(data), {
     headers: {
       'Content-Type': row.type,
-      'Content-Length': String(row.data.length),
+      'Content-Length': String(data.length),
       // never changes: browsers (and Cloudflare) can keep it for a year
       'Cache-Control': 'public, max-age=31536000, immutable',
       // just a picture: nothing in it may run

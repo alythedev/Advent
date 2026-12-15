@@ -11,12 +11,12 @@ Built with [Astro](https://astro.build) and run as a Node server, with Postgres.
 | `src/pages/app/mission/[day].astro` | a day's mission: guide, submission form, review status |
 | `src/pages/admin/` | organisers: open the platform, RSVPs, edit missions, see submissions (admins: Slack IDs in `ADMIN_SLACK_IDS`, plus members of the organisers' Slack channel, looked up by the bot in `SLACK_BOT_TOKEN`: make it from `slack-manifest.yml`) |
 | `src/pages/auth/` | signing in with Hack Club Auth |
-| `src/pages/api/` | screenshot uploads, the Ari webhook |
+| `src/pages/api/` | uploads (screenshots, CAD files), the Ari webhook |
 | `src/layouts/Platform.astro` | the frame shared by every platform page |
 | `src/styles/` | `style.css` (shared), `platform.css`, `admin.css` |
 | `src/scripts/landing.ts` | the landing page's animations |
 | `src/db/schema.ts` | the database tables (Drizzle); migrations are in `drizzle/` |
-| `src/lib/` | schedule, Hackatime, Ari, S3 and session code |
+| `src/lib/` | schedule, Hackatime, Ari, R2 storage and session code |
 | `public/assets/` | images and fonts, served as `/assets/...` |
 
 ## Running it
@@ -43,8 +43,10 @@ which also applies new migrations as it starts), `pnpm db:migrate` (just the mig
   zone, which is saved once, at sign-up.
 - **Missions**: 10 doors, written by admins at `/admin`. Each one opens at midnight Eastern Time
   on its date, for 24 hours, for everyone at once. Unpublished missions never open.
-- **Submitting**: a code link, a demo link, a screenshot (uploaded straight to an S3-compatible
-  bucket) and the Hackatime projects worked in. It needs `HACKATIME_MIN_MINUTES` (default 30) of
+- **Submitting**: a code link, a demo link, a screenshot and the Hackatime projects worked in. CAD
+  missions ask for a Printables link and the design files (a STEP export required) instead, and
+  Ari reviews them through a git repo Advent serves at `/git/<submission id>.git`. Every upload
+  is kept in Cloudflare R2 (the `S3_` settings). It needs `HACKATIME_MIN_MINUTES` (default 30) of
   Hackatime time inside the person's window.
 - **Review**: every submission is sent to Ari. Ari's webhook (`/api/webhooks/ari`) marks it approved,
   changes or rejected. "Days complete" counts approved days. After "changes", it can be sent again.

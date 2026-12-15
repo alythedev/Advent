@@ -3,8 +3,9 @@
 //
 // Why: Ari reviews every ship by cloning its repo_url, and auto-rejects any it
 // can't clone. A CAD design lives on Printables, not in git, so Advent makes a
-// small repo for it instead: a README with the design, its Printables link and
-// screenshot. The Printables link goes to Ari as demo_url.
+// small repo for it instead: the CAD files the maker uploaded (models/, a
+// STEP export among them) and a README with the design, its Printables link
+// and screenshot. The Printables link goes to Ari as demo_url.
 //
 // Everything is built from the submission's row, the same bytes every time
 // (the commit is dated when it was sent), so its SHA never changes between
@@ -21,6 +22,8 @@ export type CadRepoInput = {
   hackatimeProjects: string[];
   hackatimeSeconds: number;
   submittedAt: Date;
+  /** the uploaded CAD files (none on submissions from before uploads) */
+  files: { name: string; data: Buffer }[];
 };
 
 export type GitRepo = {
@@ -54,6 +57,9 @@ export function readme(s: CadRepoInput): string {
     '',
     s.description,
     '',
+    ...(s.files.length
+      ? ['## Files', '', ...s.files.map((f) => `- [models/${f.name}](models/${encodeURI(f.name)})`), '']
+      : []),
     '## Time',
     '',
     `${hours(s.hackatimeSeconds)} in Hackatime (${s.hackatimeProjects.join(', ')}) during the mission's 24 hours.`,
@@ -74,13 +80,32 @@ export function buildCadRepo(s: CadRepoInput): GitRepo {
     return o.sha;
   };
 
-  const blob = add('blob', Buffer.from(readme(s)));
-  const tree = add('tree', Buffer.concat([Buffer.from('100644 README.md\0'), Buffer.from(blob, 'hex')]));
+  // a tree lists its entries sorted by name (a folder's name compared as if it
+  // ended in "/"), each as "<mode> <name>\0<20-byte SHA>"
+  const tree = (entries: { mode: string; name: string; sha: string }[]) =>
+    add(
+      'tree',
+      Buffer.concat(
+        entries
+          .sort((a, b) => Buffer.compare(Buffer.from(a.name + (a.mode === '40000' ? '/' : '')), Buffer.from(b.name + (b.mode === '40000' ? '/' : ''))))
+          .flatMap((e) => [Buffer.from(`${e.mode} ${e.name}\0`), Buffer.from(e.sha, 'hex')]),
+      ),
+    );
+
+  const root = [{ mode: '100644', name: 'README.md', sha: add('blob', Buffer.from(readme(s))) }];
+  if (s.files.length) {
+    root.push({
+      mode: '40000',
+      name: 'models',
+      sha: tree(s.files.map((f) => ({ mode: '100644', name: f.name, sha: add('blob', f.data) }))),
+    });
+  }
+  const top = tree(root);
   const when = `${Math.floor(s.submittedAt.getTime() / 1000)} +0000`;
   const head = add(
     'commit',
     Buffer.from(
-      `tree ${tree}\nauthor ${AUTHOR} ${when}\ncommitter ${AUTHOR} ${when}\n\n` +
+      `tree ${top}\nauthor ${AUTHOR} ${when}\ncommitter ${AUTHOR} ${when}\n\n` +
         `Advent day ${s.day}: ${s.missionTitle}\n\nDesign: ${s.printablesUrl}\n`,
     ),
   );

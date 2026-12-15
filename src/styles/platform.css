@@ -1794,6 +1794,17 @@ body.platform.platform-prizes { background: #27233a; }
 .submit-drop-text { color: #b98a80; font-weight: 700; }
 .upload-status { font-size: calc(14 * var(--u)); font-weight: 700; color: #9c7656; }
 
+/* the design files box (FilePond's <file-pond>), dressed like the screenshot box above */
+.submit-field file-pond {
+  display: block;
+  --default-font-family: 'Tarif', Georgia, serif;
+  --default-color: #9c4a3f;
+  --default-background-color: #fff8f6;
+  --default-accent-color: #c83f34;
+  --default-border: calc(2 * var(--u)) dashed #dea7a1;
+  --default-border-radius: 6px;
+}
+
 .submit-end {                         /* the Ship it! button, under a dotted line */
   display: flex;
   justify-content: center;

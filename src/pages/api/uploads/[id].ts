@@ -1,9 +1,9 @@
-// PUT the picture itself, when screenshots are kept in our database (see
-// src/lib/storage.ts). Only to an upload this person started, only once.
+// PUT the picture itself (see src/lib/storage.ts): it's put in R2. Only to an
+// upload this person started, only once.
 import type { APIRoute } from 'astro';
 import { and, eq, isNull } from 'drizzle-orm';
 import { db, screenshots } from '../../../db';
-import { IMAGE_TYPES, looksLike, MAX_IMAGE_BYTES } from '../../../lib/storage';
+import { IMAGE_TYPES, looksLike, MAX_IMAGE_BYTES, NOT_SET_UP, putObject, screenshotKey, storageConfigured } from '../../../lib/storage';
 
 export const prerender = false;
 
@@ -12,7 +12,7 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
   const [row] = await db
     .select({ type: screenshots.type })
     .from(screenshots)
-    .where(and(eq(screenshots.id, params.id!), eq(screenshots.userId, user.id), isNull(screenshots.data)))
+    .where(and(eq(screenshots.id, params.id!), eq(screenshots.userId, user.id), isNull(screenshots.data), isNull(screenshots.storedAt)))
     .limit(1);
   if (!row) return Response.json({ error: "That upload has expired. Pick the picture again." }, { status: 404 });
 
@@ -31,6 +31,8 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
     return Response.json({ error: "That file doesn't look like a picture. Try a PNG or JPEG." }, { status: 400 });
   }
 
-  await db.update(screenshots).set({ data: Buffer.from(bytes) }).where(eq(screenshots.id, params.id!));
+  if (!storageConfigured()) return Response.json({ error: NOT_SET_UP }, { status: 503 });
+  await putObject(screenshotKey(params.id!, type), bytes, type);
+  await db.update(screenshots).set({ storedAt: new Date() }).where(eq(screenshots.id, params.id!));
   return new Response(null, { status: 204 });
 };

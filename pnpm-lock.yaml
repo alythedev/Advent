@@ -26,6 +26,9 @@ importers:
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(postgres@4.3.0)
+      filepond:
+        specifier: 5.0.7
+        version: 5.0.7
       marked:
         specifier: ^18.4.1
         version: 18.4.1
@@ -1615,6 +1618,9 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
+
+  filepond@5.0.7:
+    resolution: {integrity: sha512-vMZfUhmgMyWFurMCIQSWUWaXk0opRQsl7X5+Qx2aIplOqvZqIQHguLFZNQSbcN4yLnpKOZHcWjTNJRVGqpnnfQ==}
 
   flattie@1.1.1:
     resolution: {integrity: sha512-9UbaD6XdAL97+k/n+N7JwX46K/M6Zc6KcFYskrYL8wbBV/Uyk0CTAMY0VT+qiK5PM7AIc9aTWYtq65U7T+aCNQ==}
@@ -3821,6 +3827,8 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
+
+  filepond@5.0.7: {}
 
   flattie@1.1.1: {}
 

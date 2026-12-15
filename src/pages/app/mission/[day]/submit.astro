@@ -4,10 +4,11 @@
 // mission page). Once it's sent, this page shows how the review is going.
 // The checks, saving and sending to Ari are all in src/lib/submissions.ts.
 import { HACKATIME_MIN_MINUTES } from 'astro:env/server';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import Platform from '../../../../layouts/Platform.astro';
-import { db, missions } from '../../../../db';
+import { db, missions, modelFiles } from '../../../../db';
 import { formatDuration, HackatimeError, listProjects } from '../../../../lib/hackatime';
+import { MAX_MODEL_FILES, MODEL_EXTENSIONS } from '../../../../lib/modelFiles';
 import { missionWindow, windowState } from '../../../../lib/schedule';
 import { canSubmit, findSubmission, formFor, submitMission } from '../../../../lib/submissions';
 
@@ -63,6 +64,21 @@ const fill = {
   githubUsername: was('githubUsername', user.githubUsername),
   guideFeedback: was('guideFeedback', submission?.guideFeedback),
 };
+
+// CAD missions: the files already uploaded, shown in the file box again (what
+// you just picked if it didn't go through, or what you sent before)
+const fileIds = posted
+  ? posted.getAll('modelFiles').map(String).filter(Boolean)
+  : submission && asks.models
+    ? (await db.select({ id: modelFiles.id }).from(modelFiles).where(eq(modelFiles.submissionId, submission.id))).map((f) => f.id)
+    : [];
+const files = fileIds.length
+  ? await db
+      .select({ id: modelFiles.id, name: modelFiles.name, size: modelFiles.size })
+      .from(modelFiles)
+      .where(and(inArray(modelFiles.id, fileIds.slice(0, MAX_MODEL_FILES * 2)), eq(modelFiles.userId, user.id)))
+  : [];
+const acceptExtensions = Object.keys(MODEL_EXTENSIONS);
 
 const statusText = {
   in_review: { title: 'Shipped!', text: 'A reviewer will look at it soon.' },
@@ -120,6 +136,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
               <ul>
                 <li><a href={submission.codeUrl} target="_blank" rel="noopener">{asks.repo ? 'Your code' : 'Your design'}</a></li>
                 {submission.demoUrl && <li><a href={submission.demoUrl} target="_blank" rel="noopener">Try it</a></li>}
+                {asks.models && files.length > 0 && <li>{files.length === 1 ? '1 design file' : `${files.length} design files`}: {files.map((f) => f.name).join(', ')}</li>}
                 <li>{formatDuration(submission.hackatimeSeconds)} on Hackatime</li>
               </ul>
             </div>
@@ -156,6 +173,22 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                 <span>Printables URL (your models, uploaded to Printables) <span class="req">*</span></span>
                 <input name="codeUrl" type="url" required placeholder="https://www.printables.com/model/..." value={fill.codeUrl}>
               </label>
+            )}
+
+            {asks.models && (
+              <div class="submit-field">
+                <span>Design files: a STEP export (.step) is required, add STL, 3MF, F3D or others too if you like (up to {MAX_MODEL_FILES}, 50 MB each) <span class="req">*</span></span>
+                <file-pond
+                  data-model-files
+                  data-files={JSON.stringify(files.map((f) => ({ id: f.id, name: f.name, size: f.size })))}
+                  max-files={MAX_MODEL_FILES}
+                  max-size="50MB"
+                  accept={acceptExtensions.join(',')}
+                >
+                  <input type="file" name="modelFiles" multiple required>
+                </file-pond>
+                <span class="upload-status submit-files-status" aria-live="polite"></span>
+              </div>
             )}
 
             <label class="submit-field">
@@ -216,6 +249,74 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
 </Platform>
 
 <script>
+  import { createValidatorExtension, defineFilePond, type FilePondElement } from 'filepond';
+  import { FileSizeValidator } from 'filepond/extensions/file-size-validator.js';
+  import { FormPostStore } from 'filepond/extensions/form-post-store.js';
+  import { ListCountValidator } from 'filepond/extensions/list-count-validator.js';
+  import { locale } from 'filepond/locales/en-gb.js';
+
+  // CAD missions' design files, in FilePond's <file-pond>: each file uploads
+  // as soon as it's added (src/pages/api/model-files) and the form sends
+  // their IDs under "modelFiles".
+
+  const isStep = (name: string) => /\.(step|stp)$/i.test(name);
+
+  // a STEP file has to really be one (it starts with "ISO-10303-21"), checked
+  // before it uploads: FilePond doesn't show the server's reasons
+  const StepFileValidator = createValidatorExtension({
+    name: 'StepFileValidator',
+    props: {},
+    factory: () => ({
+      canValidateEntry: (entry) => 'file' in entry && entry.file instanceof File && isStep(entry.file.name),
+      validateEntry: async (entry) => {
+        const head = (await (entry as { file: File }).file.slice(0, 64).text()).replace(/^\uFEFF/, '').trimStart();
+        return head.startsWith('ISO-10303-21') ? null : { code: 'VALIDATION_STEP_INVALID' };
+      },
+    }),
+  });
+
+  if (!customElements.get('file-pond')) defineFilePond();
+
+  function setUpModelFiles(form: HTMLFormElement) {
+    const pond = form.querySelector<FilePondElement>('file-pond[data-model-files]');
+    if (!pond) return;
+    pond.locale = {
+      ...locale,
+      validationStepInvalid: "This doesn't look like a STEP file. Export it again as STEP.",
+      storeError: "Couldn't upload this file. Remove it and try again.",
+    };
+    pond.extensions = [
+      [FormPostStore, { url: '/api/model-files', name: 'modelFiles', shouldStore: () => true }],
+      FileSizeValidator,
+      ListCountValidator,
+      StepFileValidator,
+    ];
+    // the files already sent (or picked before an error), back in the box
+    // (with their names and sizes, which FilePond doesn't ask the server for)
+    const sent = JSON.parse(pond.dataset.files || '[]') as { id: string; name: string; size: number }[];
+    if (sent.length) pond.entries = sent.map((f) => ({ name: f.name, size: f.size, state: { value: f.id } }));
+
+    const status = form.querySelector<HTMLElement>('.submit-files-status');
+    pond.addEventListener('entrieschange', () => { if (status) status.textContent = ''; });
+
+    // don't send the form without a STEP file, or while one is still uploading
+    form.addEventListener('submit', (event) => {
+      const entries = pond.currentEntries;
+      const names = entries.map((e) => ('file' in e && e.file instanceof File ? e.file.name : e.name) ?? '');
+      const uploaded = entries.every((e) => typeof e.state?.value === 'string');
+      const problem = !names.some(isStep)
+        ? 'Add a STEP export of your design (.step or .stp).'
+        : !uploaded
+          ? 'Wait for your files to finish uploading (or remove the ones that failed).'
+          : null;
+      if (problem) {
+        event.preventDefault();
+        if (status) status.textContent = problem;
+        pond.closest('.submit-field')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+  }
+
   // The screenshot: as soon as one is picked, upload it straight to storage,
   // show it in the box, and put its address in the hidden field the form
   // sends. Also the countdown next to the day.
@@ -226,11 +327,12 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
     clearInterval(ticker);
 
     const form = document.querySelector<HTMLFormElement>('.submit-form');
+    if (form) setUpModelFiles(form);
     const file = form?.querySelector<HTMLInputElement>('[data-screenshot]');
     const drop = form?.querySelector<HTMLElement>('.submit-drop');
     const preview = drop?.querySelector('img');
     const hidden = form?.querySelector<HTMLInputElement>('[name="screenshotUrl"]');
-    const status = form?.querySelector<HTMLElement>('.upload-status');
+    const status = file?.closest('.submit-field')?.querySelector<HTMLElement>('.upload-status');
     const button = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
 
     file?.addEventListener('change', async () => {

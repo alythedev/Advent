@@ -175,6 +175,32 @@ export const screenshots = pgTable('screenshots', {
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
   type: text('type').notNull(),
+  /** the picture, for screenshots from before R2 */
   data: bytea('data'),
+  /** when the picture was put in R2 (at screenshots/<id>.<extension>) */
+  storedAt: timestamp('stored_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * CAD files for a CAD mission (a STEP export is required; the rest are
+ * optional), kept in R2. Uploaded from the submit form with FilePond
+ * (src/pages/api/model-files), linked to the submission when it's sent, and
+ * served inside its git repo for Ari (src/pages/git). Until then
+ * submissionId is empty.
+ */
+export const modelFiles = pgTable('model_files', {
+  id: text('id').primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  submissionId: uuid('submission_id').references(() => submissions.id, { onDelete: 'cascade' }),
+  /** the file's name, cleaned up (see src/lib/modelFiles.ts) */
+  name: text('name').notNull(),
+  size: integer('size').notNull(),
+  /** where it is in R2 */
+  key: text('key').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type ModelFile = typeof modelFiles.$inferSelect;
