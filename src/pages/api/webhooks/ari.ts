@@ -55,3 +55,10 @@ const handler = ARI_WEBHOOK_SECRET
 
 export const POST: APIRoute = ({ request }) =>
   handler ? handler(request) : new Response('Ari webhooks are not set up', { status: 503 });
+
+// Ari only POSTs here. A GET is someone checking the address (a browser, an
+// uptime check, or Ari testing the destination URL): just say it's here.
+export const GET: APIRoute = () =>
+  new Response('This is where Ari sends review updates (by POST).', {
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+  });
