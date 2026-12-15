@@ -767,57 +767,9 @@ button.profile-logout {
    Small screens
    The calendar page rearranges itself into one column at 900px wide or
    less (Anson's phone layout, at the bottom of this file). Mission pages
-   have a narrow layout down to 500px (further down); below that, on
-   phones, they show a "needs a bigger screen" message instead (change
-   500px here and further down to move that point).
+   get a narrow layout at 1100px wide or less, with a few extra tweaks for
+   phones (500px or less), further down.
    ===================================================== */
-.small-screen { display: none; }
-
-@media (max-width: 500px) {
-  body.platform-mission { --base: 1px; }
-  .platform-mission .dash { display: none; }
-
-  .platform-mission .small-screen {
-    display: block;
-    max-width: 340px;
-    margin: auto;
-    padding: 22px 22px 20px;
-    background: repeating-linear-gradient(
-      45deg,
-      #e8dcde 0 8px,
-      #e1d3d5 8px 16px
-    );
-    border: 3px solid #c83f34;
-    border-radius: 10px;
-    text-align: center;
-    color: #c83f34;
-  }
-
-  .small-screen img {
-    display: block;
-    width: 90px;
-    height: auto;
-    margin: -70px auto 8px;   /* the snowman peeks over the top */
-  }
-
-  .small-screen h1 {
-    margin: 0 0 8px;
-    font-size: 26px;
-    line-height: 1.15;
-  }
-
-  .small-screen p {
-    margin: 0 0 16px;
-    font-size: 16px;
-    line-height: 1.45;
-  }
-
-  .small-screen a {
-    font-family: 'Tropikal', 'Tarif', Georgia, serif;
-    font-weight: 700;
-    color: #c83f34;
-  }
-}
 
 /* =====================================================
    Mission pages (/app/mission/N): the overview and the guide.
@@ -1344,15 +1296,48 @@ body.platform-mission {
 }
 .guide-submit .mission-button { height: calc(68 * var(--u)); padding: 0 calc(44 * var(--u)); font-size: max(22px, calc(27 * var(--u))); }   /* 68 tall (was 55), text 27 (was 22) */
 
-/* phones: the "bigger screen" message (room above for the snowman peeking over) */
-@media (max-width: 500px) {
-  .platform-mission .small-screen { margin: 90px auto 40px; }
-  .platform-mission .corner-toggle { display: none; }
-}
 
 /* the dropdown button and the round corner button: only in narrow windows (below) */
 .nav-toggle,
 .corner-toggle { display: none; }
+
+/* the round button in the corner: your photo, with a music note */
+.corner-toggle {
+  position: fixed;
+  z-index: 7;
+  right: 16px;
+  bottom: 16px;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  background: #e8dcde;
+  border: 3px solid #c83f34;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(74, 44, 42, 0.25);
+  transition: box-shadow 0.15s ease;
+}
+.corner-toggle:hover { box-shadow: 0 4px 12px rgba(74, 44, 42, 0.25), inset 0 0 0 999px rgba(255, 245, 230, 0.15); }
+.corner-toggle img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.corner-note {                     /* the red badge with the note */
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  width: 24px;
+  height: 24px;
+  background: #c83f34;
+  border: 2px solid #fbeedd;
+  border-radius: 50%;
+  font-size: 14px;
+  line-height: 21px;
+  text-align: center;
+  color: #fbeedd;
+}
 
 /* =====================================================
    Mission pages in narrow windows (1100px wide or less: like half the
@@ -1362,9 +1347,9 @@ body.platform-mission {
    - "< Back to Calendar" and the navigation become a bar across the top,
      which stays there as you scroll; the navigation is a dropdown
    - you and the music player fold into a round button in the corner
-   (change 1100px to move that point; under 501px it's the phone message)
+   (change 1100px to move that point; phones get a few more tweaks below)
    ===================================================== */
-@media (min-width: 501px) and (max-width: 1100px) {
+@media (max-width: 1100px) {
   body.platform-mission { --base: 1px; --corner-base: 1px; }
 
   .platform-mission .dash {
@@ -1456,44 +1441,7 @@ body.platform-mission {
   .platform-mission .mission-actions { grid-column: 1 / -1; flex-direction: row; }
   .platform-mission .mission-actions .mission-button { flex: 1; height: 52px; box-sizing: border-box; }
 
-  /* the round button in the corner: your photo, with a music note */
-  .corner-toggle {
-    display: block;
-    position: fixed;
-    z-index: 7;
-    right: 16px;
-    bottom: 16px;
-    width: 60px;
-    height: 60px;
-    padding: 0;
-    background: #e8dcde;
-    border: 3px solid #c83f34;
-    border-radius: 50%;
-    cursor: pointer;
-    box-shadow: 0 4px 12px rgba(74, 44, 42, 0.25);
-    transition: box-shadow 0.15s ease;
-  }
-  .corner-toggle:hover { box-shadow: 0 4px 12px rgba(74, 44, 42, 0.25), inset 0 0 0 999px rgba(255, 245, 230, 0.15); }
-  .corner-toggle img {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    object-fit: cover;
-  }
-  .corner-note {                     /* the red badge with the note */
-    position: absolute;
-    right: -6px;
-    top: -6px;
-    width: 24px;
-    height: 24px;
-    background: #c83f34;
-    border: 2px solid #fbeedd;
-    border-radius: 50%;
-    font-size: 14px;
-    line-height: 21px;
-    text-align: center;
-    color: #fbeedd;
-  }
+  .corner-toggle { display: block; }   /* the round button (styles above) */
 
   /* you and the music player: above the round button, while it's open.
      Hidden with visibility (not display: none), so the music keeps playing */
@@ -1525,6 +1473,24 @@ body.platform-mission {
   .platform-mission .mission-top { flex-direction: column-reverse; align-items: flex-start; gap: 16px; }
 }
 
+
+/* phones (500px or less): a bit less room round everything */
+@media (max-width: 500px) {
+  .platform-mission .dash-left { gap: 8px; padding: 10px 12px; }
+  .platform-mission .mission-back { padding: 0 10px; font-size: 16px; }
+  .nav-toggle { padding: 0 10px; font-size: 17px; }
+  .platform-mission .mission-nav { left: 12px; width: calc(100vw - 24px); }
+  .platform-mission .dash-center { padding: 5px 10px 0; }
+  .platform-mission .mission-actions { flex-direction: column; }
+  .platform-mission .mission-actions .mission-button { flex: none; width: 100%; }
+  .guide-submit .mission-button { height: 56px; padding: 0 24px; font-size: 22px; }
+  .guide pre { overflow-x: auto; }
+  /* "<- Overview" and the next part: one under the other, the whole width
+     (the next part on top) */
+  .guide-buttons { flex-direction: column-reverse; gap: 12px; padding: 0; }
+  .guide-buttons .mission-button { min-width: 0; width: 100%; }
+  .guide-buttons .mission-button:last-child:not(:first-child) { margin-left: 0; }
+}
 
 /* =====================================================
    Prizes page (/app/prizes): "coming soon" for now
@@ -1638,7 +1604,7 @@ body.platform.platform-prizes { background: #27233a; }
     order: -3;
     justify-self: center;
     width: min(60vw, 230px);
-    margin-top: calc(-1 * var(--edge-height));   /* up over the blue strip */
+    margin-top: calc(20px - var(--edge-height));   /* up over the blue strip (20 = room above it) */
   }
   body.platform:not(.platform-mission) .dash-center { order: -1; padding: 0; }
   body.platform:not(.platform-mission) .dash-center .calendar {
@@ -1665,9 +1631,35 @@ body.platform.platform-prizes { background: #27233a; }
   body.platform:not(.platform-mission) .progress-count { font-size: 32px; }
   body.platform:not(.platform-mission) .progress-label { margin: 0; font-size: 19px; }
   body.platform:not(.platform-mission) .player-controls button { min-width: 44px; min-height: 44px; }
-  body.platform:not(.platform-mission) .profile-wrap { margin-top: 16px; }
   body.platform:not(.platform-mission) .profile-name { top: 21px; }
   body.platform:not(.platform-mission) .profile-logout { min-height: 44px; bottom: 14px; }
+
+  /* you and the music player: folded into the round button in the corner,
+     like on mission pages. Clicking it opens them above it. Hidden with
+     visibility (not display: none), so the music keeps playing */
+  body.platform:not(.platform-mission) .dash { padding-bottom: 100px; }   /* room for the round button */
+  body.platform:not(.platform-mission) .corner-toggle { display: block; }
+  body.platform:not(.platform-mission) .player,
+  body.platform:not(.platform-mission) .profile-wrap {
+    position: fixed;
+    z-index: 7;
+    right: 16px;
+    width: 250px;
+    margin: 0;
+    visibility: hidden;
+    opacity: 0;
+    translate: 0 10px;
+    transition: opacity 0.15s ease, translate 0.15s ease, visibility 0s linear 0.15s;
+  }
+  body.platform:not(.platform-mission) .profile-wrap { bottom: 92px; }     /* just above the round button */
+  body.platform:not(.platform-mission) .player { bottom: 193px; }          /* 92 + 79 (you) + 22 gap */
+  body.platform.corner-open:not(.platform-mission) .player,
+  body.platform.corner-open:not(.platform-mission) .profile-wrap {
+    visibility: visible;
+    opacity: 1;
+    translate: 0 0;
+    transition: opacity 0.15s ease, translate 0.15s ease;
+  }
 }
 
 /* ===== the submit page (/app/mission/3/submit) =====

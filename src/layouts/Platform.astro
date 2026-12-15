@@ -87,17 +87,6 @@ const menu = [
     </div>
   )}
 
-  <!-- mission pages on phones and small screens: shown instead of the page
-       (see platform.css). The calendar has its own phone layout. -->
-  {mission && (
-    <div class="small-screen">
-      <img src="/assets/snowman-240.webp" alt="">
-      <h1>This needs a bigger screen!</h1>
-      <p>Missions work best on laptops and computers. Open this there to follow the guide.</p>
-      <a href="/app/">Back to the calendar</a>
-    </div>
-  )}
-
   <main class="dash">
 
     <!-- ===== LEFT COLUMN ===== -->
@@ -212,15 +201,13 @@ const menu = [
 
   </main>
 
-  <!-- mission pages in narrow windows: you and the music player fold into
-       this round button in the corner; clicking it opens them above it.
-       Hidden on bigger windows (see platform.css). -->
-  {mission && (
-    <button class="corner-toggle" type="button" aria-label="Music and your profile" aria-expanded="false">
-      <img src={user.avatar} alt="">
-      <span class="corner-note" aria-hidden="true">&#9835;</span>
-    </button>
-  )}
+  <!-- narrow windows (mission pages) and phones (every page): you and the
+       music player fold into this round button in the corner; clicking it
+       opens them above it. Hidden on bigger windows (see platform.css). -->
+  <button class="corner-toggle" type="button" aria-label="Music and your profile" aria-expanded="false">
+    <img src={user.avatar} alt="">
+    <span class="corner-note" aria-hidden="true">&#9835;</span>
+  </button>
 
   <!-- the page transition: links with data-cover (like a door's mission
        link) pull this blue torn strip down over the whole screen. The next
@@ -245,7 +232,7 @@ const menu = [
       if (!button) return;
       const open = target.closest('.corner-toggle')
         ? !document.body.classList.contains('corner-open')
-        : target.closest('.profile-wrap') ? true : false;
+        : target.closest('.profile-wrap, .player') ? true : false;
       document.body.classList.toggle('corner-open', open);
       button.setAttribute('aria-expanded', String(open));
     });
