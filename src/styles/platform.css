@@ -1756,21 +1756,114 @@ body.platform.platform-prizes { background: #27233a; }
 .submit-field input[type="text"]:focus,
 .submit-field textarea:focus { border-color: #c83f34; background: #fffdfd; }
 
-/* Hackatime projects: tags you click to pick (red = picked) */
-.submit-projects { display: flex; flex-wrap: wrap; gap: calc(8 * var(--u)); }
-.submit-projects input { position: absolute; opacity: 0; pointer-events: none; }
-.submit-projects span {
+/* Hackatime projects (after Crescent's picker): one box like the other
+   fields: a search bar, the projects (what you picked first, then most
+   recently worked on) scrolling past ~7 rows, and today's total underneath.
+   A whole row is the checkbox. */
+.picker {
+  overflow: hidden;
+  background: #fff8f6;
+  border: calc(2 * var(--u)) solid #ecc9c4;
+  border-radius: 4px;
+}
+.picker:focus-within { border-color: #c83f34; }
+.submit-field input.picker-search {
+  box-sizing: border-box;
   display: block;
-  padding: calc(5 * var(--u)) calc(14 * var(--u));
-  border: calc(2 * var(--u)) dashed #c83f34;
-  border-radius: 6px;
-  font-weight: 700;
+  width: 100%;
+  padding: calc(10 * var(--u)) calc(14 * var(--u));
+  background: transparent;
+  border: 0;
+  border-bottom: calc(1 * var(--u)) solid #f1d8d3;
+  border-radius: 0;
+  font: inherit;
+  color: #c83f34;
+  outline: none;
+}
+.picker-search::placeholder { color: #dcaaa4; }
+.picker-list {
+  max-height: calc(7.5 * 44 * var(--u));   /* half a row shows past the edge, so it reads as scrollable */
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.picker-list li + li { border-top: calc(1 * var(--u)) solid #f6e4e0; }
+.picker-list li[hidden] { display: none; }
+.picker-row {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  min-height: calc(44 * var(--u));
+  box-sizing: border-box;
+  padding: calc(8 * var(--u)) calc(14 * var(--u));
   cursor: pointer;
   user-select: none;
+  transition: background-color 120ms ease-out;
 }
-.submit-projects span:hover { background: #fbe9e6; }
-.submit-projects input:checked + span { background: #c83f34; border-style: solid; color: #fbeedd; }
-.submit-projects input:focus-visible + span { outline: calc(2 * var(--u)) solid #c83f34; outline-offset: calc(2 * var(--u)); }
+.picker-row:hover { background: #fdefec; }
+.picker-row:has(:checked) { background: #fbe6e2; }
+.picker-row input {               /* a real checkbox, drawn to match */
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: calc(18 * var(--u));
+  height: calc(18 * var(--u));
+  margin: 0;
+  background: #fff;
+  border: calc(2 * var(--u)) solid #e2a8a3;
+  border-radius: 4px;
+  appearance: none;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+.picker-row input::after {
+  content: '';
+  width: calc(5 * var(--u));
+  height: calc(9 * var(--u));
+  margin-top: calc(-2 * var(--u));
+  border: solid #fff;
+  border-width: 0 calc(2 * var(--u)) calc(2 * var(--u)) 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform 120ms ease-out;
+}
+.picker-row input:checked { background: #c83f34; border-color: #c83f34; }
+.picker-row input:checked::after { transform: rotate(45deg) scale(1); }
+.picker-row input:focus-visible { outline: calc(2 * var(--u)) solid #c83f34; outline-offset: calc(2 * var(--u)); }
+.picker-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picker-row:has(:checked) .picker-name { font-weight: 700; }
+.picker-time {
+  flex: none;
+  font-size: 0.85em;
+  color: #c9a48a;
+  white-space: nowrap;
+}
+.picker-time.is-today { color: #c83f34; font-weight: 700; }
+.picker-empty { padding: calc(12 * var(--u)) calc(14 * var(--u)); color: #9c7656; }
+.picker-total {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(12 * var(--u));
+  margin: 0;
+  padding: calc(9 * var(--u)) calc(14 * var(--u));
+  background: #fbefe9;
+  border-top: calc(1 * var(--u)) solid #f1d8d3;
+  font-size: 0.9em;
+  color: #9c7656;
+}
+.picker-total strong { color: #c83f34; }
+.picker-need { white-space: nowrap; }
+.picker.is-enough .picker-total strong { color: #3f7d3a; }
+.picker.is-enough .picker-need { color: #3f7d3a; }
+.picker.is-enough .picker-need::before { content: '✓ '; }
 
 /* the screenshot box: dashed, click to pick; shows the picture once uploaded */
 .submit-drop {

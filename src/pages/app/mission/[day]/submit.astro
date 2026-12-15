@@ -7,7 +7,7 @@ import { HACKATIME_MIN_MINUTES } from 'astro:env/server';
 import { and, eq, inArray } from 'drizzle-orm';
 import Platform from '../../../../layouts/Platform.astro';
 import { db, missions, modelFiles } from '../../../../db';
-import { formatDuration, HackatimeError, listProjects } from '../../../../lib/hackatime';
+import { formatDuration, HackatimeError, projectOptions, type ProjectOption } from '../../../../lib/hackatime';
 import { MAX_MODEL_FILES, MODEL_EXTENSIONS } from '../../../../lib/modelFiles';
 import { missionWindow, windowState } from '../../../../lib/schedule';
 import { canSubmit, findSubmission, formFor, submitMission } from '../../../../lib/submissions';
@@ -41,10 +41,11 @@ if (Astro.request.method === 'POST') {
 const blocked = canSubmit(user, mission, submission);
 // what this mission's form asks for (CAD missions are ticked at /admin)
 const asks = formFor(mission);
-let projects: string[] = [];
+let projects: ProjectOption[] = [];
 if (!blocked) {
   try {
-    projects = await listProjects(user.slackId!);
+    const now = new Date();
+    projects = await projectOptions(user.slackId!, window.start, now < window.end ? now : window.end);
   } catch (e) {
     if (!(e instanceof HackatimeError)) throw e;
     error ??= e.message;
@@ -64,6 +65,20 @@ const fill = {
   githubUsername: was('githubUsername', user.githubUsername),
   guideFeedback: was('guideFeedback', submission?.guideFeedback),
 };
+
+// the picker: what you picked first, then most recently worked on
+projects.sort((a, b) => Number(fill.projects.includes(b.name)) - Number(fill.projects.includes(a.name)));
+const pickedSeconds = projects.filter((p) => fill.projects.includes(p.name)).reduce((t, p) => t + p.seconds, 0);
+/** "just now", "5m ago", "3h ago", "4d ago", "2mo ago" */
+function ago(iso: string | null): string {
+  if (!iso) return 'never';
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 86400 * 60) return `${Math.floor(s / 86400)}d ago`;
+  return `${Math.floor(s / (86400 * 30))}mo ago`;
+}
 
 // CAD missions: the files already uploaded, shown in the file box again (what
 // you just picked if it didn't go through, or what you sent before)
@@ -212,13 +227,28 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
             <fieldset class="submit-field">
               <legend>Hackatime Project Name(s) <span class="req">*</span></legend>
               {projects.length ? (
-                <div class="submit-projects">
-                  {projects.map((p) => (
-                    <label>
-                      <input type="checkbox" name="hackatimeProjects" value={p} checked={fill.projects.includes(p)}>
-                      <span>{p}</span>
-                    </label>
-                  ))}
+                <div class="picker" data-picker data-min={HACKATIME_MIN_MINUTES * 60}>
+                  {projects.length > 6 && (
+                    <input class="picker-search" type="search" placeholder={`Search ${projects.length} projects`} aria-label="Search your Hackatime projects" data-picker-search>
+                  )}
+                  <ul class="picker-list">
+                    {projects.map((p) => (
+                      <li>
+                        <label class="picker-row">
+                          <input type="checkbox" name="hackatimeProjects" value={p.name} checked={fill.projects.includes(p.name)} data-seconds={p.seconds}>
+                          <span class="picker-name" title={p.name}>{p.name}</span>
+                          {p.seconds
+                            ? <span class="picker-time is-today">{formatDuration(p.seconds)} today</span>
+                            : <span class="picker-time">{ago(p.lastActive)}</span>}
+                        </label>
+                      </li>
+                    ))}
+                    <li class="picker-empty" hidden>Nothing matches that.</li>
+                  </ul>
+                  <p class="picker-total" aria-live="polite">
+                    <span><strong data-picker-total>{formatDuration(pickedSeconds)}</strong> today in what you picked</span>
+                    <span class="picker-need">{HACKATIME_MIN_MINUTES}m minimum</span>
+                  </p>
                 </div>
               ) : (
                 <p class="submit-note">No Hackatime projects yet: set up <a href="https://hackatime.hackclub.com" target="_blank" rel="noopener">Hackatime</a> and start coding!</p>
@@ -317,6 +347,39 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
     });
   }
 
+  // The Hackatime picker: search by name, and add up today's time in the
+  // ticked projects as you tick them
+  function setUpPicker(form: HTMLFormElement) {
+    const picker = form.querySelector<HTMLElement>('[data-picker]');
+    if (!picker) return;
+    const boxes = [...picker.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    const total = picker.querySelector<HTMLElement>('[data-picker-total]')!;
+    const min = Number(picker.dataset.min);
+    const sum = () => {
+      const s = boxes.filter((b) => b.checked).reduce((t, b) => t + Number(b.dataset.seconds), 0);
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+      total.textContent = h ? `${h}h ${m}m` : `${m}m`;
+      picker.classList.toggle('is-enough', s >= min);
+    };
+    boxes.forEach((b) => b.addEventListener('change', sum));
+    sum();
+
+    const search = picker.querySelector<HTMLInputElement>('[data-picker-search]');
+    const empty = picker.querySelector<HTMLElement>('.picker-empty')!;
+    search?.addEventListener('input', () => {
+      const needle = search.value.trim().toLowerCase();
+      let shown = 0;
+      for (const b of boxes) {
+        const hit = !needle || b.value.toLowerCase().includes(needle);
+        b.closest('li')!.hidden = !hit;
+        if (hit) shown++;
+      }
+      empty.hidden = shown > 0;
+    });
+    // Enter in the search box shouldn't send the form
+    search?.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+  }
+
   // The screenshot: as soon as one is picked, upload it straight to storage,
   // show it in the box, and put its address in the hidden field the form
   // sends. Also the countdown next to the day.
@@ -328,6 +391,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
 
     const form = document.querySelector<HTMLFormElement>('.submit-form');
     if (form) setUpModelFiles(form);
+    if (form) setUpPicker(form);
     const file = form?.querySelector<HTMLInputElement>('[data-screenshot]');
     const drop = form?.querySelector<HTMLElement>('.submit-drop');
     const preview = drop?.querySelector('img');
