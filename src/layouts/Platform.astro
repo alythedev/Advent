@@ -22,7 +22,7 @@ interface Props {
   /** the browser tab title, after "Advent: " */
   title: string;
   /** which menu item is underlined (none on pages that aren't in the menu) */
-  current?: 'calendar' | 'toyshop' | 'faq' | 'credits';
+  current?: 'calendar' | 'prizes' | 'faq' | 'credits';
   /** a mission page (see the top of this file) */
   mission?: boolean;
 }
@@ -49,9 +49,11 @@ const totalDays = TOTAL_DAYS;
 const playlist = (await getSetting(MUSIC_PLAYLIST)) || null;
 
 const menu = [
-  { id: 'calendar', label: 'Calendar', href: '/app/' },
-  { id: 'prizes', label: 'Prizes', href: '/app/prizes/' },
-  { id: 'faq', label: 'FAQ', href: '/app/faq/' },
+  // cover: the blue strip comes down over the page when you click it
+  { id: 'calendar', label: 'Calendar', href: '/app/', cover: true },
+  { id: 'prizes', label: 'Prizes', href: '/app/prizes/', cover: true },
+  // for now: the Advent canvas on Slack (opens in a new tab)
+  { id: 'faq', label: 'FAQ', href: 'https://hackclub.enterprise.slack.com/docs/T0266FRGM/F0CS2CV8CDB', external: true },
   { id: 'credits', label: 'Credits', href: '/app/credits/' },
   // only organisers (ADMIN_SLACK_IDS, or the organisers' Slack channel) see this one
   ...(Astro.locals.isAdmin ? [{ id: 'admin', label: 'Admin', href: '/admin/' }] : []),
@@ -71,7 +73,7 @@ const menu = [
   <!-- moves between platform pages without reloading, so the music keeps playing -->
   <ClientRouter />
 </head>
-<body class:list={['platform', { 'platform-mission': mission }]}>
+<body class:list={['platform', { 'platform-mission': mission, 'platform-prizes night': current === 'prizes' }]}>
 
   <!-- the blue striped strip, torn at the bottom (not on mission pages) -->
   {!mission && (
@@ -136,7 +138,7 @@ const menu = [
       <nav class="menu" inert={mission}>
         <img class="menu-bow" src="/assets/bow.png" alt="">
         {menu.map((item) => (
-          <a class:list={{ current: item.id === current }} href={item.href}>{item.label}</a>
+          <a class:list={{ current: item.id === current }} href={item.href} data-cover={item.cover ? '' : undefined} target={item.external ? '_blank' : undefined} rel={item.external ? 'noopener' : undefined}>{item.label}</a>
         ))}
       </nav>
 

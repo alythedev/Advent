@@ -78,10 +78,10 @@ body.platform {
    hanging down over the blue strip along the top like part of it */
 .dash-logo {
   position: absolute;
-  top: calc(6 * var(--u));     /* distance from the top of the page */
+  top: calc(10 * var(--u));     /* distance from the top of the page */
   left: calc(28 * var(--u));   /* in line with the left column */
   z-index: 5;                  /* over the strip (the page-change cover is 100) */
-  width: calc(250 * var(--u)); /* logo size: change this, the height follows */
+  width: calc(200 * var(--u)); /* logo size: change this, the height follows */
   line-height: 0;
 }
 .dash-logo img {
@@ -135,6 +135,9 @@ body.platform {
    the mission link behind it. The other doors can't be clicked. */
 .door-today { cursor: pointer; }
 
+/* hovering today's door while it's still closed: it lights up a little */
+.door-today:not(.opened):hover > img { filter: brightness(1.12); }
+
 .door-today::before {
   content: "";
   position: absolute;
@@ -170,7 +173,7 @@ body.platform {
 
 /* opening: the door art and its outline fade out, the shine stops */
 .door-today > img,
-.door-today::after { transition: opacity 0.6s ease; }
+.door-today::after { transition: opacity 0.6s ease, filter 0.2s ease; }   /* filter: the hover light fades in and out, like the open doors' */
 .door-today.opened > img,
 .door-today.opened::after { opacity: 0; }
 .door-today.opened::before { display: none; }
@@ -511,9 +514,9 @@ body.platform {
 
 /* the page you're on: a darker red band (stays put) */
 .menu a.current {
-  background: #a10d15;
+  background: rgba(115, 6, 13, 0.55);
+  border-radius: 7px;   /* the menu's 10px corners, minus its 3px border, so the curves line up */
 }
-
 /* the other items: wavy underline on hover (not the current page) */
 .menu a:not(.current):hover { text-decoration: underline; }
 
@@ -618,13 +621,13 @@ body.platform {
 /* the red name band: it starts behind the photo circle */
 .profile-name {
   position: absolute;
-  left: calc(40 * var(--u));
+  left: calc(45 * var(--u));
   max-width: calc(100% - calc(52 * var(--u)));   /* 52 = 40 (left) + 12 (gap before the card's right edge) */
   top: calc(11 * var(--u));
   height: calc(30 * var(--u));
   margin: 0;
   padding-left: calc(38 * var(--u));   /* the part hidden behind the circle + gap before the name: bigger = name further right */
-  padding-right: calc(12 * var(--u));  /* red after the name */
+  padding-right: calc(15 * var(--u));  /* red after the name */
   background: #c83f34;
   border-radius: 10px;
   text-align: left;
@@ -1517,6 +1520,77 @@ body.platform-mission {
 
 
 /* =====================================================
+   Prizes page (/app/prizes): "coming soon" for now
+   The starry night sky from the landing page's prizes section (the body
+   gets class "night", whose stars are in style.css), instead of the green.
+   The community events are hidden there, but keep their space, so you and
+   the music player stay in the same places.
+   ===================================================== */
+body.platform.platform-prizes { background: #27233a; }
+.platform-prizes.night::before { position: fixed; }   /* the stars fill the screen */
+.platform-prizes .dash { position: relative; }       /* in front of the stars */
+.platform-prizes .events { visibility: hidden; }
+
+.prizes-soon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: calc(620 * var(--u));
+  margin: calc(40 * var(--u)) auto 0;
+  text-align: center;
+  color: #fbeedd;
+}
+.prizes-soon-gift {                  /* the present, bobbing up and down */
+  width: calc(170 * var(--u));
+  height: auto;
+  margin-bottom: calc(10 * var(--u));
+  animation: prizes-bob 3.2s ease-in-out infinite;
+}
+@keyframes prizes-bob {
+  0%, 100% { translate: 0 0; rotate: -4deg; }
+  50%      { translate: 0 calc(-12 * var(--u)); rotate: 4deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prizes-soon-gift { animation: none; }
+}
+.prizes-soon h1 {
+  margin: 0 0 calc(12 * var(--u));
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(54 * var(--u));
+  line-height: 1.05;
+  /* a dark outline behind the letters, like the landing page's prizes heading */
+  -webkit-text-stroke: calc(5 * var(--u)) #2e2947;
+  paint-order: stroke fill;
+}
+.prizes-soon p {
+  margin: 0 0 calc(26 * var(--u));
+  font-size: max(15px, calc(19 * var(--u)));
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.prizes-soon-button {                /* "Back to the calendar": red stripes, like Start the Guide */
+  display: inline-flex;
+  align-items: center;
+  height: calc(50 * var(--u));
+  padding: 0 calc(26 * var(--u));
+  background: repeating-linear-gradient(
+    45deg,
+    #c83f34 0 calc(10 * var(--u)),
+    #d04b40 calc(10 * var(--u)) calc(20 * var(--u))
+  );
+  border: calc(3 * var(--u)) solid #a10d15;
+  border-radius: 8px;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(22 * var(--u));
+  font-weight: 700;
+  color: #fbeedd;
+  text-decoration: none;
+  transition: box-shadow 0.15s ease;
+}
+.prizes-soon-button:hover { box-shadow: inset 0 0 0 999px rgba(255, 245, 230, 0.12); }
+
+/* =====================================================
    Phones: the calendar page in one column (by Anson). The page scrolls,
    including on short landscape screens.
    ===================================================== */
@@ -1565,6 +1639,9 @@ body.platform-mission {
     --u: calc(min(92vw, 740px) / 820);   /* the door text and stripes shrink with the calendar */
   }
   body.platform:not(.platform-mission) .calendar-countdown { font-size: 22px; bottom: calc(100% + 10px); }
+  /* prizes page: no events at all, and the "coming soon" sits up top */
+  body.platform-prizes .events { display: none; }
+  body.platform-prizes .prizes-soon { --u: 1px; order: -1; margin-top: 10px; padding: 0 4vw; }
   body.platform:not(.platform-mission) .progress-card, body.platform:not(.platform-mission) .player, body.platform:not(.platform-mission) .events, body.platform:not(.platform-mission) .profile-wrap {
     width: min(100%, 350px);
     justify-self: center;
