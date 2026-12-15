@@ -1865,3 +1865,12 @@ h1, h2, h3 {
 .entering .pool-item { display: none; }
 .entering .garland,
 .entering .sleigh::after { background-image: none; }
+
+
+/* platform menu: pages that aren't ready yet (Credits) are faded and can't
+   be clicked. Delete a line to bring that page back. */
+.menu a[href="/app/credits/"],
+.menu a[href="/app/prizes/"] {
+  opacity: 0.5;
+  pointer-events: none;
+}
