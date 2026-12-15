@@ -59,6 +59,9 @@ const joined = await joinedCount();
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Advent</title>
   <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <!-- the two fonts the hero needs first: start them before the CSS is read -->
+  <link rel="preload" href="/assets/fonts/Tarif-Regular-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/Tarif-Bold-latin.woff2" as="font" type="font/woff2" crossorigin>
   <!-- is:inline = Astro leaves this script exactly as written, so it runs
        straight away, before the page draws (the other script waits). -->
   <script is:inline>

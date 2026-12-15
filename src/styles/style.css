@@ -40,119 +40,190 @@
 }
 
 /* =====================================================
-   Fonts. All files go in assets/fonts/ with exactly these names
-   (capital letters matter once the site is online).
+   Fonts, made from the .otf files in assets/fonts/ by a fontTools
+   script (lossless WOFF2: same outlines, hinting and features).
+   Each style is split in two: "-latin" (English text) and "-ext"
+   (every other character the font has). The browser only downloads
+   the half it needs for the text on the page.
    - Tropikal: headings
    - Tarif: everything else
    ===================================================== */
 @font-face {
   font-family: 'Tropikal';
-  src: url('/assets/fonts/Tropikal-Bold.otf') format('opentype');
+  src: url('/assets/fonts/Tropikal-Bold-latin.woff2') format('woff2');
   font-weight: 700;
   font-style: normal;
+  unicode-range: U+0020-0023, U+0025-005B, U+005D, U+005F-007B, U+007D-007E, U+00A8-00A9, U+00AE, U+00B4, U+00C0-00C5, U+00C8-00CF, U+00D1-00D7, U+00D9-00DD, U+00E0-00E5, U+00E8-00EF, U+00F1-00F7, U+00F9-00FD, U+00FF, U+2014, U+2018-2019, U+201C-201D, U+2022, U+2026, U+2122, U+2190-2193;
+}
+
+@font-face {
+  font-family: 'Tropikal';
+  src: url('/assets/fonts/Tropikal-Bold-ext.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  unicode-range: U+0131, U+0174-0178, U+02C6, U+02D9-02DA, U+02DC, U+0300-0303, U+0307-0308, U+030A, U+1E80-1E85, U+1EF2-1EF3, U+20B1, U+2212;
 }
 
 @font-face {
   font-family: 'Tarif';
-  src: url('/assets/fonts/Tarif-ExtralightItalic.otf') format('opentype');
+  src: url('/assets/fonts/Tarif-ExtralightItalic-latin.woff2') format('woff2');
   font-weight: 200;
   font-style: italic;
+  unicode-range: U+000D, U+0020-007E, U+00A0-00FF, U+2007, U+2012-2014, U+2016, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2042, U+2044, U+20AC, U+2122, U+2190-2193, U+2196-2199;
 }
 
 @font-face {
   font-family: 'Tarif';
-  src: url('/assets/fonts/Tarif-Light.otf') format('opentype');
+  src: url('/assets/fonts/Tarif-ExtralightItalic-ext.woff2') format('woff2');
+  font-weight: 200;
+  font-style: italic;
+  unicode-range: U+0100-0148, U+014A-017E, U+018F, U+0192, U+019D, U+01A0-01A1, U+01AF-01B0, U+01CD-01DB, U+01E6-01E7, U+01EA-01EB, U+01FA-01FF, U+0218-021B, U+0232-0233, U+0237, U+0259, U+0272, U+02B0, U+02C6-02C7, U+02D8-02DD, U+02E1-02E2, U+0300-0304, U+0306-030C, U+0311-0312, U+031B, U+0323-0324, U+0326-0328, U+032E, U+0331, U+0335-0338, U+0401-040C, U+040E-044F, U+0451-045C, U+045E-045F, U+0490-0491, U+1E0C-1E0F, U+1E20-1E21, U+1E24-1E25, U+1E2A-1E2B, U+1E36-1E3B, U+1E42-1E49, U+1E5A-1E63, U+1E6C-1E6F, U+1E80-1E85, U+1E8E-1E8F, U+1E92-1E93, U+1E97, U+1E9E, U+1EA0-1EF9, U+2070, U+2074-2079, U+207D-2089, U+208D-208E, U+20A4, U+20A6-20A7, U+20BD, U+2116-2117, U+2120, U+2126, U+212E, U+2153-2154, U+215B-215E, U+2202, U+2206, U+220F, U+2211-2212, U+2219, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+25A0-25A1, U+25B2-25B3, U+25B6-25B7, U+25BC-25BD, U+25C0-25C1, U+25C6, U+25CA, U+25CC, U+25FB-25FC, U+2766, U+F8FF;
+}
+
+@font-face {
+  font-family: 'Tarif';
+  src: url('/assets/fonts/Tarif-Light-latin.woff2') format('woff2');
   font-weight: 300;
   font-style: normal;
+  unicode-range: U+000D, U+0020-007E, U+00A0-00FF, U+2007, U+2012-2014, U+2016, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2042, U+2044, U+20AC, U+2122, U+2190-2193, U+2196-2199;
 }
 
 @font-face {
   font-family: 'Tarif';
-  src: url('/assets/fonts/Tarif-LightItalic.otf') format('opentype');
+  src: url('/assets/fonts/Tarif-Light-ext.woff2') format('woff2');
+  font-weight: 300;
+  font-style: normal;
+  unicode-range: U+0100-0148, U+014A-017E, U+018F, U+0192, U+019D, U+01A0-01A1, U+01AF-01B0, U+01CD-01DC, U+01E6-01E7, U+01EA-01EB, U+01FA-01FF, U+0218-021B, U+0232-0233, U+0237, U+0259, U+0272, U+02B0, U+02C6-02C7, U+02D8-02DD, U+02E1-02E2, U+0300-0304, U+0306-030C, U+0311-0312, U+031B, U+0323-0324, U+0326-0328, U+032E, U+0331, U+0335-0338, U+0401-040C, U+040E-044F, U+0451-045C, U+045E-045F, U+0490-0491, U+060C, U+061B, U+061F, U+0621-063A, U+0640-0656, U+0660-0671, U+06A1, U+06A4, U+06BA, U+1E0C-1E0F, U+1E20-1E21, U+1E24-1E25, U+1E2A-1E2B, U+1E36-1E3B, U+1E42-1E49, U+1E5A-1E63, U+1E6C-1E6F, U+1E80-1E85, U+1E8E-1E8F, U+1E92-1E93, U+1E97, U+1E9E, U+1EA0-1EF9, U+2070, U+2074-2079, U+207D-2089, U+208D-208E, U+20A4, U+20A6-20A7, U+20BD, U+2116-2117, U+2120, U+2126, U+212E, U+2153-2154, U+215B-215E, U+2202, U+2206, U+220F, U+2211-2212, U+2219, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+25A0-25A1, U+25B2-25B3, U+25B6-25B7, U+25BC-25BD, U+25C0-25C1, U+25C6, U+25CA, U+25CC, U+25FB-25FC, U+2766, U+F8FF, U+FB51, U+FB6B, U+FB6D, U+FB9F, U+FBE8-FBE9, U+FD3E-FD3F, U+FE80, U+FE82, U+FE84, U+FE86, U+FE88, U+FE8A-FEFC;
+}
+
+@font-face {
+  font-family: 'Tarif';
+  src: url('/assets/fonts/Tarif-LightItalic-latin.woff2') format('woff2');
   font-weight: 300;
   font-style: italic;
+  unicode-range: U+000D, U+0020-007E, U+00A0-00FF, U+2007, U+2012-2014, U+2016, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2042, U+2044, U+20AC, U+2122, U+2190-2193, U+2196-2199;
 }
 
 @font-face {
   font-family: 'Tarif';
-  src: url('/assets/fonts/Tarif-Book.otf') format('opentype');
+  src: url('/assets/fonts/Tarif-LightItalic-ext.woff2') format('woff2');
+  font-weight: 300;
+  font-style: italic;
+  unicode-range: U+0100-0148, U+014A-017E, U+018F, U+0192, U+019D, U+01A0-01A1, U+01AF-01B0, U+01CD-01DB, U+01E6-01E7, U+01EA-01EB, U+01FA-01FF, U+0218-021B, U+0232-0233, U+0237, U+0259, U+0272, U+02B0, U+02C6-02C7, U+02D8-02DD, U+02E1-02E2, U+0300-0304, U+0306-030C, U+0311-0312, U+031B, U+0323-0324, U+0326-0328, U+032E, U+0331, U+0335-0338, U+0401-040C, U+040E-044F, U+0451-045C, U+045E-045F, U+0490-0491, U+1E0C-1E0F, U+1E20-1E21, U+1E24-1E25, U+1E2A-1E2B, U+1E36-1E3B, U+1E42-1E49, U+1E5A-1E63, U+1E6C-1E6F, U+1E80-1E85, U+1E8E-1E8F, U+1E92-1E93, U+1E97, U+1E9E, U+1EA0-1EF9, U+2070, U+2074-2079, U+207D-2089, U+208D-208E, U+20A4, U+20A6-20A7, U+20BD, U+2116-2117, U+2120, U+2126, U+212E, U+2153-2154, U+215B-215E, U+2202, U+2206, U+220F, U+2211-2212, U+2219, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+25A0-25A1, U+25B2-25B3, U+25B6-25B7, U+25BC-25BD, U+25C0-25C1, U+25C6, U+25CA, U+25CC, U+25FB-25FC, U+2766, U+F8FF;
+}
+
+@font-face {
+  font-family: 'Tarif';
+  src: url('/assets/fonts/Tarif-Book-latin.woff2') format('woff2');
   font-weight: 350;
   font-style: normal;
+  unicode-range: U+000D, U+0020-007E, U+00A0-00FF, U+2007, U+2012-2014, U+2016, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2042, U+2044, U+20AC, U+2122, U+2190-2193, U+2196-2199;
 }
 
 @font-face {
   font-family: 'Tarif';
-  src: url('/assets/fonts/Tarif-BookItalic.otf') format('opentype');
-  unicode-range: U+0100-1FFF, U+2070-20AB, U+20AD-2121, U+2123-218F, U+2200-10FFFF;
+  src: url('/assets/fonts/Tarif-Book-ext.woff2') format('woff2');
   font-weight: 350;
-  font-style: italic;
+  font-style: normal;
+  unicode-range: U+0100-0148, U+014A-017E, U+018F, U+0192, U+019D, U+01A0-01A1, U+01AF-01B0, U+01CD-01DC, U+01E6-01E7, U+01EA-01EB, U+01FA-01FF, U+0218-021B, U+0232-0233, U+0237, U+0259, U+0272, U+02B0, U+02C6-02C7, U+02D8-02DD, U+02E1-02E2, U+0300-0304, U+0306-030C, U+0311-0312, U+031B, U+0323-0324, U+0326-0328, U+032E, U+0331, U+0335-0338, U+0401-040C, U+040E-044F, U+0451-045C, U+045E-045F, U+0490-0491, U+060C, U+061B, U+061F, U+0621-063A, U+0640-0656, U+0660-0671, U+06A1, U+06A4, U+06BA, U+1E0C-1E0F, U+1E20-1E21, U+1E24-1E25, U+1E2A-1E2B, U+1E36-1E3B, U+1E42-1E49, U+1E5A-1E63, U+1E6C-1E6F, U+1E80-1E85, U+1E8E-1E8F, U+1E92-1E93, U+1E97, U+1E9E, U+1EA0-1EF9, U+2070, U+2074-2079, U+207D-2089, U+208D-208E, U+20A4, U+20A6-20A7, U+20BD, U+2116-2117, U+2120, U+2126, U+212E, U+2153-2154, U+215B-215E, U+2202, U+2206, U+220F, U+2211-2212, U+2219, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+25A0-25A1, U+25B2-25B3, U+25B6-25B7, U+25BC-25BD, U+25C0-25C1, U+25C6, U+25CA, U+25CC, U+25FB-25FC, U+2766, U+F8FF, U+FB51, U+FB6B, U+FB6D, U+FB9F, U+FBE8-FBE9, U+FD3E-FD3F, U+FE80, U+FE82, U+FE84, U+FE86, U+FE88, U+FE8A-FEFC;
 }
+
 @font-face {
   font-family: 'Tarif';
   src: url('/assets/fonts/Tarif-BookItalic-latin.woff2') format('woff2');
   font-weight: 350;
   font-style: italic;
-  unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-21FF;
+  unicode-range: U+000D, U+0020-007E, U+00A0-00FF, U+2007, U+2012-2014, U+2016, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2042, U+2044, U+20AC, U+2122, U+2190-2193, U+2196-2199;
 }
 
 @font-face {
   font-family: 'Tarif';
-  src: url('/assets/fonts/Tarif-Regular.otf') format('opentype');
-  unicode-range: U+0100-1FFF, U+2070-20AB, U+20AD-2121, U+2123-218F, U+2200-10FFFF;
-  font-weight: 400;
-  font-style: normal;
+  src: url('/assets/fonts/Tarif-BookItalic-ext.woff2') format('woff2');
+  font-weight: 350;
+  font-style: italic;
+  unicode-range: U+0100-0148, U+014A-017E, U+018F, U+0192, U+019D, U+01A0-01A1, U+01AF-01B0, U+01CD-01DB, U+01E6-01E7, U+01EA-01EB, U+01FA-01FF, U+0218-021B, U+0232-0233, U+0237, U+0259, U+0272, U+02B0, U+02C6-02C7, U+02D8-02DD, U+02E1-02E2, U+0300-0304, U+0306-030C, U+0311-0312, U+031B, U+0323-0324, U+0326-0328, U+032E, U+0331, U+0335-0338, U+0401-040C, U+040E-044F, U+0451-045C, U+045E-045F, U+0490-0491, U+1E0C-1E0F, U+1E20-1E21, U+1E24-1E25, U+1E2A-1E2B, U+1E36-1E3B, U+1E42-1E49, U+1E5A-1E63, U+1E6C-1E6F, U+1E80-1E85, U+1E8E-1E8F, U+1E92-1E93, U+1E97, U+1E9E, U+1EA0-1EF9, U+2070, U+2074-2079, U+207D-2089, U+208D-208E, U+20A4, U+20A6-20A7, U+20BD, U+2116-2117, U+2120, U+2126, U+212E, U+2153-2154, U+215B-215E, U+2202, U+2206, U+220F, U+2211-2212, U+2219, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+25A0-25A1, U+25B2-25B3, U+25B6-25B7, U+25BC-25BD, U+25C0-25C1, U+25C6, U+25CA, U+25CC, U+25FB-25FC, U+2766, U+F8FF;
 }
+
 @font-face {
   font-family: 'Tarif';
   src: url('/assets/fonts/Tarif-Regular-latin.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
-  unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-21FF;
+  unicode-range: U+000D, U+0020-007E, U+00A0-00FF, U+2007, U+2012-2014, U+2016, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2042, U+2044, U+20AC, U+2122, U+2190-2193, U+2196-2199;
 }
 
 @font-face {
   font-family: 'Tarif';
-  src: url('/assets/fonts/Tarif-Medium.otf') format('opentype');
+  src: url('/assets/fonts/Tarif-Regular-ext.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  unicode-range: U+0100-0148, U+014A-017E, U+018F, U+0192, U+019D, U+01A0-01A1, U+01AF-01B0, U+01CD-01DC, U+01E6-01E7, U+01EA-01EB, U+01FA-01FF, U+0218-021B, U+0232-0233, U+0237, U+0259, U+0272, U+02B0, U+02C6-02C7, U+02D8-02DD, U+02E1-02E2, U+0300-0304, U+0306-030C, U+0311-0312, U+031B, U+0323-0324, U+0326-0328, U+032E, U+0331, U+0335-0338, U+0401-040C, U+040E-044F, U+0451-045C, U+045E-045F, U+0490-0491, U+060C, U+061B, U+061F, U+0621-063A, U+0640-0656, U+0660-0671, U+06A1, U+06A4, U+06BA, U+1E0C-1E0F, U+1E20-1E21, U+1E24-1E25, U+1E2A-1E2B, U+1E36-1E3B, U+1E42-1E49, U+1E5A-1E63, U+1E6C-1E6F, U+1E80-1E85, U+1E8E-1E8F, U+1E92-1E93, U+1E97, U+1E9E, U+1EA0-1EF9, U+2070, U+2074-2079, U+207D-2089, U+208D-208E, U+20A4, U+20A6-20A7, U+20BD, U+2116-2117, U+2120, U+2126, U+212E, U+2153-2154, U+215B-215E, U+2202, U+2206, U+220F, U+2211-2212, U+2219, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+25A0-25A1, U+25B2-25B3, U+25B6-25B7, U+25BC-25BD, U+25C0-25C1, U+25C6, U+25CA, U+25CC, U+25FB-25FC, U+2766, U+F8FF, U+FB51, U+FB6B, U+FB6D, U+FB9F, U+FBE8-FBE9, U+FD3E-FD3F, U+FE80, U+FE82, U+FE84, U+FE86, U+FE88, U+FE8A-FEFC;
+}
+
+@font-face {
+  font-family: 'Tarif';
+  src: url('/assets/fonts/Tarif-Medium-latin.woff2') format('woff2');
   font-weight: 500;
   font-style: normal;
+  unicode-range: U+000D, U+0020-007E, U+00A0-00FF, U+2007, U+2012-2014, U+2016, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2042, U+2044, U+20AC, U+2122, U+2190-2193, U+2196-2199;
 }
 
 @font-face {
   font-family: 'Tarif';
-  src: url('/assets/fonts/Tarif-MediumItalic.woff2') format('woff2');
+  src: url('/assets/fonts/Tarif-Medium-ext.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  unicode-range: U+0100-0148, U+014A-017E, U+018F, U+0192, U+019D, U+01A0-01A1, U+01AF-01B0, U+01CD-01DC, U+01E6-01E7, U+01EA-01EB, U+01FA-01FF, U+0218-021B, U+0232-0233, U+0237, U+0259, U+0272, U+02B0, U+02C6-02C7, U+02D8-02DD, U+02E1-02E2, U+0300-0304, U+0306-030C, U+0311-0312, U+031B, U+0323-0324, U+0326-0328, U+032E, U+0331, U+0335-0338, U+0401-040C, U+040E-044F, U+0451-045C, U+045E-045F, U+0490-0491, U+060C, U+061B, U+061F, U+0621-063A, U+0640-0656, U+0660-0671, U+06A1, U+06A4, U+06BA, U+1E0C-1E0F, U+1E20-1E21, U+1E24-1E25, U+1E2A-1E2B, U+1E36-1E3B, U+1E42-1E49, U+1E5A-1E63, U+1E6C-1E6F, U+1E80-1E85, U+1E8E-1E8F, U+1E92-1E93, U+1E97, U+1E9E, U+1EA0-1EF9, U+2070, U+2074-2079, U+207D-2089, U+208D-208E, U+20A4, U+20A6-20A7, U+20BD, U+2116-2117, U+2120, U+2126, U+212E, U+2153-2154, U+215B-215E, U+2202, U+2206, U+220F, U+2211-2212, U+2219, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+25A0-25A1, U+25B2-25B3, U+25B6-25B7, U+25BC-25BD, U+25C0-25C1, U+25C6, U+25CA, U+25CC, U+25FB-25FC, U+2766, U+F8FF, U+FB51, U+FB6B, U+FB6D, U+FB9F, U+FBE8-FBE9, U+FD3E-FD3F, U+FE80, U+FE82, U+FE84, U+FE86, U+FE88, U+FE8A-FEFC;
+}
+
+@font-face {
+  font-family: 'Tarif';
+  src: url('/assets/fonts/Tarif-MediumItalic-latin.woff2') format('woff2');
   font-weight: 500;
   font-style: italic;
+  unicode-range: U+000D, U+0020-007E, U+00A0-00FF, U+2007, U+2012-2014, U+2016, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2042, U+2044, U+20AC, U+2122, U+2190-2193, U+2196-2199;
 }
 
 @font-face {
   font-family: 'Tarif';
-  src: url('/assets/fonts/Tarif-Bold.otf') format('opentype');
-  unicode-range: U+0100-1FFF, U+2070-20AB, U+20AD-2121, U+2123-218F, U+2200-10FFFF;
-  font-weight: 700;
-  font-style: normal;
+  src: url('/assets/fonts/Tarif-MediumItalic-ext.woff2') format('woff2');
+  font-weight: 500;
+  font-style: italic;
+  unicode-range: U+0100-0148, U+014A-017E, U+018F, U+0192, U+019D, U+01A0-01A1, U+01AF-01B0, U+01CD-01DB, U+01E6-01E7, U+01EA-01EB, U+01FA-01FF, U+0218-021B, U+0232-0233, U+0237, U+0259, U+0272, U+02B0, U+02C6-02C7, U+02D8-02DD, U+02E1-02E2, U+0300-0304, U+0306-030C, U+0311-0312, U+031B, U+0323-0324, U+0326-0328, U+032E, U+0331, U+0335-0338, U+0401-040C, U+040E-044F, U+0451-045C, U+045E-045F, U+0490-0491, U+1E0C-1E0F, U+1E20-1E21, U+1E24-1E25, U+1E2A-1E2B, U+1E36-1E3B, U+1E42-1E49, U+1E5A-1E63, U+1E6C-1E6F, U+1E80-1E85, U+1E8E-1E8F, U+1E92-1E93, U+1E97, U+1E9E, U+1EA0-1EF9, U+2070, U+2074-2079, U+207D-2089, U+208D-208E, U+20A4, U+20A6-20A7, U+20BD, U+2116-2117, U+2120, U+2126, U+212E, U+2153-2154, U+215B-215E, U+2202, U+2206, U+220F, U+2211-2212, U+2219, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+25A0-25A1, U+25B2-25B3, U+25B6-25B7, U+25BC-25BD, U+25C0-25C1, U+25C6, U+25CA, U+25CC, U+25FB-25FC, U+2766, U+F8FF;
 }
+
 @font-face {
   font-family: 'Tarif';
   src: url('/assets/fonts/Tarif-Bold-latin.woff2') format('woff2');
   font-weight: 700;
   font-style: normal;
-  unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-21FF;
+  unicode-range: U+000D, U+0020-007E, U+00A0-00FF, U+2007, U+2012-2014, U+2016, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2042, U+2044, U+20AC, U+2122, U+2190-2193, U+2196-2199;
 }
 
 @font-face {
   font-family: 'Tarif';
-  src: url('/assets/fonts/Tarif-BoldItalic.otf') format('opentype');
-  unicode-range: U+0100-1FFF, U+2070-20AB, U+20AD-2121, U+2123-218F, U+2200-10FFFF;
+  src: url('/assets/fonts/Tarif-Bold-ext.woff2') format('woff2');
   font-weight: 700;
-  font-style: italic;
+  font-style: normal;
+  unicode-range: U+0100-0148, U+014A-017E, U+018F, U+0192, U+019D, U+01A0-01A1, U+01AF-01B0, U+01CD-01DC, U+01E6-01E7, U+01EA-01EB, U+01FA-01FF, U+0218-021B, U+0232-0233, U+0237, U+0259, U+0272, U+02B0, U+02C6-02C7, U+02D8-02DD, U+02E1-02E2, U+0300-0304, U+0306-030C, U+0311-0312, U+031B, U+0323-0324, U+0326-0328, U+032E, U+0331, U+0335-0338, U+0401-040C, U+040E-044F, U+0451-045C, U+045E-045F, U+0490-0491, U+060C, U+061B, U+061F, U+0621-063A, U+0640-0656, U+0660-0671, U+06A1, U+06A4, U+06BA, U+1E0C-1E0F, U+1E20-1E21, U+1E24-1E25, U+1E2A-1E2B, U+1E36-1E3B, U+1E42-1E49, U+1E5A-1E63, U+1E6C-1E6F, U+1E80-1E85, U+1E8E-1E8F, U+1E92-1E93, U+1E97, U+1E9E, U+1EA0-1EF9, U+2070, U+2074-2079, U+207D-2089, U+208D-208E, U+20A4, U+20A6-20A7, U+20BD, U+2116-2117, U+2120, U+2126, U+212E, U+2153-2154, U+215B-215E, U+2202, U+2206, U+220F, U+2211-2212, U+2219, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+25A0-25A1, U+25B2-25B3, U+25B6-25B7, U+25BC-25BD, U+25C0-25C1, U+25C6, U+25CA, U+25CC, U+25FB-25FC, U+2766, U+F8FF, U+FB51, U+FB6B, U+FB6D, U+FB9F, U+FBE8-FBE9, U+FD3E-FD3F, U+FE80, U+FE82, U+FE84, U+FE86, U+FE88, U+FE8A-FEFC;
 }
+
 @font-face {
   font-family: 'Tarif';
   src: url('/assets/fonts/Tarif-BoldItalic-latin.woff2') format('woff2');
   font-weight: 700;
   font-style: italic;
-  unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-21FF;
+  unicode-range: U+000D, U+0020-007E, U+00A0-00FF, U+2007, U+2012-2014, U+2016, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2042, U+2044, U+20AC, U+2122, U+2190-2193, U+2196-2199;
 }
+
+@font-face {
+  font-family: 'Tarif';
+  src: url('/assets/fonts/Tarif-BoldItalic-ext.woff2') format('woff2');
+  font-weight: 700;
+  font-style: italic;
+  unicode-range: U+0100-0148, U+014A-017E, U+018F, U+0192, U+019D, U+01A0-01A1, U+01AF-01B0, U+01CD-01DB, U+01E6-01E7, U+01EA-01EB, U+01FA-01FF, U+0218-021B, U+0232-0233, U+0237, U+0259, U+0272, U+02B0, U+02C6-02C7, U+02D8-02DD, U+02E1-02E2, U+0300-0304, U+0306-030C, U+0311-0312, U+031B, U+0323-0324, U+0326-0328, U+032E, U+0331, U+0335-0338, U+0401-040C, U+040E-044F, U+0451-045C, U+045E-045F, U+0490-0491, U+1E0C-1E0F, U+1E20-1E21, U+1E24-1E25, U+1E2A-1E2B, U+1E36-1E3B, U+1E42-1E49, U+1E5A-1E63, U+1E6C-1E6F, U+1E80-1E85, U+1E8E-1E8F, U+1E92-1E93, U+1E97, U+1E9E, U+1EA0-1EF9, U+2070, U+2074-2079, U+207D-2089, U+208D-208E, U+20A4, U+20A6-20A7, U+20BD, U+2116-2117, U+2120, U+2126, U+212E, U+2153-2154, U+215B-215E, U+2202, U+2206, U+220F, U+2211-2212, U+2219, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+25A0-25A1, U+25B2-25B3, U+25B6-25B7, U+25BC-25BD, U+25C0-25C1, U+25C6, U+25CA, U+25CC, U+25FB-25FC, U+2766, U+F8FF;
+}
+
 
 * { box-sizing: border-box; }
 
