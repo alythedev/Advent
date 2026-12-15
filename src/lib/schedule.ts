@@ -6,6 +6,10 @@
 export const TOTAL_DAYS = 10;
 export const FIRST_DATE = '2026-12-15';
 
+/** Hackatime time counts from midnight ET on this date: projects with no
+ *  time since then aren't offered on the submit page. */
+export const TRACKING_START_DATE = '2026-12-13';
+
 /** Every mission opens and closes at midnight here. */
 export const MISSION_TIME_ZONE = 'America/New_York';
 

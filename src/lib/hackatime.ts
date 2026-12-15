@@ -36,25 +36,27 @@ export interface ProjectOption {
   name: string;
   /** seconds in the window asked for (today's mission, on the submit page) */
   seconds: number;
-  /** when you last coded in it, ever (ISO), or null */
+  /** when you last coded in it (ISO), or null */
   lastActive: string | null;
 }
 
 type Details = { projects?: { name: string; total_seconds: number; last_heartbeat: string | null; archived?: boolean }[] };
 
 /**
- * Every project, for the picker: the time in it between `start` and `end`
- * and when it was last worked on. Most recent first, archived ones left out.
+ * The projects for the picker: only ones with time since `since`, each with
+ * the time in it between `start` and `end` and when it was last worked on.
+ * Most recent first, archived ones left out.
  */
-export async function projectOptions(slackId: string, start: Date, end: Date): Promise<ProjectOption[]> {
+export async function projectOptions(slackId: string, since: Date, start: Date, end: Date): Promise<ProjectOption[]> {
   const id = encodeURIComponent(slackId);
-  const [all, today] = await Promise.all([
-    get<Details>(`${id}/projects/details`),
-    get<Details>(`${id}/projects/details`, { start_date: start.toISOString(), end_date: end.toISOString() }),
+  const range = (from: Date) => ({ start_date: from.toISOString(), end_date: end.toISOString() });
+  const [recent, today] = await Promise.all([
+    get<Details>(`${id}/projects/details`, range(since)),
+    get<Details>(`${id}/projects/details`, range(start)),
   ]);
   const inWindow = new Map((today.projects ?? []).map((p) => [p.name, p.total_seconds ?? 0]));
-  return (all.projects ?? [])
-    .filter((p) => p.name && !IGNORED.has(p.name) && !p.archived)
+  return (recent.projects ?? [])
+    .filter((p) => p.name && !IGNORED.has(p.name) && !p.archived && (p.total_seconds ?? 0) > 0)
     .map((p) => ({ name: p.name, seconds: Math.round(inWindow.get(p.name) ?? 0), lastActive: p.last_heartbeat ?? null }))
     .sort((a, b) => (b.lastActive ? Date.parse(b.lastActive) : 0) - (a.lastActive ? Date.parse(a.lastActive) : 0));
 }

@@ -9,7 +9,7 @@ import Platform from '../../../../layouts/Platform.astro';
 import { db, missions, modelFiles } from '../../../../db';
 import { formatDuration, HackatimeError, projectOptions, type ProjectOption } from '../../../../lib/hackatime';
 import { MAX_MODEL_FILES, MODEL_EXTENSIONS, SOURCE_EXTENSIONS } from '../../../../lib/modelFiles';
-import { missionWindow, windowState } from '../../../../lib/schedule';
+import { localMidnight, missionWindow, MISSION_TIME_ZONE, TRACKING_START_DATE, windowState } from '../../../../lib/schedule';
 import { canSubmit, findSubmission, formFor, submitMission } from '../../../../lib/submissions';
 
 export const prerender = false;
@@ -45,7 +45,9 @@ let projects: ProjectOption[] = [];
 if (!blocked) {
   try {
     const now = new Date();
-    projects = await projectOptions(user.slackId!, window.start, now < window.end ? now : window.end);
+    // only projects with time since tracking started
+    const since = localMidnight(TRACKING_START_DATE, MISSION_TIME_ZONE);
+    projects = await projectOptions(user.slackId!, since, window.start, now < window.end ? now : window.end);
   } catch (e) {
     if (!(e instanceof HackatimeError)) throw e;
     error ??= e.message;
@@ -279,7 +281,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                   </p>
                 </div>
               ) : (
-                <p class="submit-note">No Hackatime projects yet: set up <a href="https://hackatime.hackclub.com" target="_blank" rel="noopener">Hackatime</a> and start coding!</p>
+                <p class="submit-note">No Hackatime projects with time since 13 December yet: set up <a href="https://hackatime.hackclub.com" target="_blank" rel="noopener">Hackatime</a> and start coding!</p>
               )}
             </fieldset>
 
