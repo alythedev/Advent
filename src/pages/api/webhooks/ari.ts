@@ -5,6 +5,8 @@ import { Ari, type AriWebhookEvent } from '@hackclub/ari';
 import { ARI_WEBHOOK_SECRET } from 'astro:env/server';
 import { eq } from 'drizzle-orm';
 import { ariDeliveries, db, submissions } from '../../../db';
+import { queueSubmissionMessage, reviewKind } from '../../../lib/slackMessages';
+import { kickQueue } from '../../../lib/slackQueue';
 
 export const prerender = false;
 
@@ -56,10 +58,15 @@ const handler = ARI_WEBHOOK_SECRET
               .where(eq(submissions.id, event.external_id))
               .returning({ id: submissions.id });
             if (!updated.length) console.warn(`[ari] ${name} for unknown submission ${event.external_id}`);
+            // DM them the decision (if that message is on at /admin/slack),
+            // queued with the change so it's sent exactly once
+            const kind = reviewKind(status);
+            if (updated.length && kind) await queueSubmissionMessage(kind, event.external_id, tx);
           } else if (event.event === 'review.fraud' && event.fraud.verdict === 'failed') {
             console.warn('[ari] fraud check failed', event.external_id, event.fraud.checks);
           }
         });
+        kickQueue();
       },
     })
   : null;

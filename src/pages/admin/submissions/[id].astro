@@ -47,7 +47,10 @@ const ari = ariState(s);
   subtitle={`Day ${s.day}: ${m.title}`}
   back={{ href: `/admin/submissions/?day=${s.day}`, label: `Day ${s.day} submissions` }}
 >
-  <span slot="actions" class={`pill ${s.status}`}>{STATUS_LABEL[s.status]}</span>
+  <Fragment slot="actions">
+    {u.slackId && <a class="button ghost" href={`/admin/slack/?to=${u.slackId}`}>Message on Slack</a>}
+    <span class={`pill ${s.status}`} style="align-self:center">{STATUS_LABEL[s.status]}</span>
+  </Fragment>
 
   {ari !== 'sent' && (
     <p class:list={['notice', ari === 'failed' ? 'error' : 'warn']}>

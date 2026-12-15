@@ -1,0 +1,190 @@
+---
+// Everything the bot has sent or is about to: the console's sends with how
+// far along they are (stop one, or try its failures again), then every
+// message, filtered by kind, status or send.
+import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
+import Admin from '../../../layouts/Admin.astro';
+import SlackTabs from '../../../components/SlackTabs.astro';
+import { db, slackBatches, slackMessages, users } from '../../../db';
+import { ago, formatEt } from '../../../lib/adminData';
+import { AUTO, AUTO_KINDS } from '../../../lib/slackMessages';
+import { cancelBatch, kickQueue, retryFailed } from '../../../lib/slackQueue';
+
+export const prerender = false;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const id = (value: FormDataEntryValue | string | null) => (typeof value === 'string' && UUID.test(value) ? value : undefined);
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('action') ?? '');
+  if (action === 'retry') await retryFailed({ id: id(form.get('id')) });
+  if (action === 'retry-batch') await retryFailed({ batchId: id(form.get('batch')) });
+  if (action === 'cancel') { const b = id(form.get('batch')); if (b) await cancelBatch(b); }
+  if (action === 'kick') kickQueue();
+  return Astro.redirect(Astro.url.pathname + Astro.url.search, 303);
+}
+
+const KINDS: Record<string, string> = {
+  custom: 'Console', test: 'Test',
+  ...Object.fromEntries(AUTO_KINDS.map((k) => [k, AUTO[k].label])),
+};
+const STATES = ['queued', 'sending', 'sent', 'failed'] as const;
+
+const p = Astro.url.searchParams;
+const batch = id(p.get('batch'));
+const kind = p.get('kind') && p.get('kind')! in KINDS ? p.get('kind')! : '';
+const status = (STATES as readonly string[]).includes(p.get('status') ?? '') ? (p.get('status') as (typeof STATES)[number]) : '';
+const page = Math.max(1, Math.floor(Number(p.get('page')) || 1));
+const PAGE = 50;
+
+const href = (change: Record<string, string | number | undefined>) => {
+  const q = new URLSearchParams();
+  const next = { batch, kind, status, page: 1, ...change };
+  for (const [k, v] of Object.entries(next)) if (v && !(k === 'page' && v === 1)) q.set(k, String(v));
+  const s = q.toString();
+  return `/admin/slack/log/${s ? `?${s}` : ''}`;
+};
+
+const counts = (where?: SQL) =>
+  db
+    .select({
+      batchId: slackMessages.batchId,
+      queued: sql<number>`count(*) filter (where ${slackMessages.status} in ('queued', 'sending'))`.mapWith(Number),
+      sent: sql<number>`count(*) filter (where ${slackMessages.status} = 'sent')`.mapWith(Number),
+      failed: sql<number>`count(*) filter (where ${slackMessages.status} = 'failed')`.mapWith(Number),
+    })
+    .from(slackMessages)
+    .where(where)
+    .groupBy(slackMessages.batchId);
+
+const batches = await db
+  .select({ b: slackBatches, by: users.name })
+  .from(slackBatches)
+  .leftJoin(users, eq(users.id, slackBatches.sentBy))
+  .where(batch ? eq(slackBatches.id, batch) : undefined)
+  .orderBy(desc(slackBatches.createdAt))
+  .limit(batch ? 1 : 8);
+const progress = new Map((await counts()).map((c) => [c.batchId, c]));
+
+const where = and(
+  batch ? eq(slackMessages.batchId, batch) : undefined,
+  kind ? eq(slackMessages.kind, kind) : undefined,
+  status ? eq(slackMessages.status, status) : undefined,
+);
+const [{ total }] = await db.select({ total: sql<number>`count(*)`.mapWith(Number) }).from(slackMessages).where(where);
+const messages = await db
+  .select({ m: slackMessages, name: users.name })
+  .from(slackMessages)
+  .leftJoin(users, eq(users.id, slackMessages.userId))
+  .where(where)
+  .orderBy(desc(slackMessages.createdAt))
+  .limit(PAGE)
+  .offset((page - 1) * PAGE);
+const [{ waiting }] = await db
+  .select({ waiting: sql<number>`count(*)`.mapWith(Number) })
+  .from(slackMessages)
+  .where(eq(slackMessages.status, 'queued'));
+const now = Date.now();
+const pages = Math.max(1, Math.ceil(total / PAGE));
+---
+<Admin title="Slack bot" section="slack" subtitle={batch ? 'One send' : 'Everything the bot has sent'} back={batch ? { href: '/admin/slack/log/', label: 'All messages' } : undefined}>
+  <SlackTabs active="log" />
+  {waiting > 0 && (
+    <form method="post" class="notice warn" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <span>{waiting} message{waiting === 1 ? '' : 's'} waiting to go out. This page doesn't update by itself: reload to see progress.</span>
+      <button class="small ghost" name="action" value="kick">Nudge the queue</button>
+    </form>
+  )}
+
+  {batches.length > 0 && (
+    <section class="card flush" style="margin-bottom:18px">
+      <div class="card-head"><h2>{batch ? 'This send' : 'Sends from the console'}</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Sent</th><th>To</th><th>Message</th><th>Progress</th><th></th></tr></thead>
+          <tbody>
+            {batches.map(({ b, by }) => {
+              const c = progress.get(b.id) ?? { queued: 0, sent: 0, failed: 0 };
+              const all = c.queued + c.sent + c.failed || 1;
+              return (
+                <tr>
+                  <td><span title={formatEt(b.createdAt)}>{ago(b.createdAt, now)}</span><div class="muted">by {by ?? 'someone'}</div></td>
+                  <td><a href={href({ batch: b.id, kind: '', status: '' })}>{b.audience}</a></td>
+                  <td><div class="msg-text">{b.text.length > 160 ? `${b.text.slice(0, 160)}…` : b.text}</div></td>
+                  <td>
+                    <div class="progress" title={`${c.sent} sent · ${c.queued} waiting · ${c.failed} failed`}>
+                      <span class="sent" style={`width:${(c.sent / all) * 100}%`}></span>
+                      <span class="queued" style={`width:${(c.queued / all) * 100}%`}></span>
+                      <span class="failed" style={`width:${(c.failed / all) * 100}%`}></span>
+                    </div>
+                    <div class="muted">{c.sent} sent{c.queued ? ` · ${c.queued} waiting` : ''}{c.failed ? ` · ${c.failed} failed` : ''}</div>
+                  </td>
+                  <td>
+                    <form method="post" class="button-row">
+                      <input type="hidden" name="batch" value={b.id}>
+                      {c.queued > 0 && <button class="small ghost" name="action" value="cancel">Stop</button>}
+                      {c.failed > 0 && <button class="small ghost" name="action" value="retry-batch">Try failed again</button>}
+                    </form>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )}
+
+  <nav class="tabs" aria-label="Kind">
+    <a href={href({ kind: '' })} class:list={{ active: !kind }}>All kinds</a>
+    {Object.entries(KINDS).map(([k, label]) => <a href={href({ kind: k })} class:list={{ active: kind === k }}>{label}</a>)}
+  </nav>
+  <nav class="tabs" aria-label="Status">
+    <a href={href({ status: '' })} class:list={{ active: !status }}>Any status</a>
+    {STATES.map((s) => <a href={href({ status: s })} class:list={{ active: status === s }}>{s[0].toUpperCase() + s.slice(1)}</a>)}
+  </nav>
+
+  <section class="card flush">
+    {messages.length ? (
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>When</th><th>To</th><th>Kind</th><th>Message</th><th>Status</th></tr></thead>
+          <tbody>
+            {messages.map(({ m, name }) => (
+              <tr>
+                <td><span title={formatEt(m.createdAt)}>{ago(m.createdAt, now)}</span></td>
+                <td>
+                  {name ? <span class="person">{name}</span> : m.kind === 'announce' ? <span class="person">#advent</span> : null}
+                  <div class="muted">{m.channel}</div>
+                  {m.submissionId && <a class="muted" href={`/admin/submissions/${m.submissionId}/`}>submission</a>}
+                </td>
+                <td><span class="tag">{KINDS[m.kind] ?? m.kind}</span></td>
+                <td><div class="msg-text">{m.text}</div></td>
+                <td>
+                  <span class:list={['pill', { approved: m.status === 'sent', rejected: m.status === 'failed', changes: m.status === 'queued', in_review: m.status === 'sending' }]}>{m.status}</span>
+                  {m.error && <div class="error muted">{m.error}</div>}
+                  {m.status === 'failed' && (
+                    <form method="post"><input type="hidden" name="id" value={m.id}><button class="small ghost" name="action" value="retry">Try again</button></form>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ) : (
+      <p class="empty">No messages {kind || status || batch ? 'match' : 'yet'}.</p>
+    )}
+    {total > PAGE && (
+      <div class="pager">
+        <span class="muted">{(page - 1) * PAGE + 1}–{Math.min(page * PAGE, total)} of {total}</span>
+        <span class="pages">
+          {page > 1 && <a href={href({ page: page - 1 })}>← Previous</a>}
+          <span class="muted">Page {page} of {pages}</span>
+          {page < pages && <a href={href({ page: page + 1 })}>Next →</a>}
+        </span>
+      </div>
+    )}
+  </section>
+</Admin>

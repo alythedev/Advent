@@ -3,6 +3,8 @@ import { HACKATIME_MIN_MINUTES } from 'astro:env/server';
 import { and, eq, inArray, isNull, notInArray } from 'drizzle-orm';
 import { db, modelFiles, submissions, users, type Mission, type Submission, type User } from '../db';
 import { sendToAri } from './ari';
+import { queueSubmissionMessage } from './slackMessages';
+import { kickQueue } from './slackQueue';
 import { formatDuration, HackatimeError, listProjects, secondsBetween } from './hackatime';
 import { isSourceName, isStepName, MAX_MODEL_FILES, pickedFiles } from './modelFiles';
 import { missionWindow, windowState } from './schedule';
@@ -221,5 +223,9 @@ export async function submitMission(
   }
 
   await sendToAri(id, { resend: Boolean(existing) });
+  // "Got it!" on Slack, if that message is on; Slack trouble never blocks a submission
+  await queueSubmissionMessage('received', id)
+    .then((queued) => queued && kickQueue())
+    .catch((error) => console.error(`[slack] couldn't queue the received message: ${error}`));
   return { ok: true };
 }

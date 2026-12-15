@@ -245,3 +245,25 @@ a.stat:hover { border-color: var(--line-strong); background: #fff; }
   .grid.two, .grid.halves, .detail { grid-template-columns: 1fr; }
   .admin .pair { grid-template-columns: 1fr; }
 }
+
+/* ---------- the Slack bot ---------- */
+.admin [hidden] { display: none !important; }
+.choices { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
+.choices legend { font-weight: 700; margin-bottom: 6px; padding: 0; }
+.choices label { font-weight: 400; }
+.button-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.confirm { border-color: #f0d9a6; box-shadow: 0 0 0 3px #fdf0d6; }
+.confirm .label { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--soft); margin: 0 0 6px; }
+.slack-preview {
+  margin: 0 0 12px; padding: 12px 14px; border-radius: 8px; background: #fff; border: 1px solid var(--line);
+  font-family: -apple-system, 'Segoe UI', sans-serif; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.auto { display: grid; gap: 10px; }
+.auto .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.auto h2 { margin: 0; font-size: 20px; }
+.auto .placeholders code { margin-right: 4px; }
+.progress { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #f1e4d3; min-width: 120px; }
+.progress .sent { background: #6aad4f; }
+.progress .failed { background: #d8695f; }
+.progress .queued { background: #e5a73c; }
+.msg-text { max-width: 460px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }

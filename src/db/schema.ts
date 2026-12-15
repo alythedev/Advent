@@ -3,6 +3,7 @@ import {
   boolean,
   customType,
   date,
+  index,
   integer,
   pgEnum,
   pgTable,
@@ -206,3 +207,49 @@ export const modelFiles = pgTable('model_files', {
 });
 
 export type ModelFile = typeof modelFiles.$inferSelect;
+
+/** One send from the Slack console (/admin/slack): who it went to and what
+ *  it said. Its messages are slackMessages with this batchId. */
+export const slackBatches = pgTable('slack_batches', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /** who it went to, in words ("Everyone who sent day 3") */
+  audience: text('audience').notNull(),
+  /** the message as written, placeholders and all */
+  text: text('text').notNull(),
+  sentBy: uuid('sent_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const slackMessageStatus = pgEnum('slack_message_status', ['queued', 'sending', 'sent', 'failed']);
+
+/**
+ * Every message the Slack bot sends, as a queue: rows are made "queued" and
+ * a worker (src/lib/slackQueue.ts) sends them in order, a few a second, so
+ * big sends keep to Slack's limits and carry on after a restart.
+ */
+export const slackMessages = pgTable(
+  'slack_messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    batchId: uuid('batch_id').references(() => slackBatches.id, { onDelete: 'cascade' }),
+    /** why it was sent: custom, test, received, approved, changes, rejected,
+     *  announce or reminder (see src/lib/slackMessages.ts) */
+    kind: text('kind').notNull(),
+    /** a Slack user ID (a DM) or a channel ID */
+    channel: text('channel').notNull(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    submissionId: uuid('submission_id').references(() => submissions.id, { onDelete: 'set null' }),
+    /** the message, placeholders filled in (Slack mrkdwn) */
+    text: text('text').notNull(),
+    status: slackMessageStatus('status').notNull().default('queued'),
+    error: text('error'),
+    attempts: integer('attempts').notNull().default(0),
+    /** Slack's timestamp for the sent message */
+    slackTs: text('slack_ts'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+  },
+  (t) => [index('slack_messages_status').on(t.status, t.createdAt), index('slack_messages_batch').on(t.batchId)],
+);
+
+export type SlackMessage = typeof slackMessages.$inferSelect;

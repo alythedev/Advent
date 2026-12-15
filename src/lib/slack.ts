@@ -14,8 +14,32 @@ async function slack(method: string, params: Record<string, string>): Promise<Sl
     body: new URLSearchParams(params),
     signal: AbortSignal.timeout(5000),
   });
+  if (response.status === 429) {
+    // too fast: Slack says how many seconds to wait
+    return { ok: false, error: 'ratelimited', retryAfter: Number(response.headers.get('Retry-After')) || 30 };
+  }
   return (await response.json()) as SlackResponse;
 }
+
+/** Whether the bot has a token, so it can send anything at all. */
+export const slackConfigured = () => Boolean(SLACK_BOT_TOKEN);
+
+export type PostResult =
+  | { ok: true; ts: string }
+  | { ok: false; error: string; retryAfter?: number };
+
+/** Posts a message (Slack mrkdwn) as the bot, to a channel or, given a user
+ *  ID, as a DM. Rejects only if Slack can't be reached. */
+export async function postMessage(channel: string, text: string): Promise<PostResult> {
+  if (!SLACK_BOT_TOKEN) return { ok: false, error: "The Slack bot isn't set up (SLACK_BOT_TOKEN)." };
+  const body = await slack('chat.postMessage', { channel, text, unfurl_links: 'false', unfurl_media: 'false' });
+  if (body.ok) return { ok: true, ts: String(body.ts ?? '') };
+  return { ok: false, error: body.error ?? 'unknown_error', retryAfter: body.retryAfter as number | undefined };
+}
+
+/** The bot's own profile link for a Slack ID: <@U123>, which Slack shows as
+ *  their name. */
+export const mention = (slackId: string) => `<@${slackId}>`;
 
 /** Adds someone to #advent (SLACK_ADVENT_CHANNEL). Resolves true if they've
  *  just been added, false if they were already in it or it didn't work. The

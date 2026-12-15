@@ -1,0 +1,220 @@
+---
+// The Slack console: write a message, pick who gets it (people by Slack ID,
+// everyone, everyone who sent or didn't send a day, or a post in #advent),
+// check who that is, then send. Each person's {name}s are filled in.
+import { desc, ilike, isNotNull, or, and } from 'drizzle-orm';
+import Admin from '../../../layouts/Admin.astro';
+import SlackTabs from '../../../components/SlackTabs.astro';
+import { db, users, type Submission } from '../../../db';
+import { allMissions } from '../../../lib/missions';
+import { slackConfigured } from '../../../lib/slack';
+import { STATUSES, STATUS_LABEL } from '../../../lib/adminData';
+import {
+  describeAudience, parseSlackIds, previewText, queueBroadcast, recipients, type Audience, type Recipient,
+} from '../../../lib/slackMessages';
+import { kickQueue } from '../../../lib/slackQueue';
+
+export const prerender = false;
+
+const me = Astro.locals.user!;
+const missions = await allMissions();
+
+// what's in the form (also on the way back from "Check who gets it")
+let type = 'people';
+let people = Astro.url.searchParams.get('to') ?? '';
+let day = 1;
+let status = '';
+let activeOnly = false;
+let message = '';
+let error: string | null = null;
+let preview: { audience: Audience; people: Recipient[]; sample: string } | null = null;
+let notice: string | null = null;
+
+/** The audience the form describes, or an error to show. */
+function audienceFrom(): Audience | string {
+  switch (type) {
+    case 'channel': return { type: 'channel' };
+    case 'everyone': return { type: 'everyone' };
+    case 'submitted': return { type: 'submitted', day, status: (STATUSES as string[]).includes(status) ? (status as Submission['status']) : null };
+    case 'not_submitted': return { type: 'not_submitted', day, activeOnly };
+    default: {
+      const { ids, bad } = parseSlackIds(people);
+      if (bad.length) return `These aren't Slack IDs: ${bad.slice(0, 5).join(', ')}. Slack IDs look like U0123ABCD.`;
+      if (!ids.length) return 'Add at least one Slack ID.';
+      if (ids.length > 200) return 'Up to 200 Slack IDs at a time.';
+      return { type: 'people', slackIds: ids };
+    }
+  }
+}
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('action') ?? '');
+  type = String(form.get('type') ?? 'people');
+  people = String(form.get('people') ?? '');
+  day = Number(form.get('day')) || 1;
+  status = String(form.get('status') ?? '');
+  activeOnly = form.get('activeOnly') === 'on';
+  message = String(form.get('message') ?? '').trim();
+
+  if (!message) error = 'Write a message first.';
+  else if (message.length > 3000) error = 'Keep it under 3000 characters.';
+  else if (action === 'test') {
+    // just to the admin sending it, to see how it looks in Slack
+    if (!me.slackId) error = 'Your account has no Slack ID to send a test to.';
+    else {
+      await queueBroadcast({ type: 'people', slackIds: [me.slackId] }, message, me.id, 'test');
+      kickQueue();
+      notice = 'Sent you a test DM.';
+    }
+  } else {
+    const audience = audienceFrom();
+    if (typeof audience === 'string') error = audience;
+    else if (action === 'send') {
+      // the count they confirmed: if it's changed since, check again first
+      const expected = Number(form.get('expected'));
+      const now = await recipients(audience);
+      if (now.length !== expected) {
+        error = `That's now ${now.length} people (it was ${expected}). Check the list again before sending.`;
+        preview = { audience, people: now, sample: previewText(message, now[0], audience.type === 'channel') };
+      } else if (!now.length) {
+        error = 'Nobody to send it to.';
+      } else {
+        const { batchId } = await queueBroadcast(audience, message, me.id);
+        kickQueue();
+        return Astro.redirect(`/admin/slack/log/?batch=${batchId}`, 303);
+      }
+    } else {
+      const found = await recipients(audience);
+      preview = { audience, people: found, sample: previewText(message, found[0], audience.type === 'channel') };
+      if (!found.length) error = 'Nobody matches that.';
+    }
+  }
+}
+
+// finding someone's Slack ID by their name or email
+const find = (Astro.url.searchParams.get('find') ?? '').trim().slice(0, 100);
+const matches = find
+  ? await db
+      .select({ name: users.name, email: users.email, slackId: users.slackId })
+      .from(users)
+      .where(and(isNotNull(users.slackId), or(ilike(users.name, `%${find}%`), ilike(users.email, `%${find}%`), ilike(users.slackId, `%${find}%`))))
+      .orderBy(desc(users.createdAt))
+      .limit(10)
+  : [];
+const addTo = (id: string) => {
+  const list = parseSlackIds(people).ids;
+  return `/admin/slack/?to=${encodeURIComponent([...new Set([...list, id])].join(', '))}`;
+};
+---
+<Admin title="Slack bot" section="slack" subtitle="Message people from the Advent bot">
+  <SlackTabs active="compose" />
+  {!slackConfigured() && <p class="notice warn">The Slack bot isn't set up (SLACK_BOT_TOKEN), so messages will fail.</p>}
+  {notice && <p class="notice">{notice}</p>}
+  {error && <p class="notice error">{error}</p>}
+
+  <div class="grid two">
+    <section class="card">
+      <h2>Send a message</h2>
+      <form class="stack" method="post" id="compose">
+        <fieldset class="choices">
+          <legend>Who gets it</legend>
+          <label class="inline"><input type="radio" name="type" value="people" checked={type === 'people'}> Particular people (DMs)</label>
+          <label class="inline"><input type="radio" name="type" value="submitted" checked={type === 'submitted'}> Everyone who sent a mission</label>
+          <label class="inline"><input type="radio" name="type" value="not_submitted" checked={type === 'not_submitted'}> Everyone who hasn't sent a mission</label>
+          <label class="inline"><input type="radio" name="type" value="everyone" checked={type === 'everyone'}> Everyone who has signed in</label>
+          <label class="inline"><input type="radio" name="type" value="channel" checked={type === 'channel'}> A post in #advent</label>
+        </fieldset>
+
+        <label data-for="people">Slack IDs <span class="muted">(commas, spaces or one per line; find someone on the right)</span>
+          <textarea class="short" name="people" placeholder="U0123ABCD, U0456EFGH">{people}</textarea>
+        </label>
+        <div class="pair" data-for="submitted not_submitted">
+          <label>Mission
+            <select name="day">
+              {missions.map((m) => <option value={m.day} selected={m.day === day}>Day {m.day}: {m.title}</option>)}
+            </select>
+          </label>
+          <label data-for="submitted">Status
+            <select name="status">
+              <option value="">Any</option>
+              {STATUSES.map((st) => <option value={st} selected={status === st}>{STATUS_LABEL[st]}</option>)}
+            </select>
+          </label>
+          <label class="inline" data-for="not_submitted" style="align-self:end">
+            <input type="checkbox" name="activeOnly" checked={activeOnly}> Only people who sent another mission
+          </label>
+        </div>
+
+        <label>Message <span class="muted">(Slack formatting: *bold*, _italic_, &lt;https://link|text&gt;. In DMs, {'{name}'}, {'{first_name}'} and {'{mention}'} become each person's.)</span>
+          <textarea class="short" name="message" rows="7" maxlength="3000" required>{message}</textarea>
+        </label>
+
+        <div class="button-row">
+          <button type="submit" name="action" value="preview">Check who gets it</button>
+          <button type="submit" name="action" value="test" class="ghost" formnovalidate>Send me a test</button>
+        </div>
+      </form>
+    </section>
+
+    <div class="grid" style="margin:0;align-content:start">
+      {preview && (
+        <section class="card confirm">
+          <h2>{preview.people.length} {preview.audience.type === 'channel' ? 'post' : preview.people.length === 1 ? 'person' : 'people'}</h2>
+          <p class="muted" style="margin-top:0">{describeAudience(preview.audience)}</p>
+          {preview.people.length > 0 && (
+            <Fragment>
+              <p class="label">What {preview.people[0].name ?? 'they'} will get</p>
+              <pre class="slack-preview">{preview.sample}</pre>
+              {preview.audience.type !== 'channel' && (
+                <p class="muted">
+                  {preview.people.slice(0, 12).map((p) => p.name ?? p.slackId).join(', ')}
+                  {preview.people.length > 12 && ` and ${preview.people.length - 12} more`}
+                </p>
+              )}
+              <button type="submit" form="compose" name="action" value="send">
+                {preview.audience.type === 'channel' ? 'Post in #advent' : `Send to ${preview.people.length} ${preview.people.length === 1 ? 'person' : 'people'}`}
+              </button>
+              <input type="hidden" form="compose" name="expected" value={preview.people.length}>
+              <p class="muted">Big sends go out a few a second; you can stop one from the message log.</p>
+            </Fragment>
+          )}
+        </section>
+      )}
+
+      <section class="card">
+        <h2>Find someone</h2>
+        <form class="filters" method="get" style="margin:0">
+          {people && <input type="hidden" name="to" value={people}>}
+          <label class="grow">Name, email or Slack ID<input type="search" name="find" value={find}></label>
+          <button type="submit">Find</button>
+        </form>
+        {find && (matches.length ? (
+          <table>
+            <tbody>
+              {matches.map((m) => (
+                <tr>
+                  <td><span class="person">{m.name ?? m.email}</span><div class="muted">{m.slackId}</div></td>
+                  <td class="num"><a href={addTo(m.slackId!)}>Add</a></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <p class="muted">Nobody found.</p>)}
+      </section>
+    </div>
+  </div>
+</Admin>
+
+<script>
+  // show only the fields for the audience that's picked
+  const form = document.querySelector<HTMLFormElement>('#compose')!;
+  const update = () => {
+    const type = (form.elements.namedItem('type') as RadioNodeList).value;
+    form.querySelectorAll<HTMLElement>('[data-for]').forEach((el) => {
+      el.hidden = !el.dataset.for!.split(' ').includes(type);
+    });
+  };
+  form.addEventListener('change', update);
+  update();
+</script>

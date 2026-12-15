@@ -6,6 +6,7 @@ import type { APIContext, MiddlewareNext } from 'astro';
 import { currentUser } from './lib/session';
 import { isAdmin } from './lib/admin';
 import { platformOpen } from './lib/settings';
+import { startSlackWorker } from './lib/slackQueue';
 
 // Sent with every page: no other site may show ours in a frame (so nobody
 // can trick an organiser into clicking "Open the platform" through one),
@@ -43,6 +44,8 @@ async function guard(context: APIContext, next: MiddlewareNext): Promise<Respons
   context.locals.isAdmin = false;
   // prerendered pages (the landing page) are built ahead of time: no user
   if (context.isPrerendered) return next();
+  // the Slack bot's queue and its once-a-minute checks (started once)
+  startSlackWorker();
 
   const user = await currentUser(context.cookies);
   context.locals.user = user;

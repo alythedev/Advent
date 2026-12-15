@@ -1,0 +1,93 @@
+---
+// The messages the bot sends by itself: review decisions, "got it", the
+// mission-opens post in #advent and the closing-soon reminder. Each can be
+// turned on or off and reworded.
+import Admin from '../../../layouts/Admin.astro';
+import SlackTabs from '../../../components/SlackTabs.astro';
+import { db, slackMessages } from '../../../db';
+import { allMissions } from '../../../lib/missions';
+import { slackConfigured } from '../../../lib/slack';
+import { AUTO, AUTO_KINDS, autoSettings, sampleText, saveAuto, type AutoKind } from '../../../lib/slackMessages';
+import { kickQueue } from '../../../lib/slackQueue';
+
+export const prerender = false;
+
+const me = Astro.locals.user!;
+const missions = await allMissions();
+const sampleMission = missions.find((m) => m.published) ?? missions[0];
+
+let notice: string | null = null;
+let error: string | null = null;
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const kind = String(form.get('kind') ?? '') as AutoKind;
+  const action = String(form.get('action') ?? 'save');
+  const template = String(form.get('template') ?? '');
+  if (!AUTO_KINDS.includes(kind)) error = "That isn't one of the automatic messages.";
+  else if (action === 'test') {
+    if (!me.slackId) error = 'Your account has no Slack ID to send a test to.';
+    else {
+      await db.insert(slackMessages).values({
+        kind: 'test',
+        channel: me.slackId,
+        userId: me.id,
+        text: sampleText(kind, template || AUTO[kind].template, me, sampleMission),
+      });
+      kickQueue();
+      notice = `Sent you a test of "${AUTO[kind].label}" (not saved).`;
+    }
+  } else {
+    const on = form.get('on') === 'on';
+    if (action === 'reset') await saveAuto(kind, on, AUTO[kind].template);
+    else if (!template.trim()) error = "The message can't be empty: use Reset to go back to the default.";
+    else await saveAuto(kind, on, template);
+    if (!error) return Astro.redirect(`/admin/slack/automatic/?saved=${kind}#${kind}`, 303);
+  }
+}
+const saved = Astro.url.searchParams.get('saved') as AutoKind | null;
+if (saved && AUTO_KINDS.includes(saved)) notice = `Saved "${AUTO[saved].label}".`;
+
+const autos = await autoSettings();
+const groups: { title: string; kinds: AutoKind[] }[] = [
+  { title: 'Updates about their projects (DMs)', kinds: ['received', 'approved', 'changes', 'rejected'] },
+  { title: 'Missions', kinds: ['announce', 'reminder'] },
+];
+---
+<Admin title="Slack bot" section="slack" subtitle="What the bot sends by itself">
+  <SlackTabs active="automatic" />
+  {!slackConfigured() && <p class="notice warn">The Slack bot isn't set up (SLACK_BOT_TOKEN), so messages will fail.</p>}
+  {notice && <p class="notice">{notice}</p>}
+  {error && <p class="notice error">{error}</p>}
+
+  {groups.map((g) => (
+    <Fragment>
+      <h2>{g.title}</h2>
+      <div class="grid halves">
+        {g.kinds.map((kind) => {
+          const a = autos[kind];
+          return (
+            <form class="card auto" method="post" id={kind}>
+              <input type="hidden" name="kind" value={kind}>
+              <div class="top">
+                <h2>{a.label}</h2>
+                <label class="inline"><input type="checkbox" name="on" checked={a.on}> On</label>
+              </div>
+              <p class="muted" style="margin:0">{a.help}</p>
+              <textarea class="short" name="template" rows="5" maxlength="3000" aria-label={`${a.label} message`}>{a.template}</textarea>
+              <p class="muted placeholders" style="margin:0">{a.placeholders.map((p) => <code>{p}</code>)}</p>
+              <details>
+                <summary class="muted">How it looks</summary>
+                <pre class="slack-preview" style="margin-top:8px">{sampleText(kind, a.template, me, sampleMission)}</pre>
+              </details>
+              <div class="button-row">
+                <button type="submit" name="action" value="save">Save</button>
+                <button type="submit" name="action" value="test" class="ghost">Send me a test</button>
+                {a.template !== AUTO[kind].template && <button type="submit" name="action" value="reset" class="ghost">Reset to default</button>}
+              </div>
+            </form>
+          );
+        })}
+      </div>
+    </Fragment>
+  ))}
+</Admin>

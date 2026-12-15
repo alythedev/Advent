@@ -3,11 +3,11 @@
 // between them, and the page's title (with room for buttons beside it).
 import '../styles/style.css';
 import '../styles/admin.css';
-import { count, isNull } from 'drizzle-orm';
-import { db, submissions } from '../db';
+import { and, count, eq, isNull, sql } from 'drizzle-orm';
+import { db, slackMessages, submissions } from '../db';
 import { platformOpen } from '../lib/settings';
 
-export type Section = 'overview' | 'submissions' | 'missions' | 'feedback' | 'settings';
+export type Section = 'overview' | 'submissions' | 'missions' | 'feedback' | 'slack' | 'settings';
 
 interface Props {
   title: string;
@@ -21,14 +21,24 @@ const { title, section, subtitle, back } = Astro.props;
 
 // the sidebar's badges
 const [{ unsent }] = await db.select({ unsent: count() }).from(submissions).where(isNull(submissions.ariId));
+// Slack messages that failed in the last day (not ones an admin cancelled)
+const [{ failed }] = await db
+  .select({ failed: count() })
+  .from(slackMessages)
+  .where(and(
+    eq(slackMessages.status, 'failed'),
+    sql`coalesce(${slackMessages.error}, '') <> 'Cancelled'`,
+    sql`${slackMessages.createdAt} > now() - interval '1 day'`,
+  ));
 const open = await platformOpen();
 const user = Astro.locals.user;
 
-const links: { key: Section; href: string; label: string; badge?: number }[] = [
+const links: { key: Section; href: string; label: string; badge?: number; badgeTitle?: string }[] = [
   { key: 'overview', href: '/admin/', label: 'Overview' },
   { key: 'submissions', href: '/admin/submissions/', label: 'Submissions', badge: unsent || undefined },
   { key: 'missions', href: '/admin/missions/', label: 'Missions' },
   { key: 'feedback', href: '/admin/feedback/', label: 'Guide feedback' },
+  { key: 'slack', href: '/admin/slack/', label: 'Slack bot', badge: failed || undefined, badgeTitle: "Messages that couldn't be sent" },
   { key: 'settings', href: '/admin/settings/', label: 'Settings' },
 ];
 ---
@@ -47,7 +57,7 @@ const links: { key: Section; href: string; label: string; badge?: number }[] = [
       {links.map((l) => (
         <a href={l.href} class:list={{ active: l.key === section }} aria-current={l.key === section ? 'page' : undefined}>
           {l.label}
-          {l.badge && <span class="badge" title="Not taken by Ari">{l.badge}</span>}
+          {l.badge && <span class="badge" title={l.badgeTitle ?? 'Not taken by Ari'}>{l.badge}</span>}
         </a>
       ))}
     </nav>

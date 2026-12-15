@@ -1,11 +1,13 @@
 # Slack app manifest for Advent's bot (its token is SLACK_BOT_TOKEN).
 #
-# What it does so far: lets Advent see who's in the organisers' channel
+# What it does: lets Advent see who's in the organisers' channel
 # (SLACK_ADMIN_CHANNEL), whose members are admins, and adds everyone who
 # signs in or RSVPs to #advent (SLACK_ADVENT_CHANNEL; the bot must be in it
-# too). Email RSVPs are found by their Slack email and DMed to say why. It's meant to do more
-# later (such as sending people notifications): add the scopes that needs
-# here (e.g. chat:write, im:write) and reinstall the app.
+# too). Email RSVPs are found by their Slack email and DMed to say why. It
+# also DMs people about their submissions (received, approved, changes,
+# rejected), posts in #advent when a mission opens, sends closing-soon
+# reminders, and sends whatever organisers write at /admin/slack. New
+# features may need new scopes: add them here and reinstall the app.
 #
 # To set it up: https://api.slack.com/apps > Create New App > From a manifest,
 # paste this in, install it, add the bot to the organisers' channel, then put
@@ -26,7 +28,8 @@ oauth_config:
       - channels:manage # adding people to #advent, which is public
       - users:read       # finding email RSVPs in Slack...
       - users:read.email # ...by their email
-      - chat:write       # DMing them that they've been added
+      - chat:write       # DMs (RSVPs, review updates, the console) and posts in #advent
+      - im:write         # opening a DM with someone the bot hasn't talked to yet
 settings:
   org_deploy_enabled: false
   socket_mode_enabled: false

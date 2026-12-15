@@ -1,0 +1,13 @@
+---
+// The Slack bot pages' own tabs (under "Slack bot" in the sidebar).
+interface Props { active: 'compose' | 'automatic' | 'log' }
+const { active } = Astro.props;
+const tabs = [
+  { key: 'compose', href: '/admin/slack/', label: 'Send a message' },
+  { key: 'automatic', href: '/admin/slack/automatic/', label: 'Automatic messages' },
+  { key: 'log', href: '/admin/slack/log/', label: 'Message log' },
+];
+---
+<nav class="tabs" aria-label="Slack bot">
+  {tabs.map((t) => <a href={t.href} class:list={{ active: t.key === active }}>{t.label}</a>)}
+</nav>
