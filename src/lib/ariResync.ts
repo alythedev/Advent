@@ -18,11 +18,16 @@ export interface ResyncState {
   done: number;
   /** the submission Ari refused, which stopped the run (its ariError says why) */
   failedId: string | null;
+  /** held in Ari (a decision waiting in second pass): neither withdrawn nor
+   *  sent, so left as it was. Return each to the queue in Ari, then run again. */
+  skippedIds: string[];
   startedAt: Date | null;
   finishedAt: Date | null;
 }
 
-let state: ResyncState = { running: false, total: 0, done: 0, failedId: null, startedAt: null, finishedAt: null };
+let state: ResyncState = {
+  running: false, total: 0, done: 0, failedId: null, skippedIds: [], startedAt: null, finishedAt: null,
+};
 
 export function resyncState(): ResyncState {
   return { ...state };
@@ -39,7 +44,7 @@ export async function openInAri(): Promise<{ id: string }[]> {
 /** Start the run, unless one is going. Resolves once it has started. */
 export async function startResync(): Promise<boolean> {
   if (state.running) return false;
-  state = { running: true, total: 0, done: 0, failedId: null, startedAt: new Date(), finishedAt: null };
+  state = { running: true, total: 0, done: 0, failedId: null, skippedIds: [], startedAt: new Date(), finishedAt: null };
   try {
     const ids = await openInAri();
     state.total = ids.length;
@@ -62,6 +67,14 @@ async function run(ids: string[]): Promise<void> {
         updateMessage: "Sent again with corrected time: Advent no longer adds time Ari measures itself.",
       });
       if (!ok) {
+        // already_queued after the withdrawal found nothing open (not_queued):
+        // Ari is holding it in second pass. Nothing was withdrawn, so it's
+        // safe to leave it and go on.
+        const [row] = await db.select({ e: submissions.ariError }).from(submissions).where(eq(submissions.id, id));
+        if (row?.e?.includes('already_queued')) {
+          state.skippedIds.push(id);
+          continue;
+        }
         state.failedId = id;
         break;
       }
@@ -72,6 +85,10 @@ async function run(ids: string[]): Promise<void> {
   } finally {
     state.running = false;
     state.finishedAt = new Date();
-    console.info(`[ari] resync finished: ${state.done}/${state.total}${state.failedId ? `, stopped at ${state.failedId}` : ''}`);
+    console.info(
+      `[ari] resync finished: ${state.done}/${state.total}` +
+        (state.skippedIds.length ? `, ${state.skippedIds.length} held in Ari: ${state.skippedIds.join(', ')}` : '') +
+        (state.failedId ? `, stopped at ${state.failedId}` : ''),
+    );
   }
 }

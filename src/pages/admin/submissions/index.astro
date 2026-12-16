@@ -51,6 +51,13 @@ const openCount = ariConfigured() && !resync.running ? (await openInAri()).lengt
   ) : resync.finishedAt ? (
     <p class="notice">Sent {resync.done} of {resync.total} submissions to Ari again with corrected time.</p>
   ) : null}
+  {!resync.running && resync.skippedIds.length > 0 && (
+    <p class="notice warn">
+      {resync.skippedIds.length} held in Ari's second pass, so left as they were (their time is still doubled):
+      {resync.skippedIds.map((id, i) => <>{i > 0 && ', '}<a href={`/admin/submissions/${id}/`}>{id.slice(0, 8)}</a></>)}.
+      Use "Return to queue" on each in Ari, then resend again.
+    </p>
+  )}
   {!resync.running && openCount > 0 && (
     <form method="post" class="notice warn resync">
       <span>
