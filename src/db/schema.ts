@@ -40,6 +40,18 @@ export const users = pgTable('users', {
   /** asked on their first submission, then filled in for them after that
    *  (they can change it on any submission) */
   githubUsername: text('github_username'),
+  /** Hack Club Auth's access token and the scopes it was given, kept so
+   *  their address (the `address` scope, asked for when they first submit,
+   *  as Fallen does) can be read later for prizes. A plain sign-in doesn't
+   *  swap a token that can read the address for one that can't. */
+  hcaToken: text('hca_token'),
+  hcaScopes: text('hca_scopes'),
+  /** the Slack bot's messages they've turned off at /app/settings
+   *  (see MESSAGE_CHOICES in src/lib/slackMessages.ts) */
+  slackMuted: text('slack_muted')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   ...timestamps,
 });
 
@@ -107,8 +119,11 @@ export const submissions = pgTable(
     codeUrl: text('code_url').notNull(),
     /** the playable link (none for CAD missions) */
     demoUrl: text('demo_url'),
-    /** CAD missions: where the source files are (for Onshape, the public share link) */
-    sourceUrl: text('source_url'),
+    /** CAD missions on Onshape: the public share link of each document (a design can span several) */
+    sourceUrls: text('source_urls')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     screenshotUrl: text('screenshot_url').notNull(),
     description: text('description').notNull(),
     hackatimeProjects: text('hackatime_projects')
@@ -236,7 +251,7 @@ export const slackMessages = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     batchId: uuid('batch_id').references(() => slackBatches.id, { onDelete: 'cascade' }),
     /** why it was sent: custom, test, received, approved, changes, rejected,
-     *  announce or reminder (see src/lib/slackMessages.ts) */
+     *  announce, afternoon or reminder (see src/lib/slackMessages.ts) */
     kind: text('kind').notNull(),
     /** a Slack user ID (a DM) or a channel ID */
     channel: text('channel').notNull(),
@@ -244,6 +259,12 @@ export const slackMessages = pgTable(
     submissionId: uuid('submission_id').references(() => submissions.id, { onDelete: 'set null' }),
     /** the message, placeholders filled in (Slack mrkdwn) */
     text: text('text').notNull(),
+    /** the grey line under a DM ("Advent · Reminders · Choose which
+     *  messages you get"): the message's group, or null for none */
+    footer: text('footer'),
+    /** for messages sent once per person (say, day 3's 3pm reminder to
+     *  someone): a second one with the same key isn't queued */
+    dedupeKey: text('dedupe_key').unique(),
     status: slackMessageStatus('status').notNull().default('queued'),
     error: text('error'),
     attempts: integer('attempts').notNull().default(0),

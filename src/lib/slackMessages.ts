@@ -5,6 +5,7 @@
 import { SLACK_ADVENT_CHANNEL } from 'astro:env/server';
 import { and, eq, inArray, isNotNull, isNull, like, notExists, exists, sql } from 'drizzle-orm';
 import { db, missions, settings, slackBatches, slackMessages, submissions, users, type Submission } from '../db';
+import { isValidTimeZone, localHourInWindow, MISSION_TIME_ZONE, type MissionWindow } from './schedule';
 import { setSetting } from './settings';
 
 type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -24,6 +25,8 @@ export function render(template: string, vars: Record<string, string>): string {
 
 const site = () => import.meta.env.SITE ?? 'https://advent.hackclub.com';
 const missionLink = (day: number) => `${site()}/app/mission/${day}/`;
+/** where people choose which messages they get */
+export const settingsLink = () => `${site()}/app/settings/`;
 
 /** The placeholders every message to a person can use. */
 function personVars(user: { name: string | null; slackId: string | null }): Record<string, string> {
@@ -37,7 +40,7 @@ function personVars(user: { name: string | null; slackId: string | null }): Reco
 
 // ---------- automatic messages ----------
 
-export type AutoKind = 'received' | 'approved' | 'changes' | 'rejected' | 'announce' | 'reminder';
+export type AutoKind = 'received' | 'approved' | 'changes' | 'rejected' | 'announce' | 'afternoon' | 'reminder';
 
 export interface AutoMessage {
   label: string;
@@ -90,6 +93,14 @@ export const AUTO: Record<AutoKind, AutoMessage> = {
     template: ':christmas_tree: *Day {day} of Advent is open: {title}!* You have 24 hours (until midnight ET). Get started: {link}',
     placeholders: [...MISSION],
   },
+  afternoon: {
+    label: '3pm reminder',
+    help: "DMs everyone who hasn't sent today's mission yet at 3pm their time (or right away, if their 3pm has passed), while it's open. Not in its last 3 hours: Closing soon covers those.",
+    on: false,
+    template:
+      ":christmas_tree: Hey {first_name}! Today's mission, day {day} (*{title}*), is open for {hours} more hours (until midnight ET). :advent-gift: DO IT NOW!!!! :blob_hype: {link}",
+    placeholders: [...PERSON, ...MISSION, '{hours}'],
+  },
   reminder: {
     label: 'Closing soon',
     help: "DMs people who sent an earlier mission but not today's, 3 hours before it closes.",
@@ -103,6 +114,54 @@ export const AUTO: Record<AutoKind, AutoMessage> = {
 export const AUTO_KINDS = Object.keys(AUTO) as AutoKind[];
 const onKey = (kind: AutoKind) => `slack_auto_${kind}`;
 const templateKey = (kind: AutoKind) => `slack_template_${kind}`;
+
+// ---------- which messages people get ----------
+
+/** The DMs people can turn off at /app/settings, each covering one or more
+ *  automatic messages. users.slackMuted holds the ids they turned off. */
+export const MESSAGE_CHOICES = [
+  { id: 'received', group: 'Your projects', label: 'Submission received', help: 'When you send a project.', kinds: ['received'] },
+  { id: 'review', group: 'Your projects', label: 'Review results', help: 'When a reviewer approves your project, asks for changes or rejects it.', kinds: ['approved', 'changes', 'rejected'] },
+  { id: 'afternoon', group: 'Reminders', label: '3pm reminder', help: "At 3pm your time, if you haven't sent the day's mission yet.", kinds: ['afternoon'] },
+  { id: 'reminder', group: 'Reminders', label: 'Closing soon', help: "3 hours before a mission closes, if you've sent an earlier one but not that one yet.", kinds: ['reminder'] },
+] as const satisfies readonly { id: string; group: string; label: string; help: string; kinds: readonly AutoKind[] }[];
+
+export type MessageChoice = (typeof MESSAGE_CHOICES)[number]['id'];
+
+const choiceFor = (kind: AutoKind) => MESSAGE_CHOICES.find((c) => (c.kinds as readonly AutoKind[]).includes(kind));
+
+/** The grey line's group for an automatic DM ("Reminders"), or null for
+ *  messages that can't be turned off. */
+export const footerFor = (kind: AutoKind): string | null => choiceFor(kind)?.group ?? null;
+
+/** Whether someone turned this automatic DM off. */
+const mutedFor = (kind: AutoKind, muted: string[]) => {
+  const choice = choiceFor(kind);
+  return Boolean(choice && muted.includes(choice.id));
+};
+
+export async function saveMuted(userId: string, muted: string[]): Promise<void> {
+  const known = new Set<string>(MESSAGE_CHOICES.map((c) => c.id));
+  await db.update(users).set({ slackMuted: [...new Set(muted)].filter((m) => known.has(m)) }).where(eq(users.id, userId));
+}
+
+/** A message's blocks: the text, and under a DM people can turn off, the
+ *  grey line linking to /app/settings. Null when the plain text will do. */
+export function messageBlocks(text: string, footer: string | null): unknown[] | null {
+  if (!footer) return null;
+  // a section holds 3000 characters at most
+  const sections = [];
+  for (let i = 0; i < text.length; i += 3000) {
+    sections.push({ type: 'section', text: { type: 'mrkdwn', text: text.slice(i, i + 3000) } });
+  }
+  return [
+    ...sections,
+    {
+      type: 'context',
+      elements: [{ type: 'mrkdwn', text: `Advent · ${footer} · <${settingsLink()}|Choose which messages you get>` }],
+    },
+  ];
+}
 
 /** Every automatic message as it's set now (the defaults, changed by admins). */
 export async function autoSettings(): Promise<Record<AutoKind, AutoMessage>> {
@@ -154,7 +213,7 @@ export async function queueSubmissionMessage(
     .innerJoin(missions, eq(missions.day, submissions.day))
     .where(eq(submissions.id, submissionId))
     .limit(1);
-  if (!row?.u.slackId) return false;
+  if (!row?.u.slackId || mutedFor(kind, row.u.slackMuted)) return false;
   const text = render(auto.template, {
     ...personVars(row.u),
     day: String(row.s.day),
@@ -169,6 +228,7 @@ export async function queueSubmissionMessage(
     userId: row.u.id,
     submissionId,
     text,
+    footer: footerFor(kind),
   });
   return true;
 }
@@ -207,11 +267,12 @@ export async function queueReminders(day: number, title: string, hoursLeft: numb
   const auto = (await autoSettings()).reminder;
   if (!auto.on) return 0;
   if (!(await claimOnce(`slack_done_reminder_${day}`))) return 0;
-  const people = await recipients({ type: 'not_submitted', day, activeOnly: true });
+  const people = await recipients({ type: 'not_submitted', day, activeOnly: true }, 'reminder');
   const rows = people.map((p) => ({
     kind: 'reminder',
     channel: p.slackId,
     userId: p.userId,
+    footer: footerFor('reminder'),
     text: render(auto.template, {
       ...personVars(p),
       day: String(day),
@@ -223,6 +284,75 @@ export async function queueReminders(day: number, title: string, hoursLeft: numb
   for (let i = 0; i < rows.length; i += 500) await db.insert(slackMessages).values(rows.slice(i, i + 500));
   return rows.length;
 }
+
+/** When the 3pm reminder goes, as a local hour. */
+const AFTERNOON_HOUR = 15;
+/** Closing soon goes this long before the end; no 3pm reminder inside it. */
+export const CLOSING_SOON = 3 * 3600_000;
+
+/** DMs everyone who hasn't sent this mission yet, at 3pm their own time
+ *  (once each). Called every minute while it's open. If their 3pm has
+ *  passed without one (it was turned on late, or the server was down), it
+ *  goes now, so nobody misses out; {hours} is counted from when it's queued. */
+export async function queueAfternoonReminders(day: number, title: string, w: MissionWindow, now = new Date()): Promise<number> {
+  const auto = (await autoSettings()).afternoon;
+  if (!auto.on) return 0;
+
+  // whose 3pm it is: worked out per time zone, so only they're loaded
+  const zones = await db.selectDistinct({ tz: users.timezone }).from(users);
+  // inside "Closing soon"'s 3 hours, that one goes instead
+  if (now.getTime() >= w.end.getTime() - CLOSING_SOON) return 0;
+  const due = new Set<string>();   // time zones whose 3pm has come
+  for (const { tz } of zones) {
+    const at = localHourInWindow(w, AFTERNOON_HOUR, isValidTimeZone(tz) ? tz : MISSION_TIME_ZONE);
+    if (!at || at.getTime() >= w.end.getTime() - CLOSING_SOON) continue;
+    if (now >= at) due.add(tz);
+  }
+  if (!due.size) return 0;
+  const hoursLeft = String(Math.floor((w.end.getTime() - now.getTime()) / 3600_000));
+
+  const people = await db
+    .select({ slackId: users.slackId, userId: users.id, name: users.name })
+    .from(users)
+    .where(
+      and(
+        isNotNull(users.slackId),
+        isNull(users.bannedAt),
+        inArray(users.timezone, [...due]),
+        notExists(db.select({ one: sql`1` }).from(submissions).where(and(eq(submissions.userId, users.id), eq(submissions.day, day)))),
+        notMuted('afternoon'),
+        // already sent theirs
+        notExists(
+          db.select({ one: sql`1` }).from(slackMessages)
+            .where(eq(slackMessages.dedupeKey, sql`${`afternoon:${day}:`} || ${users.id}::text`)),
+        ),
+      ),
+    );
+  const rows = people.map((p) => ({
+    kind: 'afternoon',
+    channel: p.slackId!,
+    userId: p.userId,
+    footer: footerFor('afternoon'),
+    dedupeKey: `afternoon:${day}:${p.userId}`,
+    text: render(auto.template, {
+      ...personVars(p),
+      day: String(day),
+      title: escapeSlack(title),
+      link: missionLink(day),
+      hours: hoursLeft,
+    }),
+  }));
+  let queued = 0;
+  for (let i = 0; i < rows.length; i += 500) {
+    // the key skips anyone who already has theirs (the check runs every minute)
+    const added = await db.insert(slackMessages).values(rows.slice(i, i + 500)).onConflictDoNothing().returning({ id: slackMessages.id });
+    queued += added.length;
+  }
+  return queued;
+}
+
+/** People who haven't turned this message off at /app/settings. */
+const notMuted = (choice: MessageChoice) => sql`not (${choice} = any(${users.slackMuted}))`;
 
 // ---------- the console's audiences ----------
 
@@ -249,10 +379,11 @@ export function parseSlackIds(input: string): { ids: string[]; bad: string[] } {
   return { ids, bad: parts.filter((p) => !SLACK_ID.test(p)) };
 }
 
-/** Who an audience is, right now. Banned people are left out. */
-export async function recipients(a: Audience): Promise<Recipient[]> {
+/** Who an audience is, right now. Banned people are left out, and so are
+ *  people who turned off `unless` at /app/settings. */
+export async function recipients(a: Audience, unless?: MessageChoice): Promise<Recipient[]> {
   const person = { slackId: users.slackId, userId: users.id, name: users.name };
-  const reachable = and(isNotNull(users.slackId), isNull(users.bannedAt));
+  const reachable = and(isNotNull(users.slackId), isNull(users.bannedAt), unless ? notMuted(unless) : undefined);
   const sentDay = (day: number) =>
     db.select({ one: sql`1` }).from(submissions).where(and(eq(submissions.userId, users.id), eq(submissions.day, day)));
   let rows: { slackId: string | null; userId: string; name: string | null }[] = [];
@@ -357,7 +488,7 @@ export function sampleText(
     title: escapeSlack(mission.title),
     link: missionLink(mission.day),
     note: kind === 'received' ? '' : noteText('Nice work! Next time, add a screenshot of it running to your README.'),
-    hours: '3',
+    hours: kind === 'afternoon' ? '9' : '3',
     channel: SLACK_ADVENT_CHANNEL,
   });
 }

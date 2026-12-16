@@ -29,10 +29,13 @@ export type PostResult =
   | { ok: false; error: string; retryAfter?: number };
 
 /** Posts a message (Slack mrkdwn) as the bot, to a channel or, given a user
- *  ID, as a DM. Rejects only if Slack can't be reached. */
-export async function postMessage(channel: string, text: string): Promise<PostResult> {
+ *  ID, as a DM. With blocks, `text` is what notifications show. Rejects
+ *  only if Slack can't be reached. */
+export async function postMessage(channel: string, text: string, blocks?: unknown[]): Promise<PostResult> {
   if (!SLACK_BOT_TOKEN) return { ok: false, error: "The Slack bot isn't set up (SLACK_BOT_TOKEN)." };
-  const body = await slack('chat.postMessage', { channel, text, unfurl_links: 'false', unfurl_media: 'false' });
+  const params: Record<string, string> = { channel, text, unfurl_links: 'false', unfurl_media: 'false' };
+  if (blocks?.length) params.blocks = JSON.stringify(blocks);
+  const body = await slack('chat.postMessage', params);
   if (body.ok) return { ok: true, ts: String(body.ts ?? '') };
   return { ok: false, error: body.error ?? 'unknown_error', retryAfter: body.retryAfter as number | undefined };
 }

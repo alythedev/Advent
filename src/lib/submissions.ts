@@ -3,6 +3,7 @@ import { HACKATIME_MIN_MINUTES } from 'astro:env/server';
 import { and, count, eq, inArray, isNull, notInArray } from 'drizzle-orm';
 import { db, modelFiles, submissions, users, type Mission, type Submission, type User } from '../db';
 import { sendToAri } from './ari';
+import { addressShared } from './hca';
 import { queueSubmissionMessage } from './slackMessages';
 import { kickQueue } from './slackQueue';
 import { formatDuration, HackatimeError, listProjects, secondsBetween } from './hackatime';
@@ -52,6 +53,18 @@ function httpUrl(value: FormDataEntryValue | null): string | null {
   } catch {
     return null;
   }
+}
+
+/** How many Onshape documents one CAD submission can link */
+export const MAX_ONSHAPE_LINKS = 5;
+
+/** The document id of an Onshape document link, or null if it isn't one */
+function onshapeDocument(value: string): string | null {
+  const url = httpUrl(value);
+  if (!url) return null;
+  const { hostname, pathname } = new URL(url);
+  if (!/(^|\.)onshape\.com$/.test(hostname)) return null;
+  return pathname.match(/^\/documents\/([0-9a-f]+)/i)?.[1]?.toLowerCase() ?? null;
 }
 
 function text(form: FormData, name: string, max = 200): string {
@@ -105,12 +118,16 @@ export async function submitMission(
 ): Promise<SubmitResult> {
   const blocked = canSubmit(user, mission, existing);
   if (blocked) return { ok: false, error: blocked };
+  if (!addressShared(user)) return { ok: false, error: 'Share your address with Hack Club Auth first.' };
   const asks = formFor(mission);
 
   const codeUrl = httpUrl(form.get('codeUrl'));
   const demoUrl = httpUrl(form.get('demoUrl'));
   const usedOnshape = String(form.get('usedOnshape') ?? '');   // "yes" / "no"
-  const sourceUrl = usedOnshape === 'yes' ? httpUrl(form.get('sourceUrl')) : null;
+  // one link per Onshape document (a design can span several); blank rows are skipped
+  const sourceLinks = usedOnshape === 'yes'
+    ? form.getAll('sourceUrl').map((v) => String(v).trim()).filter(Boolean)
+    : [];
   const screenshotUrl = String(form.get('screenshotUrl') ?? '');
   const description = String(form.get('description') ?? '').trim();
   const projects = [...new Set(form.getAll('hackatimeProjects').map(String).filter(Boolean))];
@@ -137,8 +154,20 @@ export async function submitMission(
   // CAD missions: the source files (Onshape: its public share link)
   if (asks.source) {
     if (usedOnshape !== 'yes' && usedOnshape !== 'no') return { ok: false, error: 'Tell us if you used Onshape.' };
-    if (usedOnshape === 'yes' && !sourceUrl) return { ok: false, error: 'Add your Onshape document link.' };
+    if (usedOnshape === 'yes') {
+      if (!sourceLinks.length) return { ok: false, error: 'Add your Onshape document link.' };
+      if (sourceLinks.length > MAX_ONSHAPE_LINKS) return { ok: false, error: `Add up to ${MAX_ONSHAPE_LINKS} Onshape documents.` };
+      const seen = new Set<string>();
+      for (const [i, link] of sourceLinks.entries()) {
+        const doc = onshapeDocument(link);
+        const which = sourceLinks.length > 1 ? `Link ${i + 1}` : 'That link';
+        if (!doc) return { ok: false, error: `${which} isn't an Onshape document link (cad.onshape.com/documents/...).` };
+        if (seen.has(doc)) return { ok: false, error: `${which} is the same Onshape document as one above it.` };
+        seen.add(doc);
+      }
+    }
   }
+  const sourceUrls = sourceLinks.map((link) => httpUrl(link)!);
 
   // CAD missions: the files themselves, a STEP export among them
   const fileIds = asks.models ? [...new Set(form.getAll('modelFiles').map(String).filter(Boolean))] : [];
@@ -196,7 +225,7 @@ export async function submitMission(
   const fields = {
     codeUrl,
     demoUrl: asks.playable ? demoUrl : null,
-    sourceUrl: asks.source ? sourceUrl : null,
+    sourceUrls: asks.source ? sourceUrls : [],
     screenshotUrl,
     description,
     hackatimeProjects: projects,

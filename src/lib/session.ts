@@ -9,6 +9,13 @@ const LIFETIME_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
+/** A path on this site to come back to after signing in ("/app/..."), or
+ *  null if it isn't one (another site, "//evil.com"...). */
+export function safeReturnTo(value: string | null | undefined): string | null {
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return null;
+  return value.slice(0, 500);
+}
+
 export function randomToken(bytes = 32): string {
   return randomBytes(bytes).toString('base64url');
 }

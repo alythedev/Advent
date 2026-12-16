@@ -1,8 +1,9 @@
 // Hack Club Auth sends people back here after they sign in.
 import type { APIRoute } from 'astro';
 import { db, users } from '../../db';
-import { exchangeCode, fetchIdentity } from '../../lib/hca';
-import { startSession } from '../../lib/session';
+import { eq } from 'drizzle-orm';
+import { addressIn, addressPortalUrl, exchangeCode, fetchIdentity } from '../../lib/hca';
+import { currentUser, safeReturnTo, startSession } from '../../lib/session';
 import { isAdmin } from '../../lib/admin';
 import { platformOpen } from '../../lib/settings';
 import { addRsvp, cleanEmail } from '../../lib/rsvps';
@@ -16,17 +17,25 @@ export const GET: APIRoute = async ({ url, cookies, redirect }) => {
   const timezone = cookies.get('advent_tz')?.value ?? 'UTC';
   cookies.delete('advent_oauth_state', { path: '/auth' });
   cookies.delete('advent_tz', { path: '/auth' });
+  const returnTo = safeReturnTo(cookies.get('advent_return_to')?.value) ?? '/app/';
+  cookies.delete('advent_return_to', { path: '/auth' });
+
+  // turning down the address ask leaves someone already signed in where they were
+  if (url.searchParams.get('error') && (await currentUser(cookies))) return redirect(returnTo);
 
   const code = url.searchParams.get('code');
   if (!code || !state || url.searchParams.get('state') !== state) {
     return new Response('That sign-in link expired. Go back and try again.', { status: 400 });
   }
 
-  const accessToken = await exchangeCode({
+  const { token: accessToken, scope } = await exchangeCode({
     code,
     redirectUri: new URL('/auth/callback', url).toString(),
   });
   const identity = await fetchIdentity(accessToken);
+  // without a scope from Hack Club Auth, the identity says: it has
+  // `addresses` only when the address was shared
+  const scopes = scope ?? ('addresses' in identity ? 'address' : null);
   // everyone who signs in (or RSVPs by signing in) joins #advent
   addToAdventChannel(identity.slack_id);
 
@@ -51,10 +60,19 @@ export const GET: APIRoute = async ({ url, cookies, redirect }) => {
     .values({ hcaId: identity.id, timezone, ...details })
     .onConflictDoUpdate({ target: users.hcaId, set: details })
     .returning();
+  // the token is kept for reading their address later, so a plain sign-in
+  // doesn't swap one that can read it for one that can't
+  if (!addressIn(user!.hcaScopes) || addressIn(scopes)) {
+    await db.update(users).set({ hcaToken: accessToken, hcaScopes: scopes }).where(eq(users.id, user!.id));
+  }
 
   // attach them to their club(s), if ClubAPI knows of any. In the background:
   // sign-in never waits for it, and never fails because of it
   void syncClubs(user!, true);
   await startSession(cookies, user!.id);
-  return redirect('/app/');
+  // shared their address, but Hack Club Auth has none on file: add one there first
+  if (addressIn(scopes) && !identity.addresses?.length) {
+    return redirect(addressPortalUrl(new URL(returnTo, url).toString()));
+  }
+  return redirect(returnTo);
 };
