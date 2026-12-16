@@ -9,11 +9,15 @@ import {
   ago, filterHref, findSubmissions, formatEt, handleAriAction, PAGE_SIZE, parseFilters, SORTS, STATUSES, STATUS_LABEL, tabCounts,
   type Filters,
 } from '../../../lib/adminData';
+import { openInAri, resyncState, startResync } from '../../../lib/ariResync';
+import { ariConfigured } from '../../../lib/ari';
 
 export const prerender = false;
 
 if (Astro.request.method === 'POST') {
-  await handleAriAction(await Astro.request.formData());
+  const form = await Astro.request.formData();
+  if (form.get('resync') === 'open') await startResync();
+  else await handleAriAction(form);
   // back to the same filters and page
   return Astro.redirect(Astro.url.pathname + Astro.url.search, 303);
 }
@@ -32,9 +36,33 @@ const tabs: { key: Filters['status']; label: string }[] = [
 ];
 const csv = filterHref('/admin/submissions.csv', { ...f, page: 1 }, {});
 const now = Date.now();
+const resync = resyncState();
+const openCount = ariConfigured() && !resync.running ? (await openInAri()).length : 0;
 ---
 <Admin title="Submissions" section="submissions" subtitle={f.day ? `Day ${f.day}: ${titles.get(f.day) ?? ''}` : 'Every mission'}>
   <a slot="actions" class="button ghost" href={csv}>Download CSV</a>
+
+  {resync.running ? (
+    <p class="notice warn">Sending submissions to Ari again with corrected time: {resync.done} of {resync.total} done. Reload to see progress.</p>
+  ) : resync.finishedAt && resync.failedId ? (
+    <p class="notice error">
+      Stopped after {resync.done} of {resync.total}: Ari refused <a href={`/admin/submissions/${resync.failedId}/`}>this submission</a> (its page says why).
+    </p>
+  ) : resync.finishedAt ? (
+    <p class="notice">Sent {resync.done} of {resync.total} submissions to Ari again with corrected time.</p>
+  ) : null}
+  {!resync.running && openCount > 0 && (
+    <form method="post" class="notice warn resync">
+      <span>
+        Ari counted time twice on ships Advent sent before 16 Dec (three times on CAD ones). Sending the {openCount} submissions
+        still open in Ari again replaces each ship with one carrying only the time Ari measures.
+      </span>
+      <div class="resync-row">
+        <label class="inline"><input type="checkbox" required> Withdraw and resend all {openCount}</label>
+        <button class="small" name="resync" value="open">Resend {openCount} with corrected time</button>
+      </div>
+    </form>
+  )}
 
   <nav class="tabs" aria-label="Status">
     {tabs.map((t) => (

@@ -73,25 +73,20 @@ export async function sendToAri(
         email: u.email,
         name: u.name ?? u.email,
         slack_id: u.slackId,
-        program_minutes: Math.round(s.hackatimeSeconds / 60),
+        // no program_minutes: Ari measures the time itself from
+        // hackatime_projects (and Lapse), and adds program time on top as
+        // "Program-added", so sending it counted the same time twice
       },
       ...track,
       thumbnail_url: s.screenshotUrl,
       hackatime_projects: s.hackatimeProjects,
       // Ari only hands a hardware ship to fraud review (Telescreen) when it has
       // journal entries; without one it skips straight to review. The
-      // description and the measured time make that entry. Software ships go
-      // to fraud review on their commits.
+      // description makes that entry, with no minutes: Ari adds a journal's
+      // minutes to the Lapse time it measures ("Devlogs"), which would count
+      // the same work twice. Software ships go to fraud review on their commits.
       ...(m.cad
-        ? {
-            journals: [
-              {
-                at: s.submittedAt,
-                minutes: Math.min(1440, Math.round(s.hackatimeSeconds / 60)),
-                text: s.description,
-              },
-            ],
-          }
+        ? { journals: [{ at: s.submittedAt, minutes: 0, text: s.description }] }
         : { evidence: ['commits'] as const }),
       // Ari counts a ship with the same ship date as one it already has
       // ("duplicate") and keeps the old version, so an update an admin sends
