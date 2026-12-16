@@ -84,7 +84,10 @@ export async function sendToAri(
             ],
           }
         : { evidence: ['commits'] as const }),
-      shipped_at: s.submittedAt,
+      // Ari counts a ship with the same ship date as one it already has
+      // ("duplicate") and keeps the old version, so an update an admin sends
+      // (nothing resubmitted, so submittedAt hasn't moved) is dated now
+      shipped_at: opts.updateMessage ? new Date() : s.submittedAt,
       meta: {
         advent_day: s.day,
         mission_title: m.title,
@@ -100,6 +103,9 @@ export async function sendToAri(
         ? { is_update: true, update_message: opts.updateMessage ?? 'Sent again after the changes the reviewer asked for.' }
         : {}),
     });
+    if (result.status === 'duplicate' && (opts.updateMessage || opts.resend)) {
+      console.warn('[ari] update came back as a duplicate: Ari kept the version it had', submissionId, result.id);
+    }
     await db
       .update(submissions)
       .set({
