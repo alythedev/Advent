@@ -98,7 +98,7 @@ export const AUTO: Record<AutoKind, AutoMessage> = {
     help: "DMs everyone who hasn't sent today's mission yet at 3pm their time, if it's open then (not in its last 3 hours: Closing soon covers those).",
     on: false,
     template:
-      ":christmas_tree: Hey {first_name}! Today's mission, day {day} (*{title}*), is open for {hours} more hours (until midnight ET). Jump in :advent-gift: {link}",
+      ":christmas_tree: Hey {first_name}! Today's mission, day {day} (*{title}*), is open for {hours} more hours (until midnight ET). :advent-gift: DO IT NOW!!!! :blob_hype: {link}",
     placeholders: [...PERSON, ...MISSION, '{hours}'],
   },
   reminder: {
