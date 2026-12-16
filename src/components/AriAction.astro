@@ -2,22 +2,26 @@
 // A submission's place in Ari, with a button to send it (again) when it needs
 // one. The page it's on handles the POST with handleAriAction.
 import type { Submission } from '../db';
+import { ariUrl } from '../lib/ari';
 
 interface Props {
   s: Pick<Submission, 'id' | 'ariId' | 'ariError' | 'status'>;
-  /** show Ari's ID too */
+  /** show Ari's ID too, linked to the ship in Ari */
   showId?: boolean;
 }
 const { s, showId = false } = Astro.props;
+const href = s.ariId ? ariUrl(s.ariId) : null;
 ---
 {s.ariId && s.status === 'rejected' ? (
   <form method="post" class="inline-form">
-    {showId && <span class="muted">{s.ariId}</span>}
+    {showId && (href ? <a class="muted" href={href} target="_blank" rel="noopener">{s.ariId}</a> : <span class="muted">{s.ariId}</span>)}
     {s.ariError && <span class="error muted">{s.ariError}</span>}
     <button class="small ghost" name="reship" value={s.id}>Send to Ari again</button>
   </form>
 ) : s.ariId ? (
-  showId ? <span class="muted">{s.ariId}</span> : <span class="muted">Sent</span>
+  showId
+    ? (href ? <a class="muted" href={href} target="_blank" rel="noopener">{s.ariId}</a> : <span class="muted">{s.ariId}</span>)
+    : <span class="muted">Sent</span>
 ) : (
   <form method="post" class="inline-form">
     {s.ariError ? <span class="error muted">{s.ariError}</span> : <span class="muted">Not sent</span>}

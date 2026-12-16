@@ -7,6 +7,7 @@ import AriAction from '../../../components/AriAction.astro';
 import { db, missions, modelFiles, submissions, users } from '../../../db';
 import { formatDuration } from '../../../lib/hackatime';
 import { ariState, formatEt, handleAriAction, STATUS_LABEL } from '../../../lib/adminData';
+import { ariUrl } from '../../../lib/ari';
 
 export const prerender = false;
 
@@ -40,6 +41,7 @@ const [files, theirs] = await Promise.all([
 ]);
 const size = (bytes: number) => (bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.ceil(bytes / 1e3)} KB`);
 const ari = ariState(s);
+const ariHref = s.ariId ? ariUrl(s.ariId) : null;
 ---
 <Admin
   title={u.name ?? u.email ?? 'Submission'}
@@ -49,6 +51,7 @@ const ari = ariState(s);
 >
   <Fragment slot="actions">
     {u.slackId && <a class="button ghost" href={`/admin/slack/?to=${u.slackId}`}>Message on Slack</a>}
+    {ariHref && <a class="button" href={ariHref} target="_blank" rel="noopener">Open in Ari</a>}
     <span class={`pill ${s.status}`} style="align-self:center">{STATUS_LABEL[s.status]}</span>
   </Fragment>
 

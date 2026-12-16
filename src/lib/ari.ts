@@ -12,6 +12,12 @@ export function ariConfigured(): boolean {
   return Boolean(ARI_PROGRAM_ID && ARI_SIGNING_SECRET);
 }
 
+/** The ship's review page in Ari, for organisers. */
+export function ariUrl(ariId: string): string | null {
+  if (!ARI_PROGRAM_ID) return null;
+  return `https://ari.hackclub.com/p/${encodeURIComponent(ARI_PROGRAM_ID)}/review/${encodeURIComponent(ariId)}`;
+}
+
 function ari(): Ari {
   client ??= new Ari({ programId: ARI_PROGRAM_ID!, signingSecret: ARI_SIGNING_SECRET! });
   return client;
