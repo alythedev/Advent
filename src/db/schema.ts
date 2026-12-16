@@ -118,11 +118,8 @@ export const submissions = pgTable(
     codeUrl: text('code_url').notNull(),
     /** the playable link (none for CAD missions) */
     demoUrl: text('demo_url'),
-    /** CAD missions on Onshape: the public share link of each document (a design can span several) */
-    sourceUrls: text('source_urls')
-      .array()
-      .notNull()
-      .default(sql`'{}'::text[]`),
+    /** CAD missions: where the source files are (for Onshape, the public share link) */
+    sourceUrl: text('source_url'),
     screenshotUrl: text('screenshot_url').notNull(),
     description: text('description').notNull(),
     hackatimeProjects: text('hackatime_projects')
