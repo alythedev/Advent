@@ -1,7 +1,7 @@
 // What the organisers' pages (/admin) show: counts for the overview, and the
 // submissions list's filters (shared with its CSV export).
-import { and, asc, count, desc, eq, ilike, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
-import { db, missions, submissions, users, type Submission } from '../db';
+import { and, asc, count, desc, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { db, submissions, users, type Submission } from '../db';
 import { sendToAri } from './ari';
 import { MISSION_TIME_ZONE } from './schedule';
 
@@ -220,30 +220,7 @@ export async function handleAriAction(form: FormData): Promise<boolean> {
   // repo it could clone) go back to in_review once Ari takes them
   const reship = String(form.get('reship') ?? '');
   if (reship) await sendToAri(reship, { reopen: true });
-  const fraudCheck = form.get('fraudcheck') === 'cad';
-  if (fraudCheck) {
-    // stop at the first one Ari doesn't take (its ariError says why), so a
-    // problem leaves at most one ship withdrawn rather than all of them
-    for (const { id } of await cadAwaitingFraudCheck()) {
-      const ok = await sendToAri(id, {
-        replace: true,
-        updateMessage: 'Sent again with a journal entry so it goes through fraud review.',
-      });
-      if (!ok) break;
-    }
-  }
-  return Boolean(resend || reship || fraudCheck);
-}
-
-/** CAD submissions Ari has and hasn't decided on. Before CAD ships carried a
- *  journal entry, Ari skipped their fraud review (Telescreen); sending them
- *  again as an update puts them through it. */
-export async function cadAwaitingFraudCheck(): Promise<{ id: string }[]> {
-  return db
-    .select({ id: submissions.id })
-    .from(submissions)
-    .innerJoin(missions, eq(missions.day, submissions.day))
-    .where(and(eq(missions.cad, true), eq(submissions.status, 'in_review'), isNotNull(submissions.ariId)));
+  return Boolean(resend || reship);
 }
 
 const etFormat = new Intl.DateTimeFormat('en-US', {

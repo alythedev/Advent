@@ -12,7 +12,7 @@ import { formatDuration } from '../../lib/hackatime';
 import { MISSION_TIME_ZONE, missionWindow, windowState } from '../../lib/schedule';
 import { joinedCount } from '../../lib/rsvps';
 import {
-  ago, cadAwaitingFraudCheck, handleAriAction, lastDayByHour, parseFilters, STATUSES, STATUS_LABEL, statsByDay, tabCounts, totals, until,
+  ago, handleAriAction, lastDayByHour, parseFilters, STATUSES, STATUS_LABEL, statsByDay, tabCounts, totals, until,
 } from '../../lib/adminData';
 
 export const prerender = false;
@@ -22,14 +22,13 @@ if (Astro.request.method === 'POST') {
   return Astro.redirect('/admin/', 303);
 }
 
-const [missions, byDay, total, statusCounts, hours, joined, cadInReview] = await Promise.all([
+const [missions, byDay, total, statusCounts, hours, joined] = await Promise.all([
   allMissions(),
   statsByDay(),
   totals(),
   tabCounts(parseFilters(new URL('http://x/'))),
   lastDayByHour(),
   joinedCount(),
-  cadAwaitingFraudCheck().then((rows) => rows.length),
 ]);
 
 const now = new Date();
@@ -59,16 +58,6 @@ const stuck = await db
 ---
 <Admin title="Overview" section="overview" subtitle={`${total.submissions} submissions from ${total.makers} people so far`}>
   {!ariConfigured() && <p class="notice warn">Ari isn't set up (ARI_PROGRAM_ID / ARI_SIGNING_SECRET), so submissions stay here unsent.</p>}
-  {ariConfigured() && cadInReview > 0 && (
-    <form method="post" class="notice warn fraud-resend">
-      <span>CAD submissions sent to Ari before they carried a journal entry skipped fraud review, so they're not in Telescreen.</span>
-      {/* a checkbox, not confirm(): browsers that block dialogs answer it "no" */}
-      <div class="fraud-resend-row">
-        <label class="inline"><input type="checkbox" required> Send all {cadInReview} again</label>
-        <button class="small" name="fraudcheck" value="cad">Send {cadInReview} to fraud review</button>
-      </div>
-    </form>
-  )}
 
   <div class="grid two">
     <section class:list={['card', 'today', { 'is-open': live }]}>
