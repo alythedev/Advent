@@ -1,9 +1,10 @@
 ---
-// The gift shop's prizes (shown at /app/prizes): add one to a tier, change
-// it, or take it out. Tier I's stickers are fixed in src/lib/prizes.ts, so
-// only Tier II onwards are here. Pictures are uploaded like screenshots
-// (src/lib/storage.ts).
-import { asc, eq } from 'drizzle-orm';
+// The gift shop's prizes (shown at /app/prizes): one "Add a prize" box at the
+// top (pick its tier there), then each tier's prizes, one a line, to change
+// (click a picture to swap it) or delete. Tier I's stickers are fixed in
+// src/pages/app/prizes.astro, so only Tier II onwards are here. Pictures are
+// uploaded like screenshots (src/lib/storage.ts).
+import { asc, eq, max } from 'drizzle-orm';
 import Admin from '../../layouts/Admin.astro';
 import { db, prizes } from '../../db';
 import { PRIZE_TIERS } from '../../lib/prizes';
@@ -30,12 +31,19 @@ async function picture(form: FormData): Promise<{ url?: string; error?: string }
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
-  const action = String(form.get('action'));
+  // a line's Delete button sends action=delete next to its hidden action=save
+  const action = form.getAll('action').includes('delete') ? 'delete' : String(form.get('action'));
   const id = String(form.get('id') ?? '');
   const tier = String(form.get('tier') ?? '');
   const title = String(form.get('title') ?? '').trim();
   const description = String(form.get('description') ?? '').trim();
-  const position = Number(form.get('position') || 0);
+  const positionText = String(form.get('position') ?? '').trim();
+  let position = Number(positionText || 0);
+  // a new prize with no order given goes after the others in its tier
+  if (action === 'add' && !positionText && tierIds.includes(tier)) {
+    const [last] = await db.select({ n: max(prizes.position) }).from(prizes).where(eq(prizes.tier, tier));
+    position = last?.n == null ? 0 : last.n + 1;
+  }
 
   if (action === 'delete') {
     await db.delete(prizes).where(eq(prizes.id, id));
@@ -66,56 +74,91 @@ const rows = await db.select().from(prizes).orderBy(asc(prizes.position), asc(pr
   <a slot="actions" class="button ghost" href="/app/prizes/">See the gift shop →</a>
   {error && <p class="notice error" id="top">{error}</p>}
 
+  <!-- one place to add a prize: pick its tier here -->
+  <section class="card">
+    <h2>Add a prize</h2>
+    <form method="post" enctype="multipart/form-data" class="prize-add">
+      <input type="hidden" name="action" value="add">
+      <label class="prize-add-pic">
+        <span class="prize-pick"><span>+</span><input type="file" name="picture" required accept="image/png,image/jpeg,image/webp,image/gif"></span>
+        Picture
+      </label>
+      <label>Tier
+        <select name="tier" required>
+          {SHOP_TIERS.map((t) => <option value={t.id}>{t.name}</option>)}
+        </select>
+      </label>
+      <label class="wide">Title <input type="text" name="title" required maxlength="60" placeholder="Hardware Grant"></label>
+      <label class="wide">Description <input type="text" name="description" maxlength="120" placeholder="$20 to get your pcbs printed!"></label>
+      <button type="submit">Add prize</button>
+    </form>
+  </section>
+
+  <!-- each tier's prizes: change any line and press Save on it -->
   {SHOP_TIERS.map((tier) => {
     const items = rows.filter((row) => row.tier === tier.id);
     return (
-      <section class="card prize-admin" id={tier.id}>
-        <div class="card-head">
+      <details class="card flush prize-tier-card" id={tier.id} open>
+        <summary class="card-head">
           <h2>{tier.name}</h2>
           <span class="muted">{tier.blurb} · {items.length} {items.length === 1 ? 'prize' : 'prizes'}</span>
-        </div>
-
-        {items.map((item) => (
-          <div class="prize-row">
-            <form method="post" enctype="multipart/form-data" class="prize-form">
-              <input type="hidden" name="action" value="save">
-              <input type="hidden" name="id" value={item.id}>
-              <img class="prize-thumb" src={item.image} alt="">
-              <label>Title <input type="text" name="title" value={item.title} required maxlength="60"></label>
-              <label>Description <input type="text" name="description" value={item.description} maxlength="120"></label>
-              <label class="narrow">Order <input type="text" name="position" value={item.position} inputmode="numeric"></label>
-              <label class="narrow">Tier
-                <select name="tier">
+        </summary>
+        {items.length === 0 && <p class="empty">No prizes yet: add one above.</p>}
+        {items.length > 0 && (
+          <div class="prize-lines">
+            <div class="prize-line prize-line-head" aria-hidden="true">
+              <span></span><span>Title</span><span>Description</span><span>Order</span><span>Tier</span><span></span>
+            </div>
+            {items.map((item) => (
+              <form method="post" enctype="multipart/form-data" class="prize-line">
+                <input type="hidden" name="action" value="save">
+                <input type="hidden" name="id" value={item.id}>
+                <span class="prize-pick" title="Click to change the picture">
+                  <img src={item.image} alt="">
+                  <input type="file" name="picture" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Change the picture">
+                </span>
+                <input type="text" name="title" value={item.title} required maxlength="60" aria-label="Title">
+                <input type="text" name="description" value={item.description} maxlength="120" aria-label="Description">
+                <input type="text" name="position" value={item.position} inputmode="numeric" aria-label="Order">
+                <select name="tier" aria-label="Tier">
                   {SHOP_TIERS.map((t) => <option value={t.id} selected={t.id === item.tier}>{t.name}</option>)}
                 </select>
-              </label>
-              <label class="upload">New picture (optional)
-                <input type="file" name="picture" accept="image/png,image/jpeg,image/webp,image/gif">
-              </label>
-              <button type="submit" class="small">Save</button>
-            </form>
-            <form method="post" onsubmit={`return confirm('Take "${item.title.replace(/['"\\]/g, '')}" out of the gift shop?')`}>
-              <input type="hidden" name="action" value="delete">
-              <input type="hidden" name="id" value={item.id}>
-              <input type="hidden" name="tier" value={tier.id}>
-              <button type="submit" class="small ghost">Delete</button>
-            </form>
+                <span class="prize-line-buttons">
+                  <button type="submit" class="small">Save</button>
+                  <button type="submit" class="small ghost" name="action" value="delete" formnovalidate
+                    data-title={item.title}>Delete</button>
+                </span>
+              </form>
+            ))}
           </div>
-        ))}
-
-        <form method="post" enctype="multipart/form-data" class="prize-form prize-add">
-          <input type="hidden" name="action" value="add">
-          <input type="hidden" name="tier" value={tier.id}>
-          <span class="prize-add-title">Add a prize</span>
-          <label>Title <input type="text" name="title" required maxlength="60" placeholder="Hardware Grant"></label>
-          <label>Description <input type="text" name="description" maxlength="120" placeholder="$20 to get your pcbs printed!"></label>
-          <label class="narrow">Order <input type="text" name="position" value={items.length} inputmode="numeric"></label>
-          <label class="upload">Picture
-            <input type="file" name="picture" required accept="image/png,image/jpeg,image/webp,image/gif">
-          </label>
-          <button type="submit" class="small">Add to {tier.name}</button>
-        </form>
-      </section>
+        )}
+      </details>
     );
   })}
 </Admin>
+
+<script>
+  // a picked picture shows straight away (it's saved with "Save" / "Add prize")
+  document.querySelectorAll<HTMLInputElement>('.prize-pick input[type="file"]').forEach((input) => {
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const box = input.parentElement!;
+      box.querySelector('span')?.remove();
+      let img = box.querySelector('img');
+      if (!img) {
+        img = document.createElement('img');
+        img.alt = '';
+        box.prepend(img);
+      }
+      img.src = URL.createObjectURL(file);
+      box.classList.add('changed');
+    });
+  });
+  // Delete asks first
+  document.querySelectorAll<HTMLButtonElement>('button[value="delete"]').forEach((button) => {
+    button.addEventListener('click', (event) => {
+      if (!confirm(`Take "${button.dataset.title}" out of the gift shop?`)) event.preventDefault();
+    });
+  });
+</script>

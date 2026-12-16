@@ -269,14 +269,44 @@ a.stat:hover { border-color: var(--line-strong); background: #fff; }
 .msg-text { max-width: 460px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
 
 /* ---------- the gift shop (/admin/prizes) ---------- */
-.prize-admin { scroll-margin-top: 16px; }
-.prize-row { display: flex; align-items: flex-end; gap: 10px; padding: 14px 0; border-top: 1px solid #ecdcc8; }
-.prize-form { flex: 1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
-.prize-form label { flex: 1 1 180px; font-size: 14px; }
-.prize-form label { min-width: 0; }
-.prize-form input, .prize-form select { min-width: 0; width: 100%; box-sizing: border-box; }
-.prize-form label.narrow { flex: 0 0 90px; }
-.prize-form label.upload { flex: 1 1 220px; }
-.prize-thumb { width: 72px; height: 72px; object-fit: contain; border-radius: 6px; background: #2e2947; }
-.prize-add { margin-top: 14px; padding: 14px; border: 1px dashed #d9c2a5; border-radius: 10px; background: #fbf3e8; }
-.prize-add-title { flex-basis: 100%; font-weight: 700; }
+.prize-tier-card { scroll-margin-top: 16px; margin-top: 16px; }
+.prize-tier-card .empty { padding: 18px; }
+/* a picture: click it to pick a new one (the file box is invisible on top) */
+.prize-pick { position: relative; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 8px; background: #2e2947; cursor: pointer; overflow: hidden; flex-shrink: 0; }
+.prize-pick img { width: 100%; height: 100%; object-fit: contain; }
+.prize-pick > span { color: #fbeedd; font-size: 26px; font-weight: 700; line-height: 1; }
+.prize-pick input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.prize-pick:hover, .prize-pick:focus-within { outline: 2px solid #e8a39e; }
+.prize-pick.changed { outline: 2px solid #6aad4f; }   /* a new picture: saved with the button */
+
+/* "Add a prize": everything on one row (wraps on small screens) */
+.prize-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.prize-add label { flex: 0 0 auto; font-size: 14px; }
+.prize-add label.wide { flex: 1 1 200px; }
+.prize-add-pic { display: grid; justify-items: center; gap: 4px; }
+.prize-add input[type="text"], .prize-add select { width: 100%; min-width: 0; box-sizing: border-box; }
+
+/* a tier's prizes, one a line */
+.prize-lines { display: grid; }
+.prize-line {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1.6fr) 64px 110px auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  border-top: 1px solid #ecdcc8;
+}
+.prize-line input[type="text"], .prize-line select { width: 100%; min-width: 0; box-sizing: border-box; padding: 7px 9px; }
+.prize-line-head { padding-block: 8px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: #9c7656; font-weight: 700; }
+.prize-line-buttons { display: flex; gap: 6px; }
+@media (max-width: 900px) {
+  .prize-line { grid-template-columns: 52px 1fr 1fr; padding-inline: 14px; }
+  .prize-line-head { display: none; }
+}
+
+/* a tier's box: click its heading to hide or show its prizes */
+.prize-tier-card > summary { cursor: pointer; list-style: none; user-select: none; }
+.prize-tier-card > summary::-webkit-details-marker { display: none; }
+.prize-tier-card > summary h2::before { content: '▾'; display: inline-block; width: 1em; transition: rotate 0.15s ease; }
+.prize-tier-card:not([open]) > summary h2::before { rotate: -90deg; }
+.prize-tier-card:not([open]) > summary { padding-bottom: 4px; }
