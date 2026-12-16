@@ -208,9 +208,7 @@ a.stat:hover { border-color: var(--line-strong); background: #fff; }
 .admin label.upload { font-weight: 400; }
 .admin .help code, .admin code { font-size: 13px; background: #f2e2cc; padding: 0 4px; border-radius: 4px; }
 .inline-form { display: inline-grid; gap: 4px; }
-.resync { display: grid; gap: 10px; }
-.resync-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.resync-row label { font-weight: 400; }
+
 /* ---------- one submission ---------- */
 .detail { display: grid; grid-template-columns: 1fr 340px; gap: 18px; align-items: start; }
 .detail .shot { width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; background: #efe0cc; }
