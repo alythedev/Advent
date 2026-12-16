@@ -1,21 +1,40 @@
-// Hackatime (hackatime.hackclub.com): coding time, read from its public
-// stats API by Slack ID. People who turned off public stats get a 403.
-import { HACKATIME_URL } from 'astro:env/server';
+// Hackatime (hackatime.hackclub.com): coding time.
+//
+// With HACKATIME_ADMIN_KEY (an admin API key with the users:read and
+// project_time:read scopes) it's read through Hackatime's admin API, which
+// works for people whose stats are private too. The person's Hackatime
+// account is found by their Hack Club Auth ID (or failing that their
+// email) and remembered while the server runs. Without the key, or for
+// someone the admin API can't find, it's read from the public stats API by
+// Slack ID, where private stats get a 403.
+import { HACKATIME_ADMIN_KEY, HACKATIME_URL } from 'astro:env/server';
+import { eq } from 'drizzle-orm';
+import { db, users } from '../db';
 
 export class HackatimeError extends Error {}
+
+const NOT_FOUND = "We couldn't find you on Hackatime. Sign up at hackatime.hackclub.com with your Slack account.";
+const UNAVAILABLE = "Hackatime didn't answer. Try again in a minute.";
+
+async function request(url: URL, init: RequestInit = {}): Promise<Response> {
+  try {
+    return await fetch(url, {
+      ...init,
+      headers: { Accept: 'application/json', ...init.headers },
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    throw new HackatimeError(UNAVAILABLE);
+  }
+}
+
+// ---------- the public stats API (by Slack ID) ----------
 
 async function get<T>(path: string, params: Record<string, string> = {}): Promise<T> {
   const url = new URL(`/api/v1/users/${path}`, HACKATIME_URL);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  let res: Response;
-  try {
-    res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
-  } catch {
-    throw new HackatimeError("Hackatime didn't answer. Try again in a minute.");
-  }
-  if (res.status === 404) {
-    throw new HackatimeError("We couldn't find you on Hackatime. Sign up at hackatime.hackclub.com with your Slack account.");
-  }
+  const res = await request(url);
+  if (res.status === 404) throw new HackatimeError(NOT_FOUND);
   if (res.status === 403) {
     throw new HackatimeError('Your Hackatime stats are private. Turn on public stats in your Hackatime settings.');
   }
@@ -23,8 +42,71 @@ async function get<T>(path: string, params: Record<string, string> = {}): Promis
   return res.json() as Promise<T>;
 }
 
+// ---------- the admin API (by Hackatime user ID) ----------
+
+/** An admin API call; null when Hackatime says there's no such user. */
+async function admin<T>(path: string, params: Record<string, string>, method: 'GET' | 'POST' = 'GET'): Promise<T | null> {
+  const url = new URL(`/api/admin/v1/${path}`, HACKATIME_URL);
+  const init: RequestInit = { method, headers: { Authorization: `Bearer ${HACKATIME_ADMIN_KEY}` } };
+  if (method === 'GET') for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  else {
+    init.body = JSON.stringify(params);
+    init.headers = { ...init.headers, 'Content-Type': 'application/json' };
+  }
+  const res = await request(url, init);
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    console.error(`[hackatime] admin ${path} answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    throw new HackatimeError(`Hackatime didn't answer (${res.status}). Try again in a minute.`);
+  }
+  return res.json() as Promise<T>;
+}
+
+/** Slack ID → Hackatime user ID, for people the admin API has found.
+ *  Kept on globalThis so the dev server's reloads keep it. */
+const accounts = ((globalThis as { __adventHackatime?: Map<string, number> }).__adventHackatime ??= new Map());
+
+/** The person's Hackatime user ID, or null to use the public API (no admin
+ *  key, or the admin API doesn't know them). */
+async function accountId(slackId: string): Promise<number | null> {
+  if (!HACKATIME_ADMIN_KEY) return null;
+  const known = accounts.get(slackId);
+  if (known) return known;
+  const [person] = await db
+    .select({ hcaId: users.hcaId, email: users.email })
+    .from(users)
+    .where(eq(users.slackId, slackId))
+    .limit(1);
+  if (!person) return null;
+  let id = (await admin<{ user?: { id: number } }>('user/info', { hca_id: person.hcaId }))?.user?.id ?? null;
+  if (!id && person.email) {
+    id = (await admin<{ user_id?: number }>('user/get_user_by_email', { email: person.email }, 'POST'))?.user_id ?? null;
+  }
+  if (id) accounts.set(slackId, id);
+  return id;
+}
+
+/** Epoch seconds, as the admin API takes them (start included, end not). */
+const epoch = (date: Date) => String(Math.floor(date.getTime() / 1000));
+
+type AdminProjects = {
+  projects?: { name: string; total_duration: number; last_heartbeat: number | null; archived?: boolean }[];
+};
+
+async function adminProjects(id: number, range?: { start: Date; end: Date }) {
+  const params: Record<string, string> = { id: String(id) };
+  if (range) Object.assign(params, { start_date: epoch(range.start), end_date: epoch(range.end) });
+  const body = await admin<AdminProjects>('user/projects', params);
+  if (!body) throw new HackatimeError(NOT_FOUND);
+  return body.projects ?? [];
+}
+
+// ---------- what the rest of Advent uses ----------
+
 /** Names of the person's Hackatime projects. */
 export async function listProjects(slackId: string): Promise<string[]> {
+  const id = await accountId(slackId);
+  if (id) return (await adminProjects(id)).map((p) => p.name);
   const body = await get<{ projects: string[] }>(`${encodeURIComponent(slackId)}/projects`);
   return body.projects ?? [];
 }
@@ -42,20 +124,33 @@ export interface ProjectOption {
 
 type Details = { projects?: { name: string; total_seconds: number; last_heartbeat: string | null; archived?: boolean }[] };
 
+/** Both APIs' projects, as the public API's projects/details gives them. */
+async function details(slackId: string, start: Date, end: Date): Promise<NonNullable<Details['projects']>> {
+  const id = await accountId(slackId);
+  if (id) {
+    return (await adminProjects(id, { start, end })).map((p) => ({
+      name: p.name,
+      total_seconds: p.total_duration,
+      last_heartbeat: p.last_heartbeat ? new Date(p.last_heartbeat * 1000).toISOString() : null,
+      archived: p.archived,
+    }));
+  }
+  const body = await get<Details>(`${encodeURIComponent(slackId)}/projects/details`, {
+    start_date: start.toISOString(),
+    end_date: end.toISOString(),
+  });
+  return body.projects ?? [];
+}
+
 /**
  * The projects for the picker: only ones with time since `since`, each with
  * the time in it between `start` and `end` and when it was last worked on.
  * Most recent first, archived ones left out.
  */
 export async function projectOptions(slackId: string, since: Date, start: Date, end: Date): Promise<ProjectOption[]> {
-  const id = encodeURIComponent(slackId);
-  const range = (from: Date) => ({ start_date: from.toISOString(), end_date: end.toISOString() });
-  const [recent, today] = await Promise.all([
-    get<Details>(`${id}/projects/details`, range(since)),
-    get<Details>(`${id}/projects/details`, range(start)),
-  ]);
-  const inWindow = new Map((today.projects ?? []).map((p) => [p.name, p.total_seconds ?? 0]));
-  return (recent.projects ?? [])
+  const [recent, today] = await Promise.all([details(slackId, since, end), details(slackId, start, end)]);
+  const inWindow = new Map(today.map((p) => [p.name, p.total_seconds ?? 0]));
+  return recent
     .filter((p) => p.name && !IGNORED.has(p.name) && !p.archived && (p.total_seconds ?? 0) > 0)
     .map((p) => ({ name: p.name, seconds: Math.round(inWindow.get(p.name) ?? 0), lastActive: p.last_heartbeat ?? null }))
     .sort((a, b) => (b.lastActive ? Date.parse(b.lastActive) : 0) - (a.lastActive ? Date.parse(a.lastActive) : 0));
@@ -69,6 +164,18 @@ export async function secondsBetween(
   end: Date,
 ): Promise<number> {
   if (!projects.length) return 0;
+  const id = await accountId(slackId);
+  if (id) {
+    if (end <= start) return 0;
+    const body = await admin<{ total_seconds: number }>('user/project_time', {
+      id: String(id),
+      projects: projects.join(','),
+      start_date: epoch(start),
+      end_date: epoch(end),
+    });
+    if (!body) throw new HackatimeError(NOT_FOUND);
+    return Math.round(body.total_seconds ?? 0);
+  }
   const body = await get<{ total_seconds: number }>(`${encodeURIComponent(slackId)}/stats`, {
     start_date: start.toISOString(),
     end_date: end.toISOString(),

@@ -46,6 +46,10 @@ export default defineConfig({
       // Hackatime: coding time needed inside a mission's 24 hours to submit
       HACKATIME_URL: envField.string({ ...secret, default: 'https://hackatime.hackclub.com', url: true }),
       HACKATIME_MIN_MINUTES: envField.number({ ...secret, default: 30, int: true, min: 0 }),
+      // a Hackatime admin API key (scopes users:read and project_time:read):
+      // reads coding time through the admin API, so private stats work too.
+      // Unset, it's read from the public stats API.
+      HACKATIME_ADMIN_KEY: envField.string({ ...secret, optional: true }),
 
       // Ari (Hack Club's review platform). Leave unset to keep
       // submissions in Advent without sending them for review.
