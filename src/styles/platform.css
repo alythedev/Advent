@@ -1702,8 +1702,8 @@ body.platform-prizes .events { visibility: hidden; }
 .prize-pic { position: relative; display: block; }
 .prize-pic img {
   display: block;
-  height: calc(145 * var(--u));
-  width: auto;
+  width: calc(150 * var(--u));
+  height: auto;
   border-radius: 3px;
   -webkit-user-drag: none;
 }
