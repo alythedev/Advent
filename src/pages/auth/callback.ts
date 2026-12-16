@@ -7,6 +7,7 @@ import { isAdmin } from '../../lib/admin';
 import { platformOpen } from '../../lib/settings';
 import { addRsvp, cleanEmail } from '../../lib/rsvps';
 import { addToAdventChannel } from '../../lib/slack';
+import { syncClubs } from '../../lib/clubs';
 
 export const prerender = false;
 
@@ -51,6 +52,9 @@ export const GET: APIRoute = async ({ url, cookies, redirect }) => {
     .onConflictDoUpdate({ target: users.hcaId, set: details })
     .returning();
 
+  // attach them to their club(s), if ClubAPI knows of any. In the background:
+  // sign-in never waits for it, and never fails because of it
+  void syncClubs(user!, true);
   await startSession(cookies, user!.id);
   return redirect('/app/');
 };

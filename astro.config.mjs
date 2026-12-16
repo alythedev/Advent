@@ -53,6 +53,12 @@ export default defineConfig({
       ARI_SIGNING_SECRET: envField.string({ ...secret, optional: true }),
       ARI_WEBHOOK_SECRET: envField.string({ ...secret, optional: true }),
 
+      // ClubAPI (clubapi.hackclub.com): which club a person leads or belongs to.
+      // Needs a key with Read permission; leave it unset and the clubs box
+      // simply never shows.
+      CLUBAPI_URL: envField.string({ ...secret, default: 'https://clubapi.hackclub.com', url: true }),
+      CLUBAPI_KEY: envField.string({ ...secret, optional: true }),
+
       // S3-compatible bucket (Cloudflare R2) for every upload: screenshots and
       // CAD files. Uploads go through this server, so it can be private.
       S3_ENDPOINT: envField.string({ ...secret, optional: true, url: true }),

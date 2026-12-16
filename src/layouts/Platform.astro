@@ -18,6 +18,7 @@ import { slackAvatar, slackUsername } from '../lib/cachet';
 import { ClientRouter } from 'astro:transitions';
 import Player from '../components/Player.astro';
 import { communityEvents, LUMA_URL } from '../lib/luma';
+import { syncClubs } from '../lib/clubs';
 
 interface Props {
   /** the browser tab title, after "Advent: " */
@@ -41,6 +42,10 @@ const user = {
   avatar: me.slackId ? slackAvatar(me.slackId) : '/assets/snowman-240.webp',
 };
 
+// their clubs (ClubAPI): checked again daily in the background (the page
+// never waits for it). The calendar page shows the result.
+void syncClubs(me);
+
 // days complete = missions a reviewer approved
 const [approved] = await db
   .select({ n: count() })
@@ -61,6 +66,8 @@ const menu = [
   { id: 'credits', label: 'Credits', href: '/app/credits/' },
   // only organisers (ADMIN_SLACK_IDS, or the organisers' Slack channel) see this one
   ...(Astro.locals.isAdmin ? [{ id: 'admin', label: 'Admin', href: '/admin/' }] : []),
+  // the Clubs Team: /admin/clubs only
+  ...(Astro.locals.isClubsTeam ? [{ id: 'admin', label: 'Clubs admin', href: '/admin/clubs/' }] : []),
 ];
 ---
 <!DOCTYPE html>

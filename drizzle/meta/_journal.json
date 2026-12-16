@@ -64,6 +64,13 @@
       "when": 1797369129549,
       "tag": "0008_slack_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797382432999,
+      "tag": "0009_clubs",
+      "breakpoints": true
     }
   ]
 }
