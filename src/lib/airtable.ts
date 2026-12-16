@@ -91,6 +91,7 @@ export async function userRows(): Promise<Row[]> {
       days: sql<number[]>`array_agg(${submissions.day} order by ${submissions.day})`,
       approvedDays: sql<number[] | null>`array_agg(${submissions.day} order by ${submissions.day}) filter (where ${submissions.status} = 'approved')`,
       first: sql<string | null>`min(${submissions.submittedAt})`,
+      firstApproved: sql<string | null>`min(${submissions.reviewedAt}) filter (where ${submissions.status} = 'approved')`,
       last: sql<string | null>`max(${submissions.submittedAt})`,
     })
     .from(submissions)
@@ -124,6 +125,15 @@ export async function userRows(): Promise<Row[]> {
       'Last Submission At': iso(s?.last),
       'Muted Messages': user.slackMuted,
       'Signed Up At': iso(user.createdAt),
+      // Hack Club's Email Tools copies these to the person's Loops contact
+      // (matched on Email): "Loops - x" sets the property x, left alone
+      // when empty, and setFullName splits the name into first and last.
+      // https://github.com/hackclub/email-tools
+      'Loops - adventSignedUpAt': iso(user.createdAt),
+      'Loops - adventFirstSubmittedAt': iso(s?.first),
+      'Loops - adventLastSubmittedAt': iso(s?.last),
+      'Loops - adventFirstApprovedAt': iso(s?.firstApproved),
+      'Loops - Special - setFullName': user.name,
     };
   });
 }
