@@ -1893,6 +1893,23 @@ body.platform-prizes .events { visibility: hidden; }
 .source-files { display: none; flex-direction: column; gap: calc(6 * var(--u)); margin-top: calc(14 * var(--u)); }
 .submit-source:has(input[value="yes"]:checked) .source-link,
 .submit-source:has(input[value="no"]:checked) .source-files { display: flex; }
+/* one row per Onshape document; ✕ shows once there are two */
+.source-link-rows { display: flex; flex-direction: column; gap: calc(8 * var(--u)); }
+.source-link-row { display: flex; align-items: center; gap: calc(8 * var(--u)); }
+.source-link-remove {
+  display: none; flex: none;
+  width: calc(36 * var(--u)); height: calc(36 * var(--u));
+  background: none; border: calc(2 * var(--u)) solid #ecc9c4; border-radius: 4px;
+  color: #c83f34; font: inherit; cursor: pointer;
+}
+.source-link-remove:hover { border-color: #c83f34; }
+.source-link-rows.is-many .source-link-remove { display: block; }
+.source-link-add {
+  align-self: flex-start; padding: 0; background: none; border: 0;
+  color: #c83f34; font: inherit; text-decoration: underline; cursor: pointer;
+}
+.source-link-add[hidden] { display: none; }
+.source-link-note { font-size: 0.85em; opacity: 0.8; }
 
 .submit-field input[type="url"],
 .submit-field input[type="text"],

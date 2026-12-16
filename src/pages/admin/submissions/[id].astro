@@ -98,7 +98,7 @@ const ari = ariState(s);
         <dl class="facts">
           <dt>{m.cad ? 'Printables' : 'Code'}</dt><dd><a href={s.codeUrl} target="_blank" rel="noopener">{s.codeUrl}</a></dd>
           {s.demoUrl && <Fragment><dt>Demo</dt><dd><a href={s.demoUrl} target="_blank" rel="noopener">{s.demoUrl}</a></dd></Fragment>}
-          {s.sourceUrl && <Fragment><dt>Source</dt><dd><a href={s.sourceUrl} target="_blank" rel="noopener">{s.sourceUrl}</a></dd></Fragment>}
+          {s.sourceUrls.length > 0 && <Fragment><dt>Source</dt><dd>{s.sourceUrls.map((url) => <div><a href={url} target="_blank" rel="noopener">{url}</a></div>)}</dd></Fragment>}
         </dl>
       </section>
 

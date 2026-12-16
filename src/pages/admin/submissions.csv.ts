@@ -8,7 +8,7 @@ export const prerender = false;
 export const GET: APIRoute = async ({ url }) => {
   const rows = await findSubmissions(parseFilters(url), { all: true });
   const header = [
-    'id', 'day', 'name', 'email', 'slack_id', 'github', 'time_zone', 'status', 'code_url', 'demo_url', 'source_url',
+    'id', 'day', 'name', 'email', 'slack_id', 'github', 'time_zone', 'status', 'code_url', 'demo_url', 'source_urls',
     'screenshot_url', 'hackatime_minutes', 'hackatime_projects', 'description', 'guide_feedback', 'review_note',
     'ari_id', 'ari_error', 'submitted_at',
   ];
@@ -17,7 +17,7 @@ export const GET: APIRoute = async ({ url }) => {
     ...rows.map(({ s, u }) =>
       [
         s.id, String(s.day), u.name ?? '', u.email ?? '', u.slackId ?? '', u.githubUsername ?? '', u.timezone, s.status,
-        s.codeUrl, s.demoUrl ?? '', s.sourceUrl ?? '', s.screenshotUrl, String(Math.round(s.hackatimeSeconds / 60)),
+        s.codeUrl, s.demoUrl ?? '', s.sourceUrls.join(' '), s.screenshotUrl, String(Math.round(s.hackatimeSeconds / 60)),
         s.hackatimeProjects.join('; '), s.description, s.guideFeedback ?? '', s.reviewNote ?? '', s.ariId ?? '',
         s.ariError ?? '', s.submittedAt.toISOString(),
       ].map(csvCell).join(','),

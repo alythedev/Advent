@@ -1,0 +1,2 @@
+ALTER TABLE "submissions" ADD COLUMN "source_urls" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+UPDATE "submissions" SET "source_urls" = ARRAY["source_url"] WHERE "source_url" IS NOT NULL;

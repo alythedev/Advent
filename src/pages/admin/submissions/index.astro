@@ -87,7 +87,7 @@ const now = Date.now();
                   <div class="links">
                     <a href={s.codeUrl} target="_blank" rel="noopener">code</a>
                     {s.demoUrl && <a href={s.demoUrl} target="_blank" rel="noopener">demo</a>}
-                    {s.sourceUrl && <a href={s.sourceUrl} target="_blank" rel="noopener">source</a>}
+                    {s.sourceUrls.map((url, i) => <a href={url} target="_blank" rel="noopener">{s.sourceUrls.length > 1 ? `source ${i + 1}` : 'source'}</a>)}
                   </div>
                 </td>
                 <td class="num">

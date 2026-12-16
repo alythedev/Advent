@@ -71,7 +71,8 @@ export async function sendToAri(submissionId: string, opts: { resend?: boolean; 
         mission_title: m.title,
         cad_mission: m.cad,
         github_username: u.githubUsername,
-        source_url: s.sourceUrl,
+        source_url: s.sourceUrls[0] ?? null,   // the first Onshape document (kept for older readers)
+        source_urls: s.sourceUrls,             // every Onshape document
         window_start: s.windowStart.toISOString(),
         window_end: s.windowEnd.toISOString(),
         time_zone: u.timezone,

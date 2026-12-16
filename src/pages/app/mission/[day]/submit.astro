@@ -10,7 +10,7 @@ import { db, missions, modelFiles } from '../../../../db';
 import { formatDuration, HackatimeError, projectOptions, type ProjectOption } from '../../../../lib/hackatime';
 import { MAX_MODEL_FILES, MODEL_EXTENSIONS, SOURCE_EXTENSIONS } from '../../../../lib/modelFiles';
 import { localMidnight, missionWindow, MISSION_TIME_ZONE, TRACKING_START_DATE, windowState } from '../../../../lib/schedule';
-import { canSubmit, findSubmission, formFor, submitMission } from '../../../../lib/submissions';
+import { canSubmit, findSubmission, formFor, MAX_ONSHAPE_LINKS, submitMission } from '../../../../lib/submissions';
 import { addressShared } from '../../../../lib/hca';
 
 export const prerender = false;
@@ -68,9 +68,11 @@ const was = (name: string, before: string | null | undefined) => String(posted?.
 const fill = {
   codeUrl: was('codeUrl', submission?.codeUrl),
   demoUrl: was('demoUrl', submission?.demoUrl),
-  sourceUrl: was('sourceUrl', submission?.sourceUrl),
+  // one row per Onshape document (always at least one, empty to start)
+  sourceUrls: ((posted ? posted.getAll('sourceUrl').map(String).filter((v) => v.trim()) : submission?.sourceUrls) ?? [])
+    .slice(0, MAX_ONSHAPE_LINKS),
   // did they use Onshape: what they picked, or (sent before) whether there's a share link
-  usedOnshape: was('usedOnshape', submission ? (submission.sourceUrl ? 'yes' : 'no') : ''),
+  usedOnshape: was('usedOnshape', submission ? (submission.sourceUrls.length ? 'yes' : 'no') : ''),
   description: was('description', submission?.description),
   screenshotUrl: was('screenshotUrl', submission?.screenshotUrl),
   projects: posted ? posted.getAll('hackatimeProjects').map(String) : (submission?.hackatimeProjects ?? []),
@@ -163,7 +165,9 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
               <ul>
                 <li><a href={submission.codeUrl} target="_blank" rel="noopener">{asks.repo ? 'Your code' : 'Your design'}</a></li>
                 {submission.demoUrl && <li><a href={submission.demoUrl} target="_blank" rel="noopener">Try it</a></li>}
-                {submission.sourceUrl && <li><a href={submission.sourceUrl} target="_blank" rel="noopener">Your source files</a></li>}
+                {submission.sourceUrls.map((url, i) => (
+                  <li><a href={url} target="_blank" rel="noopener">{submission.sourceUrls.length > 1 ? `Onshape document ${i + 1}` : 'Your source files'}</a></li>
+                ))}
                 {asks.models && files.length > 0 && <li>{files.length === 1 ? '1 design file' : `${files.length} design files`}: {files.map((f) => f.name).join(', ')}</li>}
                 <li>{formatDuration(submission.hackatimeSeconds)} on Hackatime</li>
               </ul>
@@ -213,10 +217,19 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                   <label><input type="radio" name="usedOnshape" value="yes" required checked={fill.usedOnshape === 'yes'}> Yes</label>
                   <label><input type="radio" name="usedOnshape" value="no" checked={fill.usedOnshape === 'no'}> No</label>
                 </div>
-                <label class="source-link">
-                  <span>Onshape document link <span class="req">*</span></span>
-                  <input name="sourceUrl" type="url" placeholder="https://cad.onshape.com/documents/..." value={fill.sourceUrl}>
-                </label>
+                <div class="source-link" data-source-links data-max={MAX_ONSHAPE_LINKS}>
+                  <span>Onshape document link(s) <span class="req">*</span></span>
+                  <div class="source-link-rows">
+                    {(fill.sourceUrls.length ? fill.sourceUrls : ['']).map((url, i) => (
+                      <div class="source-link-row">
+                        <input name="sourceUrl" type="url" placeholder="https://cad.onshape.com/documents/..." value={url} aria-label={`Onshape document link ${i + 1}`}>
+                        <button type="button" class="source-link-remove" aria-label="Remove this link">✕</button>
+                      </div>
+                    ))}
+                  </div>
+                  <button type="button" class="source-link-add">+ Add another document</button>
+                  <span class="source-link-note">Made of more than one document? Add each one (up to {MAX_ONSHAPE_LINKS}). Each must be shared so anyone with the link can view it.</span>
+                </div>
                 <div class="source-files">
                   <span>Source file(s) from your CAD editor ({SOURCE_EXTENSIONS.join(', ')}) <span class="req">*</span></span>
                   <file-pond data-source-files max-files="5" max-size="50MB" accept={SOURCE_EXTENSIONS.join(',')}>
@@ -390,9 +403,9 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
   function setUpSource(form: HTMLFormElement) {
     const box = form.querySelector<HTMLElement>('.submit-source');
     if (!box) return;
-    const link = box.querySelector<HTMLInputElement>('[name="sourceUrl"]')!;
     const choice = () => box.querySelector<HTMLInputElement>('[name="usedOnshape"]:checked')?.value;
-    const update = () => { link.required = choice() === 'yes'; };
+    const links = setUpSourceLinks(box);
+    const update = () => links.setRequired(choice() === 'yes');
     box.querySelectorAll('[name="usedOnshape"]').forEach((r) => r.addEventListener('change', update));
     update();
 
@@ -421,6 +434,61 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
         box.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     });
+  }
+
+  // "Yes": one link per Onshape document. "+ Add another document" adds a
+  // row (up to the max), ✕ removes one (shown once there are two), and
+  // pasting several links into one row splits them into rows.
+  function setUpSourceLinks(box: HTMLElement) {
+    const wrap = box.querySelector<HTMLElement>('[data-source-links]')!;
+    const list = wrap.querySelector<HTMLElement>('.source-link-rows')!;
+    const add = wrap.querySelector<HTMLButtonElement>('.source-link-add')!;
+    const max = Number(wrap.dataset.max);
+    const template = list.querySelector<HTMLElement>('.source-link-row')!.cloneNode(true) as HTMLElement;
+    let required = false;
+    const rows = () => [...list.querySelectorAll<HTMLElement>('.source-link-row')];
+    const refresh = () => {
+      const all = rows();
+      all.forEach((row, i) => {
+        const input = row.querySelector('input')!;
+        input.required = required && i === 0;
+        input.setAttribute('aria-label', `Onshape document link ${i + 1}`);
+      });
+      list.classList.toggle('is-many', all.length > 1);
+      add.hidden = all.length >= max;
+    };
+    const addRow = (value = '') => {
+      if (rows().length >= max) return null;
+      const row = template.cloneNode(true) as HTMLElement;
+      const input = row.querySelector('input')!;
+      input.value = value;
+      input.removeAttribute('value');
+      list.append(row);
+      refresh();
+      return input;
+    };
+    add.addEventListener('click', () => addRow()?.focus());
+    list.addEventListener('click', (event) => {
+      const remove = (event.target as Element).closest('.source-link-remove');
+      if (!remove || rows().length < 2) return;
+      const row = remove.closest<HTMLElement>('.source-link-row')!;
+      const next = row.nextElementSibling ?? row.previousElementSibling;
+      row.remove();
+      refresh();
+      next?.querySelector('input')?.focus();
+    });
+    list.addEventListener('paste', (event) => {
+      const input = event.target as HTMLInputElement;
+      const found = (event.clipboardData?.getData('text') ?? '').match(/https?:\/\/\S+/g) ?? [];
+      if (found.length < 2) return;
+      event.preventDefault();
+      input.value = found[0]!;
+      let last: HTMLInputElement | null = input;
+      for (const url of found.slice(1)) last = addRow(url) ?? last;
+      last.focus();
+    });
+    refresh();
+    return { setRequired: (yes: boolean) => { required = yes; refresh(); } };
   }
 
   // The Hackatime picker: search by name, and add up today's time in the
