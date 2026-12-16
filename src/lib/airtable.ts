@@ -21,6 +21,8 @@ import { addressShared } from './hca';
 const MAX_ROWS = 10_000;
 const MAX_BYTES = 2 * 1024 * 1024;
 const EVERY = 5 * 60_000;
+/** The Advent mailing list in Loops, which every user who isn't banned is added to. */
+const ADVENT_LOOPS_LIST = 'cmxqlp60e0ukw0kybaqkif4z0';
 
 type Cell = string | number | boolean | null | undefined | string[];
 type Row = Record<string, Cell>;
@@ -126,14 +128,15 @@ export async function userRows(): Promise<Row[]> {
       'Muted Messages': user.slackMuted,
       'Signed Up At': iso(user.createdAt),
       // Hack Club's Email Tools copies these to the person's Loops contact
-      // (matched on Email): "Loops - x" sets the property x, left alone
-      // when empty, and setFullName splits the name into first and last.
+      // (matched on Email): "Loops - x" sets the property x (left alone
+      // when empty), and "Loops List - ..." adds them to that mailing list,
+      // never re-subscribing someone who left it.
       // https://github.com/hackclub/email-tools
       'Loops - adventSignedUpAt': iso(user.createdAt),
       'Loops - adventFirstSubmittedAt': iso(s?.first),
       'Loops - adventLastSubmittedAt': iso(s?.last),
       'Loops - adventFirstApprovedAt': iso(s?.firstApproved),
-      'Loops - Special - setFullName': user.name,
+      'Loops List - Advent': user.bannedAt ? null : ADVENT_LOOPS_LIST,
     };
   });
 }
