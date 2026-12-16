@@ -23,9 +23,9 @@ export interface PrizeTier {
 
 export const PRIZE_TIERS: PrizeTier[] = [
   { id: 'tier-1', name: 'Tier I', days: 1, picks: 0, blurb: 'Complete 1 day for:' },
-  { id: 'tier-2', name: 'Tier II', days: 3, picks: 2, blurb: 'Complete 3 days, pick 2 of these:' },
+  { id: 'tier-2', name: 'Tier II', days: 3, picks: 1, blurb: 'Complete 3 days, also pick 1 of these:' },
   { id: 'tier-3', name: 'Tier III', days: 5, picks: 1, blurb: 'Complete 5 days, also pick 1 of these:' },
-  { id: 'tier-4', name: 'Tier IV', days: 8, picks: 1, blurb: 'Complete 8 days, pick 1 of these:' },
+  { id: 'tier-4', name: 'Tier IV', days: 8, picks: 1, blurb: 'Complete 8 days, also pick 1 of these:' },
   { id: 'bonus', name: 'Bonus!', days: 10, picks: 0, blurb: 'Complete all 10 days for:' },
 ];
 
