@@ -95,7 +95,7 @@ export const AUTO: Record<AutoKind, AutoMessage> = {
   },
   afternoon: {
     label: '3pm reminder',
-    help: "DMs everyone who hasn't sent today's mission yet at 3pm their time, if it's open then (not in its last 3 hours: Closing soon covers those).",
+    help: "DMs everyone who hasn't sent today's mission yet at 3pm their time (or right away, if their 3pm has passed), while it's open. Not in its last 3 hours: Closing soon covers those.",
     on: false,
     template:
       ":christmas_tree: Hey {first_name}! Today's mission, day {day} (*{title}*), is open for {hours} more hours (until midnight ET). :advent-gift: DO IT NOW!!!! :blob_hype: {link}",
@@ -287,38 +287,45 @@ export async function queueReminders(day: number, title: string, hoursLeft: numb
 
 /** When the 3pm reminder goes, as a local hour. */
 const AFTERNOON_HOUR = 15;
-/** How late a 3pm reminder may still go (say, after a restart): later than
- *  this and it's skipped, rather than "3pm" arriving at 5. */
-const AFTERNOON_GRACE = 60 * 60_000;
 /** Closing soon goes this long before the end; no 3pm reminder inside it. */
 export const CLOSING_SOON = 3 * 3600_000;
 
 /** DMs everyone who hasn't sent this mission yet, at 3pm their own time
- *  (once each). Called every minute while it's open. */
+ *  (once each). Called every minute while it's open. If their 3pm has
+ *  passed without one (it was turned on late, or the server was down), it
+ *  goes now, so nobody misses out; {hours} is counted from when it's queued. */
 export async function queueAfternoonReminders(day: number, title: string, w: MissionWindow, now = new Date()): Promise<number> {
   const auto = (await autoSettings()).afternoon;
   if (!auto.on) return 0;
 
   // whose 3pm it is: worked out per time zone, so only they're loaded
   const zones = await db.selectDistinct({ tz: users.timezone }).from(users);
-  const due = new Map<string, Date>();   // time zone -> their 3pm
+  // inside "Closing soon"'s 3 hours, that one goes instead
+  if (now.getTime() >= w.end.getTime() - CLOSING_SOON) return 0;
+  const due = new Set<string>();   // time zones whose 3pm has come
   for (const { tz } of zones) {
     const at = localHourInWindow(w, AFTERNOON_HOUR, isValidTimeZone(tz) ? tz : MISSION_TIME_ZONE);
     if (!at || at.getTime() >= w.end.getTime() - CLOSING_SOON) continue;
-    if (now >= at && now.getTime() - at.getTime() < AFTERNOON_GRACE) due.set(tz, at);
+    if (now >= at) due.add(tz);
   }
   if (!due.size) return 0;
+  const hoursLeft = String(Math.floor((w.end.getTime() - now.getTime()) / 3600_000));
 
   const people = await db
-    .select({ slackId: users.slackId, userId: users.id, name: users.name, tz: users.timezone })
+    .select({ slackId: users.slackId, userId: users.id, name: users.name })
     .from(users)
     .where(
       and(
         isNotNull(users.slackId),
         isNull(users.bannedAt),
-        inArray(users.timezone, [...due.keys()]),
+        inArray(users.timezone, [...due]),
         notExists(db.select({ one: sql`1` }).from(submissions).where(and(eq(submissions.userId, users.id), eq(submissions.day, day)))),
         notMuted('afternoon'),
+        // already sent theirs
+        notExists(
+          db.select({ one: sql`1` }).from(slackMessages)
+            .where(eq(slackMessages.dedupeKey, sql`${`afternoon:${day}:`} || ${users.id}::text`)),
+        ),
       ),
     );
   const rows = people.map((p) => ({
@@ -332,7 +339,7 @@ export async function queueAfternoonReminders(day: number, title: string, w: Mis
       day: String(day),
       title: escapeSlack(title),
       link: missionLink(day),
-      hours: String(Math.round((w.end.getTime() - due.get(p.tz)!.getTime()) / 3600_000)),
+      hours: hoursLeft,
     }),
   }));
   let queued = 0;
