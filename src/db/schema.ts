@@ -258,7 +258,6 @@ export const slackMessages = pgTable(
 export type SlackMessage = typeof slackMessages.$inferSelect;
 
 /**
-<<<<<<< HEAD
  * A Hack Club club that has someone on Advent. Made automatically the first
  * time one of the club's leaders or members signs in (src/lib/clubs.ts):
  * there's no activating. The ID is ClubAPI's (the club's Airtable record ID).
@@ -297,7 +296,8 @@ export const clubsTeam = pgTable('clubs_team', {
 });
 
 export type Club = typeof clubs.$inferSelect;
-=======
+
+/**
  * The gift shop's prizes (Tier II onwards: Tier I's stickers are fixed in
  * src/lib/prizes.ts), added at /admin/prizes. The picture is uploaded there
  * and served like a screenshot, at /uploads/<id>.<extension>.
@@ -316,4 +316,3 @@ export const prizes = pgTable('prizes', {
 });
 
 export type Prize = typeof prizes.$inferSelect;
->>>>>>> upstream/main

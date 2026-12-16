@@ -7,11 +7,7 @@ import { and, count, eq, isNull, sql } from 'drizzle-orm';
 import { db, slackMessages, submissions } from '../db';
 import { platformOpen } from '../lib/settings';
 
-<<<<<<< HEAD
-export type Section = 'overview' | 'submissions' | 'missions' | 'feedback' | 'slack' | 'settings' | 'clubs';
-=======
-export type Section = 'overview' | 'submissions' | 'missions' | 'prizes' | 'feedback' | 'slack' | 'settings';
->>>>>>> upstream/main
+export type Section = 'overview' | 'submissions' | 'missions' | 'prizes' | 'feedback' | 'slack' | 'settings' | 'clubs';
 
 interface Props {
   title: string;
