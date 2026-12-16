@@ -26,8 +26,13 @@ function describe(error: unknown): string {
 /** Send (or, after "changes", send again) a submission for review.
  *  The outcome is saved on the submission: ariId, or ariError.
  *  reopen (an admin sending a rejected one again): once Ari takes it, it's
- *  back to in_review, without the old reviewer's note. */
-export async function sendToAri(submissionId: string, opts: { resend?: boolean; reopen?: boolean } = {}): Promise<void> {
+ *  back to in_review, without the old reviewer's note.
+ *  updateMessage: send it as an update to the ship Ari has, with this note
+ *  (resend is the same, with the note for changes a reviewer asked for). */
+export async function sendToAri(
+  submissionId: string,
+  opts: { resend?: boolean; reopen?: boolean; updateMessage?: string } = {},
+): Promise<void> {
   if (!ariConfigured()) {
     await db.update(submissions).set({ ariError: 'Ari is not set up yet.' }).where(eq(submissions.id, submissionId));
     return;
@@ -64,7 +69,21 @@ export async function sendToAri(submissionId: string, opts: { resend?: boolean; 
       ...track,
       thumbnail_url: s.screenshotUrl,
       hackatime_projects: s.hackatimeProjects,
-      ...(m.cad ? {} : { evidence: ['commits'] as const }),
+      // Ari only hands a hardware ship to fraud review (Telescreen) when it has
+      // journal entries; without one it skips straight to review. The
+      // description and the measured time make that entry. Software ships go
+      // to fraud review on their commits.
+      ...(m.cad
+        ? {
+            journals: [
+              {
+                at: s.submittedAt,
+                minutes: Math.min(1440, Math.round(s.hackatimeSeconds / 60)),
+                text: s.description,
+              },
+            ],
+          }
+        : { evidence: ['commits'] as const }),
       shipped_at: s.submittedAt,
       meta: {
         advent_day: s.day,
@@ -77,8 +96,8 @@ export async function sendToAri(submissionId: string, opts: { resend?: boolean; 
         window_end: s.windowEnd.toISOString(),
         time_zone: u.timezone,
       },
-      ...(opts.resend
-        ? { is_update: true, update_message: 'Sent again after the changes the reviewer asked for.' }
+      ...(opts.updateMessage || opts.resend
+        ? { is_update: true, update_message: opts.updateMessage ?? 'Sent again after the changes the reviewer asked for.' }
         : {}),
     });
     await db
