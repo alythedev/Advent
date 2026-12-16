@@ -64,6 +64,20 @@
       "when": 1797369129549,
       "tag": "0008_slack_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797376275952,
+      "tag": "0009_game_missions",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797387239161,
+      "tag": "0010_prizes",
+      "breakpoints": true
     }
   ]
 }

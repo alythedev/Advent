@@ -1,6 +1,6 @@
 // Submitting a day's mission: checks everything, saves it, sends it to Ari.
 import { HACKATIME_MIN_MINUTES } from 'astro:env/server';
-import { and, eq, inArray, isNull, notInArray } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull, notInArray } from 'drizzle-orm';
 import { db, modelFiles, submissions, users, type Mission, type Submission, type User } from '../db';
 import { sendToAri } from './ari';
 import { queueSubmissionMessage } from './slackMessages';
@@ -9,6 +9,17 @@ import { formatDuration, HackatimeError, listProjects, secondsBetween } from './
 import { isSourceName, isStepName, MAX_MODEL_FILES, pickedFiles } from './modelFiles';
 import { missionWindow, windowState } from './schedule';
 import { deleteObject, isOurScreenshot } from './storage';
+
+/** Days complete: the missions you've shipped (in review, changes asked
+ *  for, or approved; not ones a reviewer rejected). The calendar's
+ *  counter uses this. */
+export async function daysComplete(userId: string): Promise<number> {
+  const [shipped] = await db
+    .select({ n: count() })
+    .from(submissions)
+    .where(and(eq(submissions.userId, userId), notInArray(submissions.status, ['rejected'])));
+  return shipped?.n ?? 0;
+}
 
 export async function findSubmission(userId: string, day: number): Promise<Submission | null> {
   const [row] = await db
@@ -73,10 +84,12 @@ export type SubmitResult = { ok: true } | { ok: false; error: string };
 
 /** What the form asks for. CAD missions (ticked at /admin) ask for a
  *  Printables link instead of a playable link and a GitHub repo; everything
- *  else is the same (Lapse shows up in Hackatime as a project). */
-export function formFor(mission: Pick<Mission, 'cad'>) {
+ *  else is the same (Lapse shows up in Hackatime as a project). Game dev
+ *  missions (also ticked at /admin) want the playable link on itch.io. */
+export function formFor(mission: Pick<Mission, 'cad' | 'game'>) {
   return {
     playable: !mission.cad,        // a live, deployed link
+    itch: !mission.cad && mission.game, // ...and on game dev missions, the game's itch.io page
     repo: !mission.cad,            // a GitHub repo with a README (CAD: a Printables link instead)
     github: !mission.cad,          // GitHub username required (not asked on CAD missions)
     models: mission.cad,           // CAD files, a STEP export among them
@@ -106,6 +119,10 @@ export async function submitMission(
 
   // the links
   if (asks.playable && !demoUrl) return { ok: false, error: 'Add the playable link: a live, deployed link to your project.' };
+  // game dev missions: the game's page on itch.io (itch.io/... or you.itch.io/...)
+  if (asks.itch && !/(^|\.)itch\.io$/.test(new URL(demoUrl!).hostname)) {
+    return { ok: false, error: 'Add the link to your game on itch.io (you.itch.io/your-game).' };
+  }
   if (asks.repo) {
     if (!codeUrl) return { ok: false, error: 'Add a link to your GitHub repo.' };
     const repo = githubRepo(codeUrl);

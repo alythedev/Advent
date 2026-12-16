@@ -77,6 +77,8 @@ export const missions = pgTable('missions', {
    *  GitHub repo and playable link (time still comes from Hackatime, where
    *  Lapse shows up as a project) */
   cad: boolean('cad').notNull().default(false),
+  /** a game dev mission: the playable link has to be an itch.io page */
+  game: boolean('game').notNull().default(false),
   /** unpublished missions never open, even on their date */
   published: boolean('published').notNull().default(false),
   ...timestamps,
@@ -253,3 +255,23 @@ export const slackMessages = pgTable(
 );
 
 export type SlackMessage = typeof slackMessages.$inferSelect;
+
+/**
+ * The gift shop's prizes (Tier II onwards: Tier I's stickers are fixed in
+ * src/lib/prizes.ts), added at /admin/prizes. The picture is uploaded there
+ * and served like a screenshot, at /uploads/<id>.<extension>.
+ */
+export const prizes = pgTable('prizes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /** 'tier-2', 'tier-3', 'tier-4' or 'bonus' (see PRIZE_TIERS) */
+  tier: text('tier').notNull(),
+  title: text('title').notNull(),
+  description: text('description').notNull().default(''),
+  /** the picture's address, e.g. /uploads/abc.webp */
+  image: text('image').notNull(),
+  /** order inside its tier (lowest first) */
+  position: integer('position').notNull().default(0),
+  ...timestamps,
+});
+
+export type Prize = typeof prizes.$inferSelect;

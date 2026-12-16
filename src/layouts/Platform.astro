@@ -8,11 +8,14 @@
 // a beige background, the page scrolls, the page's own navigation on the
 // left (slot="left"), and just the music player + you in the bottom right.
 // In narrow windows those fold into a round button in the corner.
+//
+// The prizes page (current="prizes"): the starry night sky, the prizes in
+// the middle (scrolling there), and the music player, menu and you exactly
+// where they are on the calendar (no logo, days complete or events).
 import '../styles/style.css';
 import '../styles/platform.css';
-import { and, count, eq } from 'drizzle-orm';
-import { db, submissions } from '../db';
 import { TOTAL_DAYS } from '../lib/schedule';
+import { daysComplete } from '../lib/submissions';
 import { getSetting, MUSIC_PLAYLIST } from '../lib/settings';
 import { slackAvatar, slackUsername } from '../lib/cachet';
 import { ClientRouter } from 'astro:transitions';
@@ -42,11 +45,7 @@ const user = {
 };
 
 // days complete = missions a reviewer approved
-const [approved] = await db
-  .select({ n: count() })
-  .from(submissions)
-  .where(and(eq(submissions.userId, me.id), eq(submissions.status, 'approved')));
-const daysComplete = approved?.n ?? 0;
+const daysDone = await daysComplete(me.id);
 const totalDays = TOTAL_DAYS;
 
 // the music player's YouTube playlist (set at /admin; empty = no music)
@@ -55,7 +54,7 @@ const playlist = (await getSetting(MUSIC_PLAYLIST)) || null;
 const menu = [
   // cover: the blue strip comes down over the page when you click it
   { id: 'calendar', label: 'Calendar', href: '/app/', cover: true },
-  { id: 'prizes', label: 'Prizes', href: '/app/prizes/', cover: true },
+  { id: 'prizes', label: 'Gift shop', href: '/app/prizes/', cover: true },
   // for now: the Advent canvas on Slack (opens in a new tab)
   { id: 'faq', label: 'FAQ', href: 'https://hackclub.enterprise.slack.com/docs/T0266FRGM/F0CS2CV8CDB', external: true },
   { id: 'credits', label: 'Credits', href: '/app/credits/' },
@@ -68,7 +67,7 @@ const menu = [
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Advent: {title}</title>
+  <title>Advent · {title}</title>
   <link rel="icon" type="image/png" href="/assets/favicon.png">
   <!-- Paths start with "/" (= the top of the site), so they work on every
        page however deep it is. The stylesheets are imported at the top of
@@ -106,7 +105,7 @@ const menu = [
         <svg class="snow-cap" viewBox="0 0 385 104" aria-hidden="true">
           <path d="M46.0126 7.15409C9.5126 7.15409 18.5126 22.653 8.01273 30.153C-10.4874 36.653 13.0126 59.1529 46.0126 57.6529C73.0126 53.6529 101.013 62.6529 126.513 57.6529C165.044 52.5255 194.513 70.1529 221.013 61.6529C234.013 53.1529 254.513 49.6529 259.513 55.1529C273.93 67.1737 269.013 104.153 282.513 102.153C291.013 102.153 289.513 67.6529 299.513 61.6529C309.513 55.6529 308.013 85.153 315.513 85.153C325.513 87.153 323.013 57.6529 330.513 55.1529C339.013 43.6529 409.013 69.1538 372.513 41.6538C365.244 36.1773 375.27 28.647 342.513 24.6538C322.013 22.1549 312.513 4.65357 259.513 10.6538C222.013 19.1549 163.013 -10.3459 46.0126 7.15409Z" fill="#F2F1F8" stroke-width="3" stroke="#D0CEDD"/>
         </svg>
-        <p class="progress-count"><span>{daysComplete}</span>/{totalDays}</p>
+        <p class="progress-count"><span>{daysDone}</span>/{totalDays}</p>
         <p class="progress-label">Days complete</p>
       </div>
 

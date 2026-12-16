@@ -1937,8 +1937,7 @@ h1, h2, h3 {
 
 /* platform menu: pages that aren't ready yet (Credits) are faded and can't
    be clicked. Delete a line to bring that page back. */
-.menu a[href="/app/credits/"],
-.menu a[href="/app/prizes/"] {
+.menu a[href="/app/credits/"] {
   opacity: 0.5;
   pointer-events: none;
 }

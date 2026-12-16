@@ -267,3 +267,16 @@ a.stat:hover { border-color: var(--line-strong); background: #fff; }
 .progress .failed { background: #d8695f; }
 .progress .queued { background: #e5a73c; }
 .msg-text { max-width: 460px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+
+/* ---------- the gift shop (/admin/prizes) ---------- */
+.prize-admin { scroll-margin-top: 16px; }
+.prize-row { display: flex; align-items: flex-end; gap: 10px; padding: 14px 0; border-top: 1px solid #ecdcc8; }
+.prize-form { flex: 1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+.prize-form label { flex: 1 1 180px; font-size: 14px; }
+.prize-form label { min-width: 0; }
+.prize-form input, .prize-form select { min-width: 0; width: 100%; box-sizing: border-box; }
+.prize-form label.narrow { flex: 0 0 90px; }
+.prize-form label.upload { flex: 1 1 220px; }
+.prize-thumb { width: 72px; height: 72px; object-fit: contain; border-radius: 6px; background: #2e2947; }
+.prize-add { margin-top: 14px; padding: 14px; border: 1px dashed #d9c2a5; border-radius: 10px; background: #fbf3e8; }
+.prize-add-title { flex-basis: 100%; font-weight: 700; }
