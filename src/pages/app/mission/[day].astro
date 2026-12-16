@@ -58,7 +58,12 @@ const author = mission.authorName.replace(/^@/, '').trim();
 const authorPhoto = mission.authorSlackId.trim() ? `https://cachet.dunkirk.sh/users/${mission.authorSlackId.trim()}/r` : null;
 ---
 <Platform title={`Day ${day}`} mission>
-
+  <!-- past days: a banner right across the top of the screen -->
+  {state === 'closed' && (
+    <p class="closed-banner">
+      <span>Submissions for Day {day} of Advent are closed! <a href="/app/" data-cover>Return to the calendar</a> to view today's mission.</span>
+    </p>
+  )}
   <!-- ===== LEFT: back to the calendar + this mission's navigation ===== -->
   <Fragment slot="left">
     <a class="mission-back" href="/app/" data-cover>&lt; Back to Calendar</a>
