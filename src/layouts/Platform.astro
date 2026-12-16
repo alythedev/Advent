@@ -191,9 +191,28 @@ const menu = [
             <path d="M67.3101 250.652C73.5414 250.263 71.8859 252.671 77.2581 254.532C88.6212 258.469 91.8788 275.257 79.38 279.988C76.9183 280.92 75.2484 279.927 73.1418 278.825C68.8385 283.038 63.0736 285.529 58.018 280.709C56.1063 278.896 55.0606 276.352 55.1432 273.719C55.258 270.124 56.9486 268.013 59.3288 265.663C60.1434 261.527 60.3804 259.812 60.639 255.58C63.1572 253.924 65.0853 252.738 67.3101 250.652Z" fill="#FEFEFE"/>
           </g>
         </svg>
-        <form method="post" action="/auth/logout">
-          <button class="profile-logout" type="submit">Log out</button>
-        </form>
+        <!-- along the bottom right: which Slack messages you get, and log out -->
+        <div class="profile-actions">
+          <a class="profile-action profile-settings" href="/app/settings/">
+            <!-- a gear: the dashed ring is the teeth (8 of them) -->
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="3.1416 3.1416"/>
+              <circle cx="12" cy="12" r="6.5" fill="currentColor"/>
+              <circle cx="12" cy="12" r="2.6" fill="#e8dcde"/>
+            </svg>
+            Settings
+          </a>
+          <form method="post" action="/auth/logout">
+            <button class="profile-action profile-logout" type="submit">
+              <!-- an arrow leaving through a door -->
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10 3.5H5.5a1.5 1.5 0 0 0-1.5 1.5v14a1.5 1.5 0 0 0 1.5 1.5H10"/>
+                <path class="logout-arrow" d="M10.5 12H20.5M16 7.5l4.5 4.5-4.5 4.5"/>
+              </svg>
+              Log out
+            </button>
+          </form>
+        </div>
       </div>
       </div>
     </aside>

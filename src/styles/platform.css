@@ -700,26 +700,52 @@ body.platform {
   pointer-events: none;
 }
 
-.profile-logout {
+/* "Settings" and "Log out" along the bottom right of the card */
+.profile-actions {
   position: absolute;
-  right: calc(12 * var(--u));
+  right: calc(10 * var(--u));
   bottom: calc(8 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));   /* the two together just fit between the photo and the edge */
+}
+.profile-actions form { display: contents; }
+
+.profile-action {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(3 * var(--u));
   font-family: 'Tropikal', 'Tarif', Georgia, serif;
-  font-size: calc(16 * var(--u));
+  font-size: calc(14 * var(--u));
   font-weight: 700;
+  line-height: 1;
   color: #c83f34;
   text-decoration: none;
 }
+.profile-action:hover { text-decoration: underline; }
 
-/* it's a button (signing out is a form, so other sites can't do it for you),
-   made to look like the link it was */
+/* the icon before each: the gear and the door */
+.profile-action svg {
+  width: calc(13 * var(--u));
+  height: calc(13 * var(--u));
+  flex: none;
+  transition: rotate 0.4s, translate 0.2s;
+}
+.profile-settings:hover svg { rotate: 60deg; }                 /* the gear turns */
+.profile-logout .logout-arrow { transition: translate 0.2s; }
+.profile-logout:hover .logout-arrow { translate: 2px 0; }      /* the arrow steps out */
+@media (prefers-reduced-motion: reduce) {
+  .profile-action svg, .profile-logout .logout-arrow { transition: none; }
+}
+
+/* "Log out" is a button (signing out is a form, so other sites can't do it
+   for you), made to look like a link */
 button.profile-logout {
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
 }
-.profile-logout:hover { text-decoration: underline; }
 
 /* =====================================================
    Page transition (the code is at the bottom of Platform.astro)
@@ -1813,8 +1839,10 @@ body.platform-prizes .events { visibility: hidden; }
   body.platform:not(.platform-mission) .progress-count { font-size: 32px; }
   body.platform:not(.platform-mission) .progress-label { margin: 0; font-size: 19px; }
   body.platform:not(.platform-mission) .player-controls button { min-width: 44px; min-height: 44px; }
-  body.platform:not(.platform-mission) .profile-name { top: 21px; }
-  body.platform:not(.platform-mission) .profile-logout { min-height: 44px; bottom: 14px; }
+  /* bigger tap targets for Settings and Log out, filling the space under
+     the name band (it ends 41 from the top of the 79-high card) */
+  body.platform:not(.platform-mission) .profile-actions { bottom: 2px; }
+  body.platform:not(.platform-mission) .profile-action { min-height: 36px; }
 
   /* you and the music player: folded into the round button in the corner,
      like on mission pages. Clicking it opens them above it. Hidden with
