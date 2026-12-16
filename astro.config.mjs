@@ -53,6 +53,17 @@ export default defineConfig({
       ARI_SIGNING_SECRET: envField.string({ ...secret, optional: true }),
       ARI_WEBHOOK_SECRET: envField.string({ ...secret, optional: true }),
 
+      // Airtable, where staff look at program data: every user is uploaded
+      // to a Sync API table every 5 minutes (src/lib/airtable.ts). The key is
+      // a personal access token with data.records:write and
+      // schema.bases:write on the base. Unset, nothing is synced.
+      AIRTABLE_API_KEY: envField.string({ ...secret, optional: true }),
+      AIRTABLE_BASE_ID: envField.string({ ...secret, optional: true }),
+      // the Sync API table's name or id, and the sync id shown when setting
+      // it up (and in its sync settings)
+      AIRTABLE_USERS_TABLE: envField.string({ ...secret, default: 'Users' }),
+      AIRTABLE_USERS_SYNC_ID: envField.string({ ...secret, optional: true }),
+
       // S3-compatible bucket (Cloudflare R2) for every upload: screenshots and
       // CAD files. Uploads go through this server, so it can be private.
       S3_ENDPOINT: envField.string({ ...secret, optional: true, url: true }),

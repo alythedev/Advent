@@ -7,6 +7,7 @@ import { currentUser } from './lib/session';
 import { isAdmin } from './lib/admin';
 import { platformOpen } from './lib/settings';
 import { startSlackWorker } from './lib/slackQueue';
+import { startAirtableSync } from './lib/airtable';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db, submissions, type User } from './db';
 import { addressShared } from './lib/hca';
@@ -49,6 +50,8 @@ async function guard(context: APIContext, next: MiddlewareNext): Promise<Respons
   if (context.isPrerendered) return next();
   // the Slack bot's queue and its once-a-minute checks (started once)
   startSlackWorker();
+  // every user copied to Airtable every 5 minutes (started once, if set up)
+  startAirtableSync();
 
   const user = await currentUser(context.cookies);
   context.locals.user = user;
