@@ -28,14 +28,16 @@ function describe(error: unknown): string {
  *  reopen (an admin sending a rejected one again): once Ari takes it, it's
  *  back to in_review, without the old reviewer's note.
  *  updateMessage: send it as an update to the ship Ari has, with this note
- *  (resend is the same, with the note for changes a reviewer asked for). */
+ *  (resend is the same, with the note for changes a reviewer asked for).
+ *  replace: Ari refuses an update to a ship still in its queue
+ *  (already_queued), so withdraw that one first. Resolves whether Ari took it. */
 export async function sendToAri(
   submissionId: string,
-  opts: { resend?: boolean; reopen?: boolean; updateMessage?: string } = {},
-): Promise<void> {
+  opts: { resend?: boolean; reopen?: boolean; updateMessage?: string; replace?: boolean } = {},
+): Promise<boolean> {
   if (!ariConfigured()) {
     await db.update(submissions).set({ ariError: 'Ari is not set up yet.' }).where(eq(submissions.id, submissionId));
-    return;
+    return false;
   }
   const [row] = await db
     .select({ s: submissions, u: users, m: missions })
@@ -49,6 +51,13 @@ export async function sendToAri(
 
   try {
     if (!u.email || !u.slackId) throw new Error('This account has no email or Slack ID from Hack Club Auth.');
+    if (opts.replace) {
+      // not_queued: nothing open to withdraw (say, a retry after the withdrawal
+      // went through but the send didn't), so just send it
+      await ari().ships.withdraw(s.id).catch((error) => {
+        if (!(error instanceof AriApiError && error.code === 'not_queued')) throw error;
+      });
+    }
     // CAD missions go on Ari's hardware track. Ari auto-rejects any repo it
     // can't git clone, and a Printables page isn't one, so the repo is the one
     // Advent serves for the submission (src/pages/git) and the Printables page
@@ -114,8 +123,10 @@ export async function sendToAri(
         ...(opts.reopen ? { status: 'in_review' as const, reviewNote: null, reviewedAt: null } : {}),
       })
       .where(eq(submissions.id, s.id));
+    return true;
   } catch (error) {
     console.error('[ari] send failed', submissionId, error);
     await db.update(submissions).set({ ariError: describe(error) }).where(eq(submissions.id, s.id));
+    return false;
   }
 }

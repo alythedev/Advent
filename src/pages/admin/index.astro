@@ -60,11 +60,13 @@ const stuck = await db
 <Admin title="Overview" section="overview" subtitle={`${total.submissions} submissions from ${total.makers} people so far`}>
   {!ariConfigured() && <p class="notice warn">Ari isn't set up (ARI_PROGRAM_ID / ARI_SIGNING_SECRET), so submissions stay here unsent.</p>}
   {ariConfigured() && cadInReview > 0 && (
-    <form method="post" class="notice warn inline-form">
+    <form method="post" class="notice warn fraud-resend">
       <span>CAD submissions sent to Ari before they carried a journal entry skipped fraud review, so they're not in Telescreen.</span>
       {/* a checkbox, not confirm(): browsers that block dialogs answer it "no" */}
-      <label><input type="checkbox" required> Send all {cadInReview} again</label>
-      <button class="small" name="fraudcheck" value="cad">Send {cadInReview} to fraud review</button>
+      <div class="fraud-resend-row">
+        <label class="inline"><input type="checkbox" required> Send all {cadInReview} again</label>
+        <button class="small" name="fraudcheck" value="cad">Send {cadInReview} to fraud review</button>
+      </div>
     </form>
   )}
 

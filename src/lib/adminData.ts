@@ -16,8 +16,9 @@ export const STATUS_LABEL: Record<Status, string> = {
 
 /** Where a submission is with Ari. */
 export function ariState(s: Pick<Submission, 'ariId' | 'ariError'>): 'sent' | 'failed' | 'unsent' {
-  if (s.ariId) return 'sent';
-  return s.ariError ? 'failed' : 'unsent';
+  // an error after an ariId: Ari has it, but refused the last send (an update)
+  if (s.ariError) return 'failed';
+  return s.ariId ? 'sent' : 'unsent';
 }
 
 // ---------- the submissions list's filters ----------
@@ -221,8 +222,14 @@ export async function handleAriAction(form: FormData): Promise<boolean> {
   if (reship) await sendToAri(reship, { reopen: true });
   const fraudCheck = form.get('fraudcheck') === 'cad';
   if (fraudCheck) {
+    // stop at the first one Ari doesn't take (its ariError says why), so a
+    // problem leaves at most one ship withdrawn rather than all of them
     for (const { id } of await cadAwaitingFraudCheck()) {
-      await sendToAri(id, { updateMessage: 'Sent again with a journal entry so it goes through fraud review.' });
+      const ok = await sendToAri(id, {
+        replace: true,
+        updateMessage: 'Sent again with a journal entry so it goes through fraud review.',
+      });
+      if (!ok) break;
     }
   }
   return Boolean(resend || reship || fraudCheck);
