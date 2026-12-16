@@ -74,8 +74,8 @@ body.platform {
   --u: calc(var(--base) * 1.1);   /* sidebars 10% bigger: change 1.1 to resize them */
 }   /* both side columns end at the same line at the bottom */
 
-/* the Advent logo in the top-left corner of the page (calendar only),
-   hanging down over the blue strip along the top like part of it */
+/* the Advent logo in the top-left corner of the page (calendar and Gift
+   shop), hanging down over the blue strip along the top like part of it */
 .dash-logo {
   position: absolute;
   top: calc(10 * var(--u));     /* distance from the top of the page */
@@ -821,9 +821,9 @@ body:has(.page-cover.lifting) .dash-logo {
   to   { translate: 0 calc(30px - 100vh); }
 }
 
-/* the prizes page has no blue strip either (and no logo to wait for): it
-   comes down from above the screen and goes all the way back up */
-body.platform.platform-prizes .torn.page-cover.dropping { animation-name: cover-drop-from-above; animation-delay: 0s; }
+/* the prizes page has no blue strip either: it comes down from above the
+   screen (after the logo has gone up) and goes all the way back up */
+body.platform.platform-prizes .torn.page-cover.dropping { animation-name: cover-drop-from-above; }
 body.platform.platform-prizes .torn.page-cover.lifting { animation-name: cover-lift; }
 
 @keyframes cover-lift {
@@ -1594,6 +1594,9 @@ body.platform-prizes .events { visibility: hidden; }
      script in prizes.astro). */
   .platform-prizes .dash-left,
   .platform-prizes .dash-right { position: relative; z-index: 1; }
+  /* the logo: in the screen's top-left corner, as on the calendar (not
+     the left column's, which is positioned here) */
+  .platform-prizes .dash-logo { position: fixed; }
   .prize-page {
     position: fixed;
     inset: 0;
@@ -1815,6 +1818,10 @@ body.platform-prizes .events { visibility: hidden; }
   /* prizes page: the prizes up top, under the menu; just the menu, music
      player and you (the player and you are in the round corner button) */
   body.platform-prizes .dash-center { order: -1; }
+  /* no blue strip to hang over here (it's there, invisible): the logo goes
+     20px from the top, back up past the page's padding (the strip's teeth
+     + 14) and the rest of the strip (30) */
+  body.platform.platform-prizes .dash-logo { margin-top: calc(20px - 14px - 30px - var(--edge-height)); }
   body.platform-prizes .prize-spacer,
   body.platform-prizes .progress-card,
   body.platform-prizes .events { display: none; }

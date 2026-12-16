@@ -11,7 +11,7 @@
 //
 // The prizes page (current="prizes"): the starry night sky, the prizes in
 // the middle (scrolling there), and the music player, menu and you exactly
-// where they are on the calendar (no logo, days complete or events).
+// where they are on the calendar, as is the logo (no days complete or events).
 import '../styles/style.css';
 import '../styles/platform.css';
 import { TOTAL_DAYS } from '../lib/schedule';
@@ -90,7 +90,7 @@ const menu = [
 
     <!-- ===== LEFT COLUMN ===== -->
     <aside class="dash-left">
-      <!-- the top-left corner: the calendar puts the Advent logo here -->
+      <!-- the top-left corner: the calendar and Gift shop put the Advent logo here -->
       <slot name="corner" />
       <!-- mission pages put their own navigation here -->
       {mission && <slot name="left" />}
