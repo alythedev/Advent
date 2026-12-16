@@ -111,3 +111,17 @@ export function looksLike(type: keyof typeof IMAGE_TYPES, bytes: Uint8Array): bo
     case 'image/webp': return starts(0x52, 0x49, 0x46, 0x46) && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
   }
 }
+
+/** A picture an organiser uploads (a gift shop prize, at /admin/prizes): kept
+ *  where screenshots are and served the same way (/uploads/<id>.<extension>).
+ *  Without R2 (running it on your own computer) it goes in the database. */
+export async function storePicture(userId: string, type: keyof typeof IMAGE_TYPES, bytes: Uint8Array): Promise<string> {
+  const id = randomToken(12);
+  if (storageConfigured()) {
+    await putObject(screenshotKey(id, type), bytes, type);
+    await db.insert(screenshots).values({ id, userId, type, storedAt: new Date() });
+  } else {
+    await db.insert(screenshots).values({ id, userId, type, data: Buffer.from(bytes) });
+  }
+  return `/uploads/${id}.${IMAGE_TYPES[type]}`;
+}

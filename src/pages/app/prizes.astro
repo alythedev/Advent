@@ -1,0 +1,111 @@
+---
+// The prizes page ("Gift shop"): a title, a bar of tier boxes (each jumps
+// to its tier), a few lines about how it works, then a box per tier with
+// its prizes inside. Only the prizes scroll; the side columns stay put.
+//
+// - The prizes are just there to look at: nothing is locked or picked.
+//
+// The tiers come from src/lib/prizes.ts; the prizes are added at /admin/prizes
+// (Tier I's stickers are fixed, in the page below).
+// The prizes stay still (no hover pop or jiggle). Styles: "Prizes page" in
+// platform.css.
+import Platform from '../../layouts/Platform.astro';
+import { asc } from 'drizzle-orm';
+import { db, prizes } from '../../db';
+import { PRIZE_TIERS, type TierId } from '../../lib/prizes';
+
+export const prerender = false;
+
+// the prizes added at /admin/prizes (Tier I's stickers are fixed, below)
+const added = await db.select().from(prizes).orderBy(asc(prizes.position), asc(prizes.createdAt));
+const items = added.map((row) => ({ id: row.id, tier: row.tier as TierId, title: row.title, description: row.description, image: row.image }));
+---
+<Platform title="Gift shop" current="prizes">
+  <!-- an invisible stand-in the calendar's size: keeps the side columns
+       exactly where they are on the calendar (bigger screens) -->
+  <div class="calendar prize-spacer" aria-hidden="true"><div></div></div>
+
+  <div class="prize-page">
+    <h1 class="prize-heading">Gift shop</h1>
+
+    <!-- a box per tier: each jumps to its tier -->
+    <nav class="tier-tabs" aria-label="Prize tiers">
+      {PRIZE_TIERS.map((tier) => (
+        <a class="tier-tab" href={`#${tier.id}`} data-tab={tier.id}>{tier.name}</a>
+      ))}
+    </nav>
+
+    <!-- how it works: write it here -->
+    <p class="prize-tagline">Advent’s gift shop is split into four tiers, with an additional bonus for completing all 10 days.</p>
+    <div class="prize-intro">
+      <p>The more days you complete, the more tiers you unlock! Within each tier, you can select 1 gift to receive after Advent. You receive gifts from all the previous tiers you’ve unlocked, not just the highest one!</p>
+      <p><b><i>Orders will open after Advent ends, and fulfillment will start then!</i></b></p>
+    </div>
+
+    {PRIZE_TIERS.map((tier) => (
+      <section class="prize-tier" id={tier.id}>
+        <h2><span>{tier.name}</span></h2>
+        <p class="prize-tier-blurb">{tier.blurb}</p>
+        {tier.id !== 'tier-1' && !items.some((item) => item.tier === tier.id) && <p class="prize-soon">Coming soon!</p>}
+        <div class="prize-items">
+          {/* Tier I: the three stickers, placed together (each grows on its own) */}
+          {tier.id === 'tier-1' && (
+            <div class="prize-item">
+              <span class="prize-pic sticker-pile">
+                <img class="sticker-stocking" src="/assets/prizes/sticker-stocking.webp" alt="">
+                <img class="sticker-raccoon" src="/assets/prizes/sticker-raccoon.webp" alt="">
+                <img class="sticker-mug" src="/assets/prizes/sticker-mug.webp" alt="">
+              </span>
+              <span class="prize-title">Advent stickers!</span>
+              <span class="prize-desc">shipped to you from hq :o</span>
+            </div>
+          )}
+          {items.filter((item) => item.tier === tier.id).map((item) => (
+            <div class="prize-item">
+              <span class="prize-pic">
+                <img src={item.image} alt="" loading="lazy" decoding="async">
+              </span>
+              <span class="prize-title">{item.title}</span>
+              <span class="prize-desc">{item.description}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+    ))}
+  </div>
+</Platform>
+
+<script>
+  // Runs every time the prizes page is shown (platform pages swap without
+  // reloading). Leaving it removes its listeners again.
+  let stop: AbortController | undefined;
+
+  document.addEventListener('astro:page-load', () => {
+    stop?.abort();
+    stop = undefined;
+    const page = document.querySelector<HTMLElement>('.prize-page');
+    if (!page) return;
+    stop = new AbortController();
+    const { signal } = stop;
+
+    // bigger screens: only the prizes scroll (the side columns stay put),
+    // so scrolling over the side columns scrolls the prizes too
+    document.addEventListener('wheel', (event) => {
+      if (getComputedStyle(page).position !== 'fixed') return;   // phones: the whole page scrolls
+      if (page.contains(event.target as Node) || event.ctrlKey) return;   // ctrl: zooming
+      const lines = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1;
+      page.scrollBy({ top: event.deltaY * lines, behavior: 'instant' });
+    }, { passive: true, signal });
+
+    // the tier boxes under "Gift shop": take you down to that tier
+    page.querySelectorAll<HTMLAnchorElement>('.tier-tab').forEach((tab) => {
+      tab.addEventListener('click', (event) => {
+        const tier = document.getElementById(tab.dataset.tab!);
+        if (!tier) return;
+        event.preventDefault();
+        tier.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      }, { signal });
+    });
+
+  });
+</script>

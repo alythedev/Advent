@@ -586,7 +586,14 @@ body.platform {
 .events-list a {             /* event name: opens its Luma page */
   color: inherit;
   text-decoration: none;
+  /* one line each: a name that doesn't fit ends in "..." */
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
+.events-list span { flex-shrink: 0; white-space: nowrap; }   /* the time always shows whole */
+
 .events-list a:hover { text-decoration: underline; }
 .events-none { justify-content: center; }   /* "Nothing here yet!" */
 
@@ -774,6 +781,11 @@ body:has(.page-cover.lifting) .dash-logo {
   to   { translate: 0 calc(30px - 100vh); }
 }
 
+/* the prizes page has no blue strip either (and no logo to wait for): it
+   comes down from above the screen and goes all the way back up */
+body.platform.platform-prizes .torn.page-cover.dropping { animation-name: cover-drop-from-above; animation-delay: 0s; }
+body.platform.platform-prizes .torn.page-cover.lifting { animation-name: cover-lift; }
+
 @keyframes cover-lift {
   from { translate: 0 0; }
   to   { translate: 0 calc(-100% - var(--edge-height)); }   /* gone off the top */
@@ -798,6 +810,9 @@ body:has(.page-cover.lifting) .dash-logo {
 /* (a real scrollbar, always there, instead of empty space kept for one:
    the blue strip can't cover that empty space, so it showed as a gap) */
 html:has(body.platform-mission) { overflow-y: scroll; }
+/* every platform page: the menu's bow sticks out a little past the right
+   edge of the screen; that bit is cut off rather than scrolled to */
+html:has(body.platform) { overflow-x: clip; }
 
 body.platform-mission {
   --base: min(1px, calc(90vw / 1490));   /* only fits the width: the page scrolls */
@@ -1459,7 +1474,7 @@ body.platform-mission {
   .platform-mission .mission-actions { grid-column: 1 / -1; flex-direction: row; }
   .platform-mission .mission-actions .mission-button { flex: 1; height: 52px; box-sizing: border-box; }
 
-  .corner-toggle { display: block; }   /* the round button (styles above) */
+  .platform-mission .corner-toggle { display: block; }   /* the round button (styles above) */
 
   /* you and the music player: above the round button, while it's open.
      Hidden with visibility (not display: none), so the music keeps playing */
@@ -1511,75 +1526,201 @@ body.platform-mission {
 }
 
 /* =====================================================
-   Prizes page (/app/prizes): "coming soon" for now
+   Prizes page (/app/prizes): the "Gift shop"
    The starry night sky from the landing page's prizes section (the body
-   gets class "night", whose stars are in style.css), instead of the green.
-   The community events are hidden there, but keep their space, so you and
-   the music player stay in the same places.
+   gets class "night", whose stars are in style.css). The music player,
+   menu and you sit exactly where they are on the calendar (the strip, days
+   complete and events are there too, invisible, so everything lines up),
+   and the whole page scrolls, them included. In the middle: the title, a
+   bar of tier boxes, how it works, then a box per tier with its prizes.
    ===================================================== */
 body.platform.platform-prizes { background: #27233a; }
-.platform-prizes.night::before { position: fixed; }   /* the stars fill the screen */
-.platform-prizes .dash { position: relative; }       /* in front of the stars */
-.platform-prizes .events { visibility: hidden; }
+.platform-prizes.night::before { position: fixed; z-index: -1; }   /* the stars fill the screen, behind everything */
+body.platform-prizes.night { position: static; }
+body.platform-prizes > .torn-bottom:not(.page-cover),
+body.platform-prizes .progress-card,
+body.platform-prizes .events { visibility: hidden; }
+.prize-spacer { visibility: hidden; pointer-events: none; }
 
-.prizes-soon {
+/* bigger screens (phones are in the phone section further down) */
+@media (min-width: 901px) and (min-height: 541px) {
+  .prize-spacer > div { aspect-ratio: 1 / 0.706875; }   /* the calendar picture's shape */
+  .platform-prizes .dash-center { position: static; }
+  /* the menu, music player and you stay put, in front; only the prizes
+     scroll. The prizes are a full-screen box behind them that scrolls (so
+     its scrollbar is at the screen's edge), its content kept to the middle
+     column (the same sum as the calendar's columns: page edge + side
+     column + gap). Scrolling over the side columns scrolls it too (the
+     script in prizes.astro). */
+  .platform-prizes .dash-left,
+  .platform-prizes .dash-right { position: relative; z-index: 1; }
+  .prize-page {
+    position: fixed;
+    inset: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;   /* no scrollbar (scrolling still works) */
+    padding: calc(90 * var(--u)) calc(28 * var(--u) + 247.5 * var(--u) + 34 * var(--u)) calc(80 * var(--u));
+  }
+}
+
+.prize-page { color: #fbeedd; text-align: center; }
+.prize-page > * { max-width: calc(796 * var(--u)); margin-inline: auto; }
+
+/* "Gift shop" */
+.prize-heading {
+  margin: 0 auto calc(14 * var(--u));
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: max(32px, calc(48 * var(--u)));
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+/* the bar of tier boxes */
+.tier-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  width: fit-content;
+  border: calc(3 * var(--u)) solid #e9e4ea;
+  border-radius: calc(14 * var(--u));
+  overflow: hidden;
+}
+.tier-tab {
+  padding: calc(9 * var(--u)) calc(38 * var(--u));
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: max(16px, calc(24 * var(--u)));
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: #fbeedd;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tier-tab + .tier-tab { border-left: calc(2 * var(--u)) solid #e9e4ea; }
+.tier-tab:hover { background: rgba(255, 255, 255, 0.06); }
+
+/* the line under the bar, and the box explaining it all */
+.prize-page > .prize-tagline { max-width: calc(600 * var(--u)); }   /* two lines, like the design */
+.prize-tagline {
+  margin-top: calc(10 * var(--u));
+  margin-bottom: calc(20 * var(--u));
+  font-size: max(15px, calc(18 * var(--u)));
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.prize-intro {
+  margin-bottom: calc(30 * var(--u));
+  padding: calc(12 * var(--u)) calc(26 * var(--u));
+  background: #dcd7df;
+  border: calc(2.5 * var(--u)) solid #8d99e0;
+  border-radius: calc(14 * var(--u));
+  color: #2b2540;
+  font-size: max(15px, calc(18 * var(--u)));
+  line-height: 1.5;
+}
+.prize-intro p { margin: 0; }
+.prize-intro p + p { margin-top: calc(8 * var(--u)); }
+
+/* ----- each tier: an outlined box ----- */
+.prize-tier {
+  margin-bottom: calc(30 * var(--u));
+  padding: calc(14 * var(--u)) calc(22 * var(--u)) calc(16 * var(--u));
+  background: #2e2947;
+  border: calc(2.5 * var(--u)) solid #e8e4ea;
+  border-radius: calc(18 * var(--u));
+  scroll-margin-top: calc(20 * var(--u));   /* jumping to it: a little room above */
+}
+/* "—— TIER I ——" */
+.prize-tier h2 {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  margin: 0;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: max(18px, calc(24 * var(--u)));
+  font-weight: 700;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.prize-tier h2::before,
+.prize-tier h2::after {
+  content: "";
+  flex: 1;
+  border-top: calc(2 * var(--u)) solid #e8e4ea;
+}
+.prize-tier-blurb {
+  margin: calc(6 * var(--u)) 0 0;
+  font-size: max(15px, calc(20 * var(--u)));
+  font-weight: 400;
+}
+
+.prize-soon {                   /* a tier with no prizes added yet */
+  margin: calc(14 * var(--u)) 0 calc(6 * var(--u));
+  font-style: italic;
+  color: #a8a2bf;
+}
+
+/* the prizes: 3 a row at most, centred */
+.prize-items {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(22 * var(--u)) calc(28 * var(--u));
+  max-width: calc(3 * 165 * var(--u) + 2 * 28 * var(--u));   /* 3 prizes + 2 gaps */
+  margin: calc(18 * var(--u)) auto 0;
+}
+
+/* ----- a prize: picture, title, a line about it ----- */
+.prize-item {
+  /* undo the button look */
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
   display: flex;
   flex-direction: column;
   align-items: center;
-  max-width: calc(620 * var(--u));
-  margin: calc(40 * var(--u)) auto 0;
-  text-align: center;
-  color: #fbeedd;
+  width: calc(165 * var(--u));
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
 }
-.prizes-soon-gift {                  /* the present, bobbing up and down */
-  width: calc(170 * var(--u));
+/* hovering a picture: it grows a little (the text stays still) */
+.prize-pic img { transition: scale 0.35s cubic-bezier(0.25, 0.8, 0.2, 1); }   /* the same as the icons on Get started */
+@media (hover: hover) {
+  .prize-pic img:hover { scale: 1.08; }
+}
+/* Tier I: the three stickers, placed together like one picture (each one
+   grows on its own when hovered) */
+#tier-1 .prize-item { width: auto; }
+.sticker-pile { width: calc(218 * var(--u)); aspect-ratio: 435 / 230; }
+#tier-1 .sticker-pile img { position: absolute; height: auto; }
+#tier-1 .sticker-stocking { left: 0.23%; top: 0.43%; width: 24.83%; }
+#tier-1 .sticker-raccoon { left: 25.98%; top: 8.26%; width: 35.17%; z-index: 1; }
+#tier-1 .sticker-mug { left: 62.53%; top: 9.13%; width: 37.47%; }
+#tier-1 .sticker-pile img:hover { z-index: 2; }
+.prize-pic { position: relative; display: block; }
+.prize-pic img {
+  display: block;
+  width: calc(155 * var(--u));
   height: auto;
-  margin-bottom: calc(10 * var(--u));
-  animation: prizes-bob 3.2s ease-in-out infinite;
+  border-radius: 3px;
+  -webkit-user-drag: none;
 }
-@keyframes prizes-bob {
-  0%, 100% { translate: 0 0; rotate: -4deg; }
-  50%      { translate: 0 calc(-12 * var(--u)); rotate: 4deg; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .prizes-soon-gift { animation: none; }
-}
-.prizes-soon h1 {
-  margin: 0 0 calc(12 * var(--u));
-  font-family: 'Tropikal', 'Tarif', Georgia, serif;
-  font-size: calc(54 * var(--u));
-  line-height: 1.05;
-  /* a dark outline behind the letters, like the landing page's prizes heading */
-  -webkit-text-stroke: calc(5 * var(--u)) #2e2947;
-  paint-order: stroke fill;
-}
-.prizes-soon p {
-  margin: 0 0 calc(26 * var(--u));
-  font-size: max(15px, calc(19 * var(--u)));
+.prize-title {
+  margin-top: calc(8 * var(--u));
+  font-size: max(16px, calc(16 * var(--u) + 3px));
   font-style: italic;
-  font-weight: 500;
-  line-height: 1.5;
+  font-weight: 400;
+  line-height: 1.15;
 }
-.prizes-soon-button {                /* "Back to the calendar": red stripes, like Start the Guide */
-  display: inline-flex;
-  align-items: center;
-  height: calc(50 * var(--u));
-  padding: 0 calc(26 * var(--u));
-  background: repeating-linear-gradient(
-    45deg,
-    #c83f34 0 calc(10 * var(--u)),
-    #d04b40 calc(10 * var(--u)) calc(20 * var(--u))
-  );
-  border: calc(3 * var(--u)) solid #a10d15;
-  border-radius: 8px;
-  font-family: 'Tropikal', 'Tarif', Georgia, serif;
-  font-size: calc(22 * var(--u));
-  font-weight: 700;
-  color: #fbeedd;
-  text-decoration: none;
-  transition: box-shadow 0.15s ease;
+.prize-desc {
+  margin-top: calc(2 * var(--u));
+  font-size: max(14px, calc(12.5 * var(--u) + 3px));
+  font-style: italic;
+  line-height: 1.25;
+  color: #a8a2bf;
 }
-.prizes-soon-button:hover { box-shadow: inset 0 0 0 999px rgba(255, 245, 230, 0.12); }
 
 /* =====================================================
    Phones: the calendar page in one column (by Anson). The page scrolls,
@@ -1630,9 +1771,17 @@ body.platform.platform-prizes { background: #27233a; }
     --u: calc(min(92vw, 740px) / 820);   /* the door text and stripes shrink with the calendar */
   }
   body.platform:not(.platform-mission) .calendar-countdown { font-size: 22px; bottom: calc(100% + 10px); }
-  /* prizes page: no events at all, and the "coming soon" sits up top */
+  /* prizes page: the prizes up top, under the menu; just the menu, music
+     player and you (the player and you are in the round corner button) */
+  body.platform-prizes .dash-center { order: -1; }
+  body.platform-prizes .prize-spacer,
+  body.platform-prizes .progress-card,
   body.platform-prizes .events { display: none; }
-  body.platform-prizes .prizes-soon { --u: 1px; order: -1; margin-top: 10px; padding: 0 4vw; }
+  body.platform-prizes .prize-page { padding-top: 10px; }
+  body.platform-prizes .tier-tab { padding: 8px 9px; font-size: 13px; }
+  body.platform-prizes .prize-tier { padding-inline: 12px; }
+  body.platform-prizes .prize-item { width: 130px; }   /* 2 a row */
+  body.platform-prizes .prize-pic img { width: 105px; }
   body.platform:not(.platform-mission) .progress-card, body.platform:not(.platform-mission) .player, body.platform:not(.platform-mission) .events, body.platform:not(.platform-mission) .profile-wrap {
     width: min(100%, 350px);
     justify-self: center;
@@ -1966,3 +2115,38 @@ body.platform.platform-prizes { background: #27233a; }
 .submit-sent { display: flex; gap: calc(20 * var(--u)); align-items: flex-start; margin-top: calc(14 * var(--u)); }
 .submit-sent img { width: calc(180 * var(--u)); border-radius: 4px; }
 .submit-sent ul { margin: 0; padding-left: calc(20 * var(--u)); }
+
+/* past days' missions: a banner right across the top of the screen, and the
+   page moved down under it (--banner = its height: two lines on phones) */
+body:has(.closed-banner) { --banner: 42px; padding-top: var(--banner); }
+.closed-banner {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  height: var(--banner);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 16px;
+  background: #c83f34;
+  color: #fbeedd;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.closed-banner a:hover { text-decoration: none; }
+.closed-banner a { color: inherit; text-decoration: underline; }
+.platform-mission:has(.closed-banner) .dash-left { top: calc(32 * var(--u) + var(--banner)); }   /* the pinned navigation stays under it */
+@media (max-width: 1100px) {
+  .platform-mission:has(.closed-banner) .dash-left { top: var(--banner); }
+}
+@media (max-width: 700px) {
+  body:has(.closed-banner) { --banner: 52px; }
+  .closed-banner { font-size: 13px; }
+}

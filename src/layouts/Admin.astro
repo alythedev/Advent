@@ -7,7 +7,11 @@ import { and, count, eq, isNull, sql } from 'drizzle-orm';
 import { db, slackMessages, submissions } from '../db';
 import { platformOpen } from '../lib/settings';
 
+<<<<<<< HEAD
 export type Section = 'overview' | 'submissions' | 'missions' | 'feedback' | 'slack' | 'settings' | 'clubs';
+=======
+export type Section = 'overview' | 'submissions' | 'missions' | 'prizes' | 'feedback' | 'slack' | 'settings';
+>>>>>>> upstream/main
 
 interface Props {
   title: string;
@@ -37,6 +41,7 @@ const links: { key: Section; href: string; label: string; badge?: number; badgeT
   { key: 'overview', href: '/admin/', label: 'Overview' },
   { key: 'submissions', href: '/admin/submissions/', label: 'Submissions', badge: unsent || undefined },
   { key: 'missions', href: '/admin/missions/', label: 'Missions' },
+  { key: 'prizes', href: '/admin/prizes/', label: 'Gift shop' },
   { key: 'feedback', href: '/admin/feedback/', label: 'Guide feedback' },
   { key: 'slack', href: '/admin/slack/', label: 'Slack bot', badge: failed || undefined, badgeTitle: "Messages that couldn't be sent" },
   { key: 'clubs', href: '/admin/clubs/', label: 'Clubs' },

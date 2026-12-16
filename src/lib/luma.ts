@@ -35,10 +35,14 @@ export function communityEvents(limit = 3): CommunityEvent[] {
 async function refresh(): Promise<void> {
   try {
     const response = await fetch(
-      `https://api.lu.ma/calendar/get-items?calendar_api_id=${CALENDAR_ID}&period=future&pagination_limit=20`,
-      { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) },
-    );
-    if (!response.ok) throw new Error(`Luma said ${response.status}`);
+      `https://api2.luma.com/calendar/get-items?calendar_api_id=${CALENDAR_ID}&period=future&pagination_limit=20`,
+      {
+        // Luma answers 429 to requests that don't say who they are (Node's
+        // default), so say we're Advent
+        headers: { Accept: 'application/json', 'User-Agent': 'Hack Club Advent (advent.hackclub.com)' },
+        signal: AbortSignal.timeout(5000),
+      },
+    );    if (!response.ok) throw new Error(`Luma said ${response.status}`);
     const body = (await response.json()) as {
       entries?: { event?: { name?: string; start_at?: string; timezone?: string; url?: string } }[];
     };

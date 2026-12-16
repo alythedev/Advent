@@ -571,7 +571,7 @@ h1, h2, h3 {
   white-space: nowrap;
 }
 .pfp-here { text-decoration: underline; }   /* wavy (set further up) */
-
+.pfp-corner:hover .pfp-here { text-decoration: none; }   /* hovering the corner: "here" loses its underline */
 /* phones: no room for it next to the sign-up */
 @media (max-width: 700px) {
   .pfp-corner { display: none; }
@@ -1937,8 +1937,7 @@ h1, h2, h3 {
 
 /* platform menu: pages that aren't ready yet (Credits) are faded and can't
    be clicked. Delete a line to bring that page back. */
-.menu a[href="/app/credits/"],
-.menu a[href="/app/prizes/"] {
+.menu a[href="/app/credits/"] {
   opacity: 0.5;
   pointer-events: none;
 }
