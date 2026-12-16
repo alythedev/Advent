@@ -92,15 +92,29 @@ body.platform {
 /* ----- Calendar ----- */
 .dash-center {
   position: relative;
-  padding: 0 calc(60 * var(--u));
+  padding: 0 calc(30 * var(--u));   /* room either side of the calendar (was 60) */
+  /* The countdown and calendar together sit in the middle of the space
+     under the blue strip. The countdown hangs 45 above this box (12 gap +
+     33 text), and the page has 36 of padding at the top and 30 at the
+     bottom, so this box is centred and pushed down 39 (= 45 - 36 + 30):
+     that leaves the same space above the countdown as below the calendar. */
+  align-self: center;
+  margin-top: calc(39 * var(--u));
 }
 
 
+/* The calendar is as big as fits, whichever runs out first:
+   - 900 at most (on big screens),
+   - the middle column's width (100%),
+   - the height left on the screen (laptops): from under the blue strip
+     (--edge-height + 30px), less the page's padding (36 + 30) and the
+     39 above (see .dash-center).
+   0.706875 = the calendar picture's height / width. */
 .dash-center .calendar {
-  max-width: calc(820 * var(--u));   /* calendar size (was 835) */
-  /* its bottom stays where it was at the old size (835): the space it lost
-     goes on top. 0.706875 = the calendar picture's height / width. */
-  margin-top: calc(calc(15 * var(--u)) + (min(calc(835 * var(--u)), 100%) - min(calc(820 * var(--u)), 100%)) * 0.706875);
+  max-width: min(
+    calc(900 * var(--u)),
+    calc((100vh - var(--edge-height) - 30px - calc(105 * var(--u))) / 0.706875)
+  );
 }
 
 /* "Day 1 ends in 14:39:40!" just above the calendar */
@@ -848,7 +862,7 @@ body.platform-mission {
   padding: calc(32 * var(--u)) 0 calc(60 * var(--u));   /* 32 = the same as the navigation's gap from the top once it's pinned, so it never moves */
 }
 
-.platform-mission .dash-center { padding: 0; }
+.platform-mission .dash-center { padding: 0; align-self: auto; margin-top: 0; }   /* the guide starts at the top */
 
 .platform-mission .dash-left {
   --u: var(--base);
@@ -1765,10 +1779,11 @@ body.platform-prizes .events { visibility: hidden; }
     width: min(60vw, 230px);
     margin-top: calc(40px - var(--edge-height));   /* up over the blue strip (20 = room above it) */
   }
-  body.platform:not(.platform-mission) .dash-center { order: -1; padding: 0; }
+  body.platform:not(.platform-mission) .dash-center { order: -1; padding: 0; margin-top: 0; }
   body.platform:not(.platform-mission) .dash-center .calendar {
     margin-top: 44px;
     --u: calc(min(92vw, 740px) / 820);   /* the door text and stripes shrink with the calendar */
+    max-width: calc(820 * var(--u));     /* the page scrolls here, so not the screen's height */
   }
   body.platform:not(.platform-mission) .calendar-countdown { font-size: 22px; bottom: calc(100% + 10px); }
   /* prizes page: the prizes up top, under the menu; just the menu, music
