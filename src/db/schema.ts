@@ -39,6 +39,18 @@ export const users = pgTable('users', {
   /** asked on their first submission, then filled in for them after that
    *  (they can change it on any submission) */
   githubUsername: text('github_username'),
+  /** Hack Club Auth's access token and the scopes it was given, kept so
+   *  their address (the `address` scope, asked for when they first submit,
+   *  as Fallen does) can be read later for prizes. A plain sign-in doesn't
+   *  swap a token that can read the address for one that can't. */
+  hcaToken: text('hca_token'),
+  hcaScopes: text('hca_scopes'),
+  /** the Slack bot's messages they've turned off at /app/settings
+   *  (see MESSAGE_CHOICES in src/lib/slackMessages.ts) */
+  slackMuted: text('slack_muted')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   ...timestamps,
 });
 
@@ -235,7 +247,7 @@ export const slackMessages = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     batchId: uuid('batch_id').references(() => slackBatches.id, { onDelete: 'cascade' }),
     /** why it was sent: custom, test, received, approved, changes, rejected,
-     *  announce or reminder (see src/lib/slackMessages.ts) */
+     *  announce, afternoon or reminder (see src/lib/slackMessages.ts) */
     kind: text('kind').notNull(),
     /** a Slack user ID (a DM) or a channel ID */
     channel: text('channel').notNull(),
@@ -243,6 +255,12 @@ export const slackMessages = pgTable(
     submissionId: uuid('submission_id').references(() => submissions.id, { onDelete: 'set null' }),
     /** the message, placeholders filled in (Slack mrkdwn) */
     text: text('text').notNull(),
+    /** the grey line under a DM ("Advent · Reminders · Choose which
+     *  messages you get"): the message's group, or null for none */
+    footer: text('footer'),
+    /** for messages sent once per person (say, day 3's 3pm reminder to
+     *  someone): a second one with the same key isn't queued */
+    dedupeKey: text('dedupe_key').unique(),
     status: slackMessageStatus('status').notNull().default('queued'),
     error: text('error'),
     attempts: integer('attempts').notNull().default(0),

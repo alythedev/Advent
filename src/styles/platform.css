@@ -2150,3 +2150,26 @@ body:has(.closed-banner) { --banner: 42px; padding-top: var(--banner); }
   body:has(.closed-banner) { --banner: 52px; }
   .closed-banner { font-size: 13px; }
 }
+/* ===== settings (/app/settings): which Slack messages you get =====
+   On the submit page's paper, with its question styles. */
+.settings-saved {
+  margin: 0 0 calc(20 * var(--u));
+  padding: calc(10 * var(--u)) calc(14 * var(--u));
+  background: #f1ead8;
+  border-left: calc(4 * var(--u)) solid #9c7656;
+  border-radius: 4px;
+  font-weight: 700;
+  color: #9c7656;
+}
+.settings-choices { display: flex; flex-direction: column; gap: calc(14 * var(--u)); }
+.settings-choice { display: flex; align-items: flex-start; gap: calc(12 * var(--u)); cursor: pointer; }
+.settings-choice input[type="checkbox"] {
+  flex: none;
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+  margin: calc(3 * var(--u)) 0 0;
+  accent-color: #c83f34;
+}
+.settings-choice span { display: flex; flex-direction: column; gap: calc(2 * var(--u)); }
+.settings-choice small { font-size: inherit; color: #9c7656; }
+

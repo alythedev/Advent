@@ -1,14 +1,15 @@
 // Sends the Slack bot's queued messages (slack_messages), one at a time and
 // a little apart, so a message to everyone keeps to Slack's limits. Once a
-// minute it also checks whether a mission has just opened (announcement)
-// or closes soon (reminders), and carries on with anything left queued
+// minute it also checks whether a mission has just opened (announcement),
+// whether it's 3pm somewhere (3pm reminders) or a mission closes soon
+// (closing-soon reminders), and carries on with anything left queued
 // after a restart. The middleware starts it on the first request.
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db, slackMessages } from '../db';
 import { allMissions } from './missions';
 import { missionWindow, windowState } from './schedule';
 import { postMessage } from './slack';
-import { queueAnnouncement, queueReminders } from './slackMessages';
+import { CLOSING_SOON, messageBlocks, queueAfternoonReminders, queueAnnouncement, queueReminders } from './slackMessages';
 
 /** Time between messages: Slack allows about one a second per conversation,
  *  with short bursts; this keeps well inside that overall. */
@@ -48,7 +49,7 @@ async function claimNext() {
 async function sendOne(message: NonNullable<Awaited<ReturnType<typeof claimNext>>>): Promise<number> {
   let result;
   try {
-    result = await postMessage(message.channel, message.text);
+    result = await postMessage(message.channel, message.text, messageBlocks(message.text, message.footer) ?? undefined);
   } catch (error) {
     result = { ok: false as const, error: `Couldn't reach Slack: ${error instanceof Error ? error.message : error}` };
   }
@@ -89,7 +90,7 @@ export function kickQueue(): void {
     });
 }
 
-/** Mission openings and closing-soon reminders, when they're on. */
+/** Mission openings and reminders, when they're on. */
 async function checkMissions(): Promise<void> {
   const now = new Date();
   for (const m of await allMissions()) {
@@ -99,8 +100,9 @@ async function checkMissions(): Promise<void> {
     // announce in its first 2 hours only, so turning announcements on
     // late in a day doesn't post about a mission that opened long ago
     if (now.getTime() - w.start.getTime() < 2 * 3600_000) await queueAnnouncement(m.day, m.title);
+    await queueAfternoonReminders(m.day, m.title, w, now);
     const left = w.end.getTime() - now.getTime();
-    if (left <= 3 * 3600_000 && left > 15 * 60_000) await queueReminders(m.day, m.title, Math.ceil(left / 3600_000));
+    if (left <= CLOSING_SOON && left > 15 * 60_000) await queueReminders(m.day, m.title, Math.ceil(left / 3600_000));
   }
 }
 

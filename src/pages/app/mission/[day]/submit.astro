@@ -11,6 +11,7 @@ import { formatDuration, HackatimeError, projectOptions, type ProjectOption } fr
 import { MAX_MODEL_FILES, MODEL_EXTENSIONS, SOURCE_EXTENSIONS } from '../../../../lib/modelFiles';
 import { localMidnight, missionWindow, MISSION_TIME_ZONE, TRACKING_START_DATE, windowState } from '../../../../lib/schedule';
 import { canSubmit, findSubmission, formFor, submitMission } from '../../../../lib/submissions';
+import { addressShared } from '../../../../lib/hca';
 
 export const prerender = false;
 
@@ -39,6 +40,12 @@ if (Astro.request.method === 'POST') {
 
 // why you can't send it (closed, already sent...), or null if you can
 const blocked = canSubmit(user, mission, submission);
+// like Fallen: sending a project needs their address (Hack Club Auth's
+// address scope), so prizes can be shipped. Signing in again asks for it,
+// then Hack Club Auth sends them back here.
+if (!blocked && !addressShared(user)) {
+  return Astro.redirect(`/auth/login?${new URLSearchParams({ address: '1', return_to: `/app/mission/${day}/submit` })}`);
+}
 // what this mission's form asks for (CAD missions are ticked at /admin)
 const asks = formFor(mission);
 let projects: ProjectOption[] = [];

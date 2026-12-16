@@ -2,19 +2,33 @@
 // Docs: https://auth.hackclub.com/docs/oidc-guide
 import { HCA_CLIENT_ID, HCA_CLIENT_SECRET, HCA_ISSUER, HCA_SCOPE } from 'astro:env/server';
 
-export function authorizeUrl(opts: { redirectUri: string; state: string; loginHint?: string }): string {
+/** Asked for only when someone submits (or has submitted) a project, so
+ *  signing up doesn't ask for it. The same as Fallen. */
+export const ADDRESS_SCOPE = 'address';
+
+export const addressIn = (scopes: string | null | undefined) => (scopes ?? '').split(/\s+/).includes(ADDRESS_SCOPE);
+
+/** Whether they've shared their address with us through Hack Club Auth. */
+export const addressShared = (user: { hcaScopes: string | null }) => addressIn(user.hcaScopes);
+
+/** Where someone adds an address to their Hack Club Auth account; it sends
+ *  them back to `returnTo` (a full URL). */
+export const addressPortalUrl = (returnTo: string) =>
+  `${HCA_ISSUER}/portal/address?${new URLSearchParams({ return_to: returnTo })}`;
+
+export function authorizeUrl(opts: { redirectUri: string; state: string; loginHint?: string; address?: boolean }): string {
   const params = new URLSearchParams({
     client_id: HCA_CLIENT_ID,
     redirect_uri: opts.redirectUri,
     response_type: 'code',
-    scope: HCA_SCOPE,
+    scope: opts.address ? `${HCA_SCOPE} ${ADDRESS_SCOPE}` : HCA_SCOPE,
     state: opts.state,
   });
   if (opts.loginHint) params.set('login_hint', opts.loginHint);
   return `${HCA_ISSUER}/oauth/authorize?${params}`;
 }
 
-export async function exchangeCode(opts: { code: string; redirectUri: string }): Promise<string> {
+export async function exchangeCode(opts: { code: string; redirectUri: string }): Promise<{ token: string; scope: string | null }> {
   const res = await fetch(`${HCA_ISSUER}/oauth/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -27,9 +41,9 @@ export async function exchangeCode(opts: { code: string; redirectUri: string }):
     }),
   });
   if (!res.ok) throw new Error(`Hack Club Auth token exchange failed: ${res.status} ${await res.text()}`);
-  const body = (await res.json()) as { access_token?: string };
+  const body = (await res.json()) as { access_token?: string; scope?: string };
   if (!body.access_token) throw new Error('Hack Club Auth returned no access token');
-  return body.access_token;
+  return { token: body.access_token, scope: body.scope?.trim() || null };
 }
 
 /** What /api/v1/me returns. Fields only appear for granted scopes, and
@@ -42,6 +56,20 @@ export interface HcaIdentity {
   slack_id?: string;
   verification_status?: 'needs_submission' | 'pending' | 'verified' | 'ineligible';
   ysws_eligible?: boolean;
+  /** only with the address scope (empty if they have none on file) */
+  addresses?: HcaAddress[];
+}
+
+export interface HcaAddress {
+  primary?: boolean;
+  first_name?: string;
+  last_name?: string;
+  line_1?: string;
+  line_2?: string;
+  city?: string;
+  state?: string;
+  postal_code?: string;
+  country?: string;
 }
 
 export async function fetchIdentity(accessToken: string): Promise<HcaIdentity> {

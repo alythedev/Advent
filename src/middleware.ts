@@ -7,6 +7,9 @@ import { currentUser } from './lib/session';
 import { isAdmin } from './lib/admin';
 import { platformOpen } from './lib/settings';
 import { startSlackWorker } from './lib/slackQueue';
+import { and, eq, inArray } from 'drizzle-orm';
+import { db, submissions, type User } from './db';
+import { addressShared } from './lib/hca';
 
 // Sent with every page: no other site may show ours in a frame (so nobody
 // can trick an organiser into clicking "Open the platform" through one),
@@ -64,5 +67,21 @@ async function guard(context: APIContext, next: MiddlewareNext): Promise<Respons
     return context.redirect('/');
   }
   if (platform && !user) return context.redirect('/auth/login');
+  if (user && path.startsWith('/app') && context.request.method === 'GET' && (await owesAddress(user))) {
+    return context.redirect(`/auth/login?${new URLSearchParams({ address: '1', return_to: path + context.url.search })}`);
+  }
   return next();
+}
+
+/** Like Fallen: someone who sent a project before submitting asked for
+ *  their address has to share it (signing in again with Hack Club Auth's
+ *  address scope) before they can use the platform. */
+async function owesAddress(user: User): Promise<boolean> {
+  if (user.bannedAt || addressShared(user)) return false;
+  const [sent] = await db
+    .select({ id: submissions.id })
+    .from(submissions)
+    .where(and(eq(submissions.userId, user.id), inArray(submissions.status, ['in_review', 'changes', 'approved'])))
+    .limit(1);
+  return Boolean(sent);
 }

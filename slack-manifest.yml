@@ -5,8 +5,9 @@
 # signs in or RSVPs to #advent (SLACK_ADVENT_CHANNEL; the bot must be in it
 # too). Email RSVPs are found by their Slack email and DMed to say why. It
 # also DMs people about their submissions (received, approved, changes,
-# rejected), posts in #advent when a mission opens, sends closing-soon
-# reminders, and sends whatever organisers write at /admin/slack. New
+# rejected), posts in #advent when a mission opens, sends 3pm and
+# closing-soon reminders (people choose which DMs they get at
+# /app/settings), and sends whatever organisers write at /admin/slack. New
 # features may need new scopes: add them here and reinstall the app.
 #
 # To set it up: https://api.slack.com/apps > Create New App > From a manifest,

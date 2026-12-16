@@ -3,6 +3,7 @@ import { HACKATIME_MIN_MINUTES } from 'astro:env/server';
 import { and, count, eq, inArray, isNull, notInArray } from 'drizzle-orm';
 import { db, modelFiles, submissions, users, type Mission, type Submission, type User } from '../db';
 import { sendToAri } from './ari';
+import { addressShared } from './hca';
 import { queueSubmissionMessage } from './slackMessages';
 import { kickQueue } from './slackQueue';
 import { formatDuration, HackatimeError, listProjects, secondsBetween } from './hackatime';
@@ -105,6 +106,7 @@ export async function submitMission(
 ): Promise<SubmitResult> {
   const blocked = canSubmit(user, mission, existing);
   if (blocked) return { ok: false, error: blocked };
+  if (!addressShared(user)) return { ok: false, error: 'Share your address with Hack Club Auth first.' };
   const asks = formFor(mission);
 
   const codeUrl = httpUrl(form.get('codeUrl'));

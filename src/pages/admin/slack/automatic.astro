@@ -1,13 +1,13 @@
 ---
 // The messages the bot sends by itself: review decisions, "got it", the
-// mission-opens post in #advent and the closing-soon reminder. Each can be
+// mission-opens post in #advent and the 3pm and closing-soon reminders. Each can be
 // turned on or off and reworded.
 import Admin from '../../../layouts/Admin.astro';
 import SlackTabs from '../../../components/SlackTabs.astro';
 import { db, slackMessages } from '../../../db';
 import { allMissions } from '../../../lib/missions';
 import { slackConfigured } from '../../../lib/slack';
-import { AUTO, AUTO_KINDS, autoSettings, sampleText, saveAuto, type AutoKind } from '../../../lib/slackMessages';
+import { AUTO, AUTO_KINDS, autoSettings, footerFor, sampleText, saveAuto, type AutoKind } from '../../../lib/slackMessages';
 import { kickQueue } from '../../../lib/slackQueue';
 
 export const prerender = false;
@@ -32,6 +32,7 @@ if (Astro.request.method === 'POST') {
         channel: me.slackId,
         userId: me.id,
         text: sampleText(kind, template || AUTO[kind].template, me, sampleMission),
+        footer: footerFor(kind),
       });
       kickQueue();
       notice = `Sent you a test of "${AUTO[kind].label}" (not saved).`;
@@ -50,7 +51,7 @@ if (saved && AUTO_KINDS.includes(saved)) notice = `Saved "${AUTO[saved].label}".
 const autos = await autoSettings();
 const groups: { title: string; kinds: AutoKind[] }[] = [
   { title: 'Updates about their projects (DMs)', kinds: ['received', 'approved', 'changes', 'rejected'] },
-  { title: 'Missions', kinds: ['announce', 'reminder'] },
+  { title: 'Missions', kinds: ['announce', 'afternoon', 'reminder'] },
 ];
 ---
 <Admin title="Slack bot" section="slack" subtitle="What the bot sends by itself">

@@ -1,0 +1,74 @@
+---
+// Choosing which DMs the Slack bot sends you, at advent.hackclub.com/app/settings
+// (linked from the grey line under each of those DMs). The choices are
+// MESSAGE_CHOICES in src/lib/slackMessages.ts; only ones organisers have
+// turned on (at /admin/slack/automatic) are shown.
+import Platform from '../../layouts/Platform.astro';
+import { autoSettings, MESSAGE_CHOICES, saveMuted } from '../../lib/slackMessages';
+
+export const prerender = false;
+
+const me = Astro.locals.user!;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const wanted = new Set(form.getAll('get').map(String));
+  // only the choices on the page change: ones hidden right now keep their setting
+  const shown = new Set(form.getAll('shown').map(String));
+  const muted = [
+    ...me.slackMuted.filter((id) => !shown.has(id)),
+    ...[...shown].filter((id) => !wanted.has(id)),
+  ];
+  await saveMuted(me.id, muted);
+  return Astro.redirect('/app/settings/?saved=1', 303);
+}
+const saved = Astro.url.searchParams.has('saved');
+
+const autos = await autoSettings();
+const choices = MESSAGE_CHOICES.filter((c) => c.kinds.some((k) => autos[k].on));
+const groups = [...new Set(choices.map((c) => c.group))];
+---
+<Platform title="Settings" mission>
+
+  <Fragment slot="left">
+    <a class="mission-back" href="/app/" data-cover>&lt; Back to Calendar</a>
+  </Fragment>
+
+  <div class="mission">
+    <div class="guide-paper">
+      <article class="guide-card submit-card">
+        <h1>Settings</h1>
+        <p class="submit-intro">Choose which messages the Advent bot sends you on Slack.</p>
+
+        {saved && <p class="settings-saved" role="status">Saved!</p>}
+
+        {choices.length ? (
+          <form class="submit-form" method="post">
+            {groups.map((group) => (
+              <fieldset class="submit-field">
+                <legend>{group}</legend>
+                <div class="settings-choices">
+                  {choices.filter((c) => c.group === group).map((c) => (
+                    <label class="settings-choice">
+                      <input type="hidden" name="shown" value={c.id}>
+                      <input type="checkbox" name="get" value={c.id} checked={!me.slackMuted.includes(c.id)}>
+                      <span>
+                        <strong>{c.label}</strong>
+                        <small>{c.help}</small>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ))}
+            <div class="submit-end">
+              <button class="mission-button" type="submit">Save</button>
+            </div>
+          </form>
+        ) : (
+          <p class="submit-note">The bot isn't sending any messages you can turn off right now.</p>
+        )}
+      </article>
+    </div>
+  </div>
+</Platform>

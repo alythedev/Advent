@@ -47,7 +47,12 @@ function offsetAt(instant: number, timeZone: string): number {
 
 /** The instant the clocks in `timeZone` read 00:00 on `isoDate`. */
 export function localMidnight(isoDate: string, timeZone: string): Date {
-  const naive = Date.parse(`${isoDate}T00:00:00Z`);
+  return localClock(isoDate, 0, timeZone);
+}
+
+/** The instant the clocks in `timeZone` read `hour`:00 on `isoDate`. */
+export function localClock(isoDate: string, hour: number, timeZone: string): Date {
+  const naive = Date.parse(`${isoDate}T${String(hour).padStart(2, '0')}:00:00Z`);
   let guess = naive - offsetAt(naive, timeZone);
   // once more, in case a clock change sits between the two
   guess = naive - offsetAt(guess, timeZone);
@@ -73,4 +78,21 @@ export function windowState(w: MissionWindow, now = new Date()): WindowState {
   if (now < w.start) return 'upcoming';
   if (now >= w.end) return 'closed';
   return 'open';
+}
+
+/** The date ("2026-12-15") the clocks in `timeZone` show at that instant. */
+export function localDate(instant: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instant);
+}
+
+/** When the clocks in `timeZone` read `hour`:00 during a mission's 24
+ *  hours (the first time, if a clock change makes it twice), or null if
+ *  they don't. */
+export function localHourInWindow(w: MissionWindow, hour: number, timeZone: string): Date | null {
+  const first = localDate(w.start, timeZone);
+  for (const date of [first, addDays(first, 1)]) {
+    const at = localClock(date, hour, timeZone);
+    if (at >= w.start && at < w.end) return at;
+  }
+  return null;
 }
