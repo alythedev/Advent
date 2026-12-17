@@ -91,6 +91,10 @@ export const missions = pgTable('missions', {
   cad: boolean('cad').notNull().default(false),
   /** a game dev mission: the playable link has to be an itch.io page */
   game: boolean('game').notNull().default(false),
+  /** a hardware mission (PCBs in KiCad and the like): the submit form asks
+   *  for a GitHub repo and a screenshot, no playable link, and the time has
+   *  to be Lapse recordings (Hackatime projects in the "Lapse" language) */
+  hardware: boolean('hardware').notNull().default(false),
   /** unpublished missions never open, even on their date */
   published: boolean('published').notNull().default(false),
   ...timestamps,

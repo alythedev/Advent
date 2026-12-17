@@ -21,6 +21,7 @@ if (Astro.request.method === 'POST') {
   const title = text('title').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) error = 'Pick a date.';
   else if (!title) error = 'Give it a title.';
+  else if (form.get('cad') === 'on' && form.get('hardware') === 'on') error = 'A mission is CAD or hardware, not both.';
   else {
     const changes = {
       date,
@@ -34,6 +35,8 @@ if (Astro.request.method === 'POST') {
       guide: text('guide'),
       // a CAD mission: the submit form asks for a Printables link instead of a repo
       cad: form.get('cad') === 'on',
+      // a hardware mission: a GitHub repo and screenshot, time from Lapse only
+      hardware: form.get('hardware') === 'on',
       published: form.get('published') === 'on',
     };
     Object.assign(mission, changes);
@@ -61,6 +64,10 @@ if (Astro.request.method === 'POST') {
     <label class="inline">
       <input type="checkbox" name="cad" checked={mission.cad}>
       CAD mission <span class="muted">(people send a Printables link instead of a GitHub repo and playable link)</span>
+    </label>
+    <label class="inline">
+      <input type="checkbox" name="hardware" checked={mission.hardware}>
+      Hardware mission <span class="muted">(people send a GitHub repo and screenshot, no playable link, and their time has to be recorded with Lapse)</span>
     </label>
 
     <h2>Overview</h2>

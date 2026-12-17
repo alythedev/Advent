@@ -90,7 +90,7 @@ async function accountId(slackId: string): Promise<number | null> {
 const epoch = (date: Date) => String(Math.floor(date.getTime() / 1000));
 
 type AdminProjects = {
-  projects?: { name: string; total_duration: number; last_heartbeat: number | null; archived?: boolean }[];
+  projects?: { name: string; total_duration: number; last_heartbeat: number | null; archived?: boolean; languages?: string[] }[];
 };
 
 async function adminProjects(id: number, range?: { start: Date; end: Date }) {
@@ -120,9 +120,19 @@ export interface ProjectOption {
   seconds: number;
   /** when you last coded in it (ISO), or null */
   lastActive: string | null;
+  /** a Lapse recording: Lapse sends its time to Hackatime as projects in
+   *  the "Lapse" language */
+  lapse: boolean;
 }
 
-type Details = { projects?: { name: string; total_seconds: number; last_heartbeat: string | null; archived?: boolean }[] };
+/** Hackatime's language for time sent by Lapse */
+export const LAPSE_LANGUAGE = 'Lapse';
+
+const isLapse = (languages: string[] | undefined) => (languages ?? []).includes(LAPSE_LANGUAGE);
+
+type Details = {
+  projects?: { name: string; total_seconds: number; last_heartbeat: string | null; archived?: boolean; languages?: string[] }[];
+};
 
 /** Both APIs' projects, as the public API's projects/details gives them. */
 async function details(slackId: string, start: Date, end: Date): Promise<NonNullable<Details['projects']>> {
@@ -133,6 +143,7 @@ async function details(slackId: string, start: Date, end: Date): Promise<NonNull
       total_seconds: p.total_duration,
       last_heartbeat: p.last_heartbeat ? new Date(p.last_heartbeat * 1000).toISOString() : null,
       archived: p.archived,
+      languages: p.languages,
     }));
   }
   const body = await get<Details>(`${encodeURIComponent(slackId)}/projects/details`, {
@@ -140,6 +151,11 @@ async function details(slackId: string, start: Date, end: Date): Promise<NonNull
     end_date: end.toISOString(),
   });
   return body.projects ?? [];
+}
+
+/** The person's projects with time since `since` that are Lapse recordings. */
+export async function lapseProjects(slackId: string, since: Date, end: Date): Promise<Set<string>> {
+  return new Set((await details(slackId, since, end)).filter((p) => p.name && isLapse(p.languages)).map((p) => p.name));
 }
 
 /**
@@ -152,7 +168,12 @@ export async function projectOptions(slackId: string, since: Date, start: Date, 
   const inWindow = new Map(today.map((p) => [p.name, p.total_seconds ?? 0]));
   return recent
     .filter((p) => p.name && !IGNORED.has(p.name) && !p.archived && (p.total_seconds ?? 0) > 0)
-    .map((p) => ({ name: p.name, seconds: Math.round(inWindow.get(p.name) ?? 0), lastActive: p.last_heartbeat ?? null }))
+    .map((p) => ({
+      name: p.name,
+      seconds: Math.round(inWindow.get(p.name) ?? 0),
+      lastActive: p.last_heartbeat ?? null,
+      lapse: isLapse(p.languages),
+    }))
     .sort((a, b) => (b.lastActive ? Date.parse(b.lastActive) : 0) - (a.lastActive ? Date.parse(a.lastActive) : 0));
 }
 

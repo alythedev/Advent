@@ -6,9 +6,9 @@ import { sendToAri } from './ari';
 import { addressShared } from './hca';
 import { queueSubmissionMessage } from './slackMessages';
 import { kickQueue } from './slackQueue';
-import { formatDuration, HackatimeError, listProjects, secondsBetween } from './hackatime';
+import { formatDuration, HackatimeError, lapseProjects, listProjects, secondsBetween } from './hackatime';
 import { isSourceName, isStepName, MAX_MODEL_FILES, pickedFiles } from './modelFiles';
-import { missionWindow, windowState } from './schedule';
+import { localMidnight, missionWindow, MISSION_TIME_ZONE, TRACKING_START_DATE, windowState } from './schedule';
 import { deleteObject, isOurScreenshot } from './storage';
 
 /** Days complete: the missions you've shipped (in review, changes asked
@@ -98,11 +98,14 @@ export type SubmitResult = { ok: true } | { ok: false; error: string };
 /** What the form asks for. CAD missions (ticked at /admin) ask for a
  *  Printables link instead of a playable link and a GitHub repo; everything
  *  else is the same (Lapse shows up in Hackatime as a project). Game dev
- *  missions (also ticked at /admin) want the playable link on itch.io. */
-export function formFor(mission: Pick<Mission, 'cad' | 'game'>) {
+ *  missions (also ticked at /admin) want the playable link on itch.io.
+ *  Hardware missions (ticked at /admin too) want only the GitHub repo and
+ *  screenshot, no playable link, and their time has to be Lapse recordings. */
+export function formFor(mission: Pick<Mission, 'cad' | 'game' | 'hardware'>) {
   return {
-    playable: !mission.cad,        // a live, deployed link
-    itch: !mission.cad && mission.game, // ...and on game dev missions, the game's itch.io page
+    playable: !mission.cad && !mission.hardware, // a live, deployed link
+    itch: !mission.cad && !mission.hardware && mission.game, // ...and on game dev missions, the game's itch.io page
+    lapse: !mission.cad && mission.hardware,     // the time: Lapse recordings only
     repo: !mission.cad,            // a GitHub repo with a README (CAD: a Printables link instead)
     github: !mission.cad,          // GitHub username required (not asked on CAD missions)
     models: mission.cad,           // CAD files, a STEP export among them
@@ -188,7 +191,9 @@ export async function submitMission(
   if (description.length > 2000) return { ok: false, error: 'Keep the description under 2000 characters.' };
 
   // time: Hackatime (Lapse recordings show up there as projects too)
-  if (!projects.length) return { ok: false, error: 'Pick the Hackatime project(s) you worked in.' };
+  if (!projects.length) {
+    return { ok: false, error: asks.lapse ? 'Pick the Lapse recording(s) of your work.' : 'Pick the Hackatime project(s) you worked in.' };
+  }
 
   // their GitHub username
   if (githubUsername && !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(githubUsername)) {
@@ -205,6 +210,13 @@ export async function submitMission(
   try {
     const known = new Set(await listProjects(user.slackId!));
     if (projects.some((p) => !known.has(p))) return { ok: false, error: "One of those isn't one of your Hackatime projects." };
+    // hardware missions: every project picked has to be a Lapse recording
+    if (asks.lapse) {
+      const lapse = await lapseProjects(user.slackId!, localMidnight(TRACKING_START_DATE, MISSION_TIME_ZONE), now);
+      if (projects.some((p) => !lapse.has(p))) {
+        return { ok: false, error: "Today's mission needs your time recorded with Lapse: pick only your Lapse recordings." };
+      }
+    }
     seconds = await secondsBetween(user.slackId!, projects, window.start, now < window.end ? now : window.end);
   } catch (error) {
     if (error instanceof HackatimeError) return { ok: false, error: error.message };
@@ -213,7 +225,9 @@ export async function submitMission(
   if (seconds < HACKATIME_MIN_MINUTES * 60) {
     return {
       ok: false,
-      error: `Hackatime shows ${formatDuration(seconds)} in those projects today: you need at least ${HACKATIME_MIN_MINUTES} minutes.`,
+      error: asks.lapse
+        ? `Lapse shows ${formatDuration(seconds)} recorded today: you need at least ${HACKATIME_MIN_MINUTES} minutes.`
+        : `Hackatime shows ${formatDuration(seconds)} in those projects today: you need at least ${HACKATIME_MIN_MINUTES} minutes.`,
     };
   }
 

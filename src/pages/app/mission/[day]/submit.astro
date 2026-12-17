@@ -55,6 +55,8 @@ if (!blocked) {
     // only projects with time since tracking started
     const since = localMidnight(TRACKING_START_DATE, MISSION_TIME_ZONE);
     projects = await projectOptions(user.slackId!, since, window.start, now < window.end ? now : window.end);
+    // hardware missions: only Lapse recordings count
+    if (asks.lapse) projects = projects.filter((p) => p.lapse);
   } catch (e) {
     if (!(e instanceof HackatimeError)) throw e;
     error ??= e.message;
@@ -169,7 +171,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                   <li><a href={url} target="_blank" rel="noopener">{submission.sourceUrls.length > 1 ? `Onshape document ${i + 1}` : 'Your source files'}</a></li>
                 ))}
                 {asks.models && files.length > 0 && <li>{files.length === 1 ? '1 design file' : `${files.length} design files`}: {files.map((f) => f.name).join(', ')}</li>}
-                <li>{formatDuration(submission.hackatimeSeconds)} on Hackatime</li>
+                <li>{formatDuration(submission.hackatimeSeconds)} {asks.lapse ? 'recorded on Lapse' : 'on Hackatime'}</li>
               </ul>
             </div>
           </section>
@@ -177,7 +179,11 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
 
         {/* how much time you need (only while you can still send it) */}
         {!blocked && (
-          <p class="submit-intro">To submit, you need at least {HACKATIME_MIN_MINUTES} minutes on Hackatime today.</p>
+          <p class="submit-intro">
+            {asks.lapse
+              ? <Fragment>To submit, you need at least {HACKATIME_MIN_MINUTES} minutes recorded on <a href="https://lapse.hackclub.com" target="_blank" rel="noopener">Lapse</a> today: this mission's time only counts from Lapse recordings.</Fragment>
+              : <Fragment>To submit, you need at least {HACKATIME_MIN_MINUTES} minutes on Hackatime today.</Fragment>}
+          </p>
         )}
 
 
@@ -273,9 +279,10 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
               <span class="upload-status" aria-live="polite"></span>
             </div>
 
-            {/* the time: Hackatime (Lapse recordings show up there too) */}
+            {/* the time: Hackatime (Lapse recordings show up there too; on
+                hardware missions, only Lapse recordings are listed) */}
             <fieldset class="submit-field">
-              <legend>Hackatime Project Name(s) <span class="req">*</span></legend>
+              <legend>{asks.lapse ? 'Lapse Recording(s)' : 'Hackatime Project Name(s)'} <span class="req">*</span></legend>
               {projects.length ? (
                 <div class="picker" data-picker data-min={HACKATIME_MIN_MINUTES * 60}>
                   {projects.length > 6 && (
@@ -301,7 +308,9 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                   </p>
                 </div>
               ) : (
-                <p class="submit-note">No Hackatime projects with time since 13 December yet: set up <a href="https://hackatime.hackclub.com" target="_blank" rel="noopener">Hackatime</a> and start coding!</p>
+                asks.lapse
+                  ? <p class="submit-note">No Lapse recordings yet: record your work with <a href="https://lapse.hackclub.com" target="_blank" rel="noopener">Lapse</a> (it sends your time to Hackatime), then come back here.</p>
+                  : <p class="submit-note">No Hackatime projects with time since 13 December yet: set up <a href="https://hackatime.hackclub.com" target="_blank" rel="noopener">Hackatime</a> and start coding!</p>
               )}
             </fieldset>
 

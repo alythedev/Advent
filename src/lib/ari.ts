@@ -67,10 +67,14 @@ export async function sendToAri(
     // CAD missions go on Ari's hardware track. Ari auto-rejects any repo it
     // can't git clone, and a Printables page isn't one, so the repo is the one
     // Advent serves for the submission (src/pages/git) and the Printables page
-    // is the demo link. The rest go on its software track.
+    // is the demo link. Hardware missions go there too, with their GitHub
+    // repo (there's no playable link, so the repo is the demo link as well).
+    // The rest go on its software track.
     const track = m.cad
       ? { track: 'hardware' as const, repo_url: `${import.meta.env.SITE}/git/${s.id}.git`, demo_url: s.codeUrl }
-      : { track: 'software' as const, repo_url: s.codeUrl, demo_url: s.demoUrl ?? s.codeUrl };
+      : m.hardware
+        ? { track: 'hardware' as const, repo_url: s.codeUrl, demo_url: s.codeUrl }
+        : { track: 'software' as const, repo_url: s.codeUrl, demo_url: s.demoUrl ?? s.codeUrl };
     const result = await ari().ships.create({
       external_id: s.id,
       title: `Advent day ${s.day}: ${m.title}`.slice(0, 200),
@@ -102,6 +106,7 @@ export async function sendToAri(
         advent_day: s.day,
         mission_title: m.title,
         cad_mission: m.cad,
+        hardware_mission: m.hardware,   // its time is Lapse recordings only
         github_username: u.githubUsername,
         source_url: s.sourceUrls[0] ?? null,   // the first Onshape document (kept for older readers)
         source_urls: s.sourceUrls,             // every Onshape document
