@@ -86,14 +86,14 @@ function run(args: string[], cwd: string, timeout: number, input?: string): Prom
     let size = 0;
     const kill = () => child.kill('SIGKILL');
     const timer = setTimeout(kill, timeout);
-    child.stdout.on('error', () => {});
-    child.stderr.on('error', () => {});
-    child.stdout.on('data', (chunk: Buffer) => {
+    child.stdout!.on('error', () => {});
+    child.stderr!.on('error', () => {});
+    child.stdout!.on('data', (chunk: Buffer) => {
       size += chunk.length;
       if (size > MAX_OUTPUT) return kill();
       stdout += chunk.toString('utf8');
     });
-    child.stderr.on('data', (chunk: Buffer) => {
+    child.stderr!.on('data', (chunk: Buffer) => {
       if (stderr.length < 4000) stderr += chunk.toString('utf8');
     });
     child.on('error', (error) => {
