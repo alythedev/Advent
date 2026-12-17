@@ -57,7 +57,7 @@ const MISSION = ['{day}', '{title}', '{link}'];
 export const AUTO: Record<AutoKind, AutoMessage> = {
   received: {
     label: 'Submission received',
-    help: 'DMs someone when they send (or send again) a mission.',
+    help: 'DMs someone when they submit (or resubmit) a mission.',
     on: false,
     template:
       ":inbox_tray: Got it, {first_name}! Your day {day} project for *{title}* is in the review queue. We'll message you here when a reviewer has looked at it.",
@@ -72,7 +72,7 @@ export const AUTO: Record<AutoKind, AutoMessage> = {
   },
   changes: {
     label: 'Changes asked',
-    help: 'DMs someone when a reviewer asks for changes. They can send it again from the mission page.',
+    help: 'DMs someone when a reviewer asks for changes. They can resubmit from the mission page.',
     on: true,
     template:
       ':pencil2: A reviewer asked for a few changes to your day {day} project for *{title}*.{note}\n\nMake them, then send it again here: {link}',
@@ -95,7 +95,7 @@ export const AUTO: Record<AutoKind, AutoMessage> = {
   },
   afternoon: {
     label: '3pm reminder',
-    help: "DMs everyone who hasn't sent today's mission yet at 3pm their time (or right away, if their 3pm has passed), while it's open. Not in its last 3 hours: Closing soon covers those.",
+    help: "DMs everyone who hasn't submitted today's mission yet at 3pm their time (or right away, if their 3pm has passed), while it's open. Not in its last 3 hours: Closing soon covers those.",
     on: false,
     template:
       ":christmas_tree: Hey {first_name}! Today's mission, day {day} (*{title}*), is open for {hours} more hours (until midnight ET). :advent-gift: DO IT NOW!!!! :blob_hype: {link}",
@@ -103,7 +103,7 @@ export const AUTO: Record<AutoKind, AutoMessage> = {
   },
   reminder: {
     label: 'Closing soon',
-    help: "DMs people who sent an earlier mission but not today's, 3 hours before it closes.",
+    help: "DMs people who submitted an earlier mission but not today's, 3 hours before it closes.",
     on: false,
     template:
       ":hourglass_flowing_sand: Hey {first_name}, day {day} (*{title}*) closes in {hours} hours, at midnight ET. There's still time: {link}",
@@ -120,10 +120,12 @@ const templateKey = (kind: AutoKind) => `slack_template_${kind}`;
 /** The DMs people can turn off at /app/settings, each covering one or more
  *  automatic messages. users.slackMuted holds the ids they turned off. */
 export const MESSAGE_CHOICES = [
-  { id: 'received', group: 'Your projects', label: 'Submission received', help: 'When you send a project.', kinds: ['received'] },
+  { id: 'received', group: 'Your projects', label: 'Submission received', help: 'When you submit a project.', kinds: ['received'] },
   { id: 'review', group: 'Your projects', label: 'Review results', help: 'When a reviewer approves your project, asks for changes or rejects it.', kinds: ['approved', 'changes', 'rejected'] },
-  { id: 'afternoon', group: 'Reminders', label: '3pm reminder', help: "At 3pm your time, if you haven't sent the day's mission yet.", kinds: ['afternoon'] },
-  { id: 'reminder', group: 'Reminders', label: 'Closing soon', help: "3 hours before a mission closes, if you've sent an earlier one but not that one yet.", kinds: ['reminder'] },
+  { id: 'afternoon', group: 'Reminders', label: '3pm reminder', help: "At 3pm your time, if you haven't submitted the day's mission yet.", kinds: ['afternoon'] },
+  { id: 'reminder', group: 'Reminders', label: 'Closing soon', help: "3 hours before a mission closes, if you've submitted an earlier one but not that one yet.", kinds: ['reminder'] },
+  // an email, not a DM (src/lib/email.ts): shown while that's on
+  { id: 'afternoon_email', group: 'Email', label: '3pm email', help: "An email at 3pm your time, if you've submitted an earlier mission but not that day's yet.", kinds: [] },
 ] as const satisfies readonly { id: string; group: string; label: string; help: string; kinds: readonly AutoKind[] }[];
 
 export type MessageChoice = (typeof MESSAGE_CHOICES)[number]['id'];
@@ -290,6 +292,26 @@ const AFTERNOON_HOUR = 15;
 /** Closing soon goes this long before the end; no 3pm reminder inside it. */
 export const CLOSING_SOON = 3 * 3600_000;
 
+/** The time zones (as people's users.timezone has them) whose 3pm has come
+ *  in this mission's window, worked out per zone so only their people are
+ *  loaded. Empty inside "Closing soon"'s 3 hours: that one goes instead.
+ *  The 3pm email (src/lib/email.ts) uses it too. */
+export async function afternoonDueZones(w: MissionWindow, now = new Date()): Promise<Set<string>> {
+  const due = new Set<string>();
+  if (now.getTime() >= w.end.getTime() - CLOSING_SOON) return due;
+  const zones = await db.selectDistinct({ tz: users.timezone }).from(users);
+  for (const { tz } of zones) {
+    const at = localHourInWindow(w, AFTERNOON_HOUR, isValidTimeZone(tz) ? tz : MISSION_TIME_ZONE);
+    if (!at || at.getTime() >= w.end.getTime() - CLOSING_SOON) continue;
+    if (now >= at) due.add(tz);
+  }
+  return due;
+}
+
+/** {hours} in a 3pm reminder: whole hours left, counted from now. */
+export const afternoonHoursLeft = (w: MissionWindow, now = new Date()) =>
+  String(Math.floor((w.end.getTime() - now.getTime()) / 3600_000));
+
 /** DMs everyone who hasn't sent this mission yet, at 3pm their own time
  *  (once each). Called every minute while it's open. If their 3pm has
  *  passed without one (it was turned on late, or the server was down), it
@@ -297,19 +319,9 @@ export const CLOSING_SOON = 3 * 3600_000;
 export async function queueAfternoonReminders(day: number, title: string, w: MissionWindow, now = new Date()): Promise<number> {
   const auto = (await autoSettings()).afternoon;
   if (!auto.on) return 0;
-
-  // whose 3pm it is: worked out per time zone, so only they're loaded
-  const zones = await db.selectDistinct({ tz: users.timezone }).from(users);
-  // inside "Closing soon"'s 3 hours, that one goes instead
-  if (now.getTime() >= w.end.getTime() - CLOSING_SOON) return 0;
-  const due = new Set<string>();   // time zones whose 3pm has come
-  for (const { tz } of zones) {
-    const at = localHourInWindow(w, AFTERNOON_HOUR, isValidTimeZone(tz) ? tz : MISSION_TIME_ZONE);
-    if (!at || at.getTime() >= w.end.getTime() - CLOSING_SOON) continue;
-    if (now >= at) due.add(tz);
-  }
+  const due = await afternoonDueZones(w, now);
   if (!due.size) return 0;
-  const hoursLeft = String(Math.floor((w.end.getTime() - now.getTime()) / 3600_000));
+  const hoursLeft = afternoonHoursLeft(w, now);
 
   const people = await db
     .select({ slackId: users.slackId, userId: users.id, name: users.name })
@@ -352,7 +364,7 @@ export async function queueAfternoonReminders(day: number, title: string, w: Mis
 }
 
 /** People who haven't turned this message off at /app/settings. */
-const notMuted = (choice: MessageChoice) => sql`not (${choice} = any(${users.slackMuted}))`;
+export const notMuted = (choice: MessageChoice) => sql`not (${choice} = any(${users.slackMuted}))`;
 
 // ---------- the console's audiences ----------
 
@@ -440,11 +452,11 @@ export function describeAudience(a: Audience): string {
     case 'channel': return 'Posted in #advent';
     case 'people': return a.slackIds.length === 1 ? `DM to ${a.slackIds[0]}` : `DMs to ${a.slackIds.length} people`;
     case 'everyone': return 'Everyone who has signed in';
-    case 'submitted': return `Everyone who sent day ${a.day}${a.status ? ` (${STATUS_WORDS[a.status]})` : ''}`;
+    case 'submitted': return `Everyone who submitted day ${a.day}${a.status ? ` (${STATUS_WORDS[a.status]})` : ''}`;
     case 'not_submitted':
       return a.activeOnly
-        ? `Everyone who sent an earlier mission but not day ${a.day}`
-        : `Everyone signed in who hasn't sent day ${a.day}`;
+        ? `Everyone who submitted an earlier mission but not day ${a.day}`
+        : `Everyone signed in who hasn't submitted day ${a.day}`;
   }
 }
 

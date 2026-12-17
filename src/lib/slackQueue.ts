@@ -1,14 +1,15 @@
 // Sends the Slack bot's queued messages (slack_messages), one at a time and
 // a little apart, so a message to everyone keeps to Slack's limits. Once a
 // minute it also checks whether a mission has just opened (announcement),
-// whether it's 3pm somewhere (3pm reminders) or a mission closes soon
-// (closing-soon reminders), and carries on with anything left queued
-// after a restart. The middleware starts it on the first request.
+// whether it's 3pm somewhere (3pm reminders, and the 3pm email in
+// src/lib/email.ts) or a mission closes soon (closing-soon reminders), and
+// carries on with anything left queued after a restart. The middleware starts it on the first request.
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db, slackMessages } from '../db';
 import { allMissions } from './missions';
 import { missionWindow, windowState } from './schedule';
 import { postMessage } from './slack';
+import { kickEmails, queueAfternoonEmails, requeueStuckEmails } from './email';
 import { CLOSING_SOON, messageBlocks, queueAfternoonReminders, queueAnnouncement, queueReminders } from './slackMessages';
 
 /** Time between messages: Slack allows about one a second per conversation,
@@ -101,6 +102,8 @@ async function checkMissions(): Promise<void> {
     // late in a day doesn't post about a mission that opened long ago
     if (now.getTime() - w.start.getTime() < 2 * 3600_000) await queueAnnouncement(m.day, m.title);
     await queueAfternoonReminders(m.day, m.title, w, now);
+    // a problem with email mustn't hold up the Slack reminders
+    await queueAfternoonEmails(m.day, m.title, w, now).catch((error) => console.error(`[email] 3pm emails failed: ${error}`));
     const left = w.end.getTime() - now.getTime();
     if (left <= CLOSING_SOON && left > 15 * 60_000) await queueReminders(m.day, m.title, Math.ceil(left / 3600_000));
   }
@@ -116,10 +119,16 @@ export function startSlackWorker(): void {
     .where(and(eq(slackMessages.status, 'sending')))
     .then(() => kickQueue())
     .catch((error) => console.error(`[slack] couldn't start: ${error}`));
+  requeueStuckEmails()
+    .then(() => kickEmails())
+    .catch((error) => console.error(`[email] couldn't start: ${error}`));
   setInterval(() => {
     checkMissions()
       .catch((error) => console.error(`[slack] mission check failed: ${error}`))
-      .finally(() => kickQueue());
+      .finally(() => {
+        kickQueue();
+        kickEmails();
+      });
   }, 60_000).unref();
 }
 

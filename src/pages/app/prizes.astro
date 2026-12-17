@@ -21,6 +21,10 @@ const added = await db.select().from(prizes).orderBy(asc(prizes.position), asc(p
 const items = added.map((row) => ({ id: row.id, tier: row.tier as TierId, title: row.title, description: row.description, image: row.image }));
 ---
 <Platform title="Gift shop" current="prizes">
+  <!-- the Advent logo, top left, as on the calendar -->
+  <a slot="corner" class="dash-logo" href="/">
+    <img src="/assets/advent.svg" alt="Advent" width="1013" height="716">
+  </a>
   <!-- an invisible stand-in the calendar's size: keeps the side columns
        exactly where they are on the calendar (bigger screens) -->
   <div class="calendar prize-spacer" aria-hidden="true"><div></div></div>

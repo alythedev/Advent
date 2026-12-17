@@ -12,6 +12,12 @@ export function ariConfigured(): boolean {
   return Boolean(ARI_PROGRAM_ID && ARI_SIGNING_SECRET);
 }
 
+/** The ship's review page in Ari, for organisers. */
+export function ariUrl(ariId: string): string | null {
+  if (!ARI_PROGRAM_ID) return null;
+  return `https://ari.hackclub.com/p/${encodeURIComponent(ARI_PROGRAM_ID)}/review/${encodeURIComponent(ariId)}`;
+}
+
 function ari(): Ari {
   client ??= new Ari({ programId: ARI_PROGRAM_ID!, signingSecret: ARI_SIGNING_SECRET! });
   return client;
@@ -26,11 +32,18 @@ function describe(error: unknown): string {
 /** Send (or, after "changes", send again) a submission for review.
  *  The outcome is saved on the submission: ariId, or ariError.
  *  reopen (an admin sending a rejected one again): once Ari takes it, it's
- *  back to in_review, without the old reviewer's note. */
-export async function sendToAri(submissionId: string, opts: { resend?: boolean; reopen?: boolean } = {}): Promise<void> {
+ *  back to in_review, without the old reviewer's note.
+ *  updateMessage: send it as an update to the ship Ari has, with this note
+ *  (resend is the same, with the note for changes a reviewer asked for).
+ *  replace: Ari refuses an update to a ship still in its queue
+ *  (already_queued), so withdraw that one first. Resolves whether Ari took it. */
+export async function sendToAri(
+  submissionId: string,
+  opts: { resend?: boolean; reopen?: boolean; updateMessage?: string; replace?: boolean } = {},
+): Promise<boolean> {
   if (!ariConfigured()) {
     await db.update(submissions).set({ ariError: 'Ari is not set up yet.' }).where(eq(submissions.id, submissionId));
-    return;
+    return false;
   }
   const [row] = await db
     .select({ s: submissions, u: users, m: missions })
@@ -44,13 +57,24 @@ export async function sendToAri(submissionId: string, opts: { resend?: boolean; 
 
   try {
     if (!u.email || !u.slackId) throw new Error('This account has no email or Slack ID from Hack Club Auth.');
+    if (opts.replace) {
+      // not_queued: nothing open to withdraw (say, a retry after the withdrawal
+      // went through but the send didn't), so just send it
+      await ari().ships.withdraw(s.id).catch((error) => {
+        if (!(error instanceof AriApiError && error.code === 'not_queued')) throw error;
+      });
+    }
     // CAD missions go on Ari's hardware track. Ari auto-rejects any repo it
     // can't git clone, and a Printables page isn't one, so the repo is the one
     // Advent serves for the submission (src/pages/git) and the Printables page
-    // is the demo link. The rest go on its software track.
+    // is the demo link. Hardware missions go there too, with their GitHub
+    // repo (there's no playable link, so the repo is the demo link as well).
+    // The rest go on its software track.
     const track = m.cad
       ? { track: 'hardware' as const, repo_url: `${import.meta.env.SITE}/git/${s.id}.git`, demo_url: s.codeUrl }
-      : { track: 'software' as const, repo_url: s.codeUrl, demo_url: s.demoUrl ?? s.codeUrl };
+      : m.hardware
+        ? { track: 'hardware' as const, repo_url: s.codeUrl, demo_url: s.codeUrl }
+        : { track: 'software' as const, repo_url: s.codeUrl, demo_url: s.demoUrl ?? s.codeUrl };
     const result = await ari().ships.create({
       external_id: s.id,
       title: `Advent day ${s.day}: ${m.title}`.slice(0, 200),
@@ -59,17 +83,30 @@ export async function sendToAri(submissionId: string, opts: { resend?: boolean; 
         email: u.email,
         name: u.name ?? u.email,
         slack_id: u.slackId,
-        program_minutes: Math.round(s.hackatimeSeconds / 60),
+        // no program_minutes: Ari measures the time itself from
+        // hackatime_projects (and Lapse), and adds program time on top as
+        // "Program-added", so sending it counted the same time twice
       },
       ...track,
       thumbnail_url: s.screenshotUrl,
       hackatime_projects: s.hackatimeProjects,
-      ...(m.cad ? {} : { evidence: ['commits'] as const }),
-      shipped_at: s.submittedAt,
+      // Ari only hands a hardware ship to fraud review (Telescreen) when it has
+      // journal entries; without one it skips straight to review. The
+      // description makes that entry, with no minutes: Ari adds a journal's
+      // minutes to the Lapse time it measures ("Devlogs"), which would count
+      // the same work twice. Software ships go to fraud review on their commits.
+      ...(m.cad
+        ? { journals: [{ at: s.submittedAt, minutes: 0, text: s.description }] }
+        : { evidence: ['commits'] as const }),
+      // Ari counts a ship with the same ship date as one it already has
+      // ("duplicate") and keeps the old version, so an update an admin sends
+      // (nothing resubmitted, so submittedAt hasn't moved) is dated now
+      shipped_at: opts.updateMessage ? new Date() : s.submittedAt,
       meta: {
         advent_day: s.day,
         mission_title: m.title,
         cad_mission: m.cad,
+        hardware_mission: m.hardware,   // its time is Lapse recordings only
         github_username: u.githubUsername,
         source_url: s.sourceUrls[0] ?? null,   // the first Onshape document (kept for older readers)
         source_urls: s.sourceUrls,             // every Onshape document
@@ -77,10 +114,13 @@ export async function sendToAri(submissionId: string, opts: { resend?: boolean; 
         window_end: s.windowEnd.toISOString(),
         time_zone: u.timezone,
       },
-      ...(opts.resend
-        ? { is_update: true, update_message: 'Sent again after the changes the reviewer asked for.' }
+      ...(opts.updateMessage || opts.resend
+        ? { is_update: true, update_message: opts.updateMessage ?? 'Sent again after the changes the reviewer asked for.' }
         : {}),
     });
+    if (result.status === 'duplicate' && (opts.updateMessage || opts.resend)) {
+      console.warn('[ari] update came back as a duplicate: Ari kept the version it had', submissionId, result.id);
+    }
     await db
       .update(submissions)
       .set({
@@ -89,8 +129,10 @@ export async function sendToAri(submissionId: string, opts: { resend?: boolean; 
         ...(opts.reopen ? { status: 'in_review' as const, reviewNote: null, reviewedAt: null } : {}),
       })
       .where(eq(submissions.id, s.id));
+    return true;
   } catch (error) {
     console.error('[ari] send failed', submissionId, error);
     await db.update(submissions).set({ ariError: describe(error) }).where(eq(submissions.id, s.id));
+    return false;
   }
 }

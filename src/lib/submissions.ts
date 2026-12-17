@@ -6,9 +6,10 @@ import { sendToAri } from './ari';
 import { addressShared } from './hca';
 import { queueSubmissionMessage } from './slackMessages';
 import { kickQueue } from './slackQueue';
-import { formatDuration, HackatimeError, listProjects, secondsBetween } from './hackatime';
+import { formatDuration, HackatimeError, lapseProjects, listProjects, secondsBetween } from './hackatime';
+import { blocking, hardwareChecks } from './shipChecks';
 import { isSourceName, isStepName, MAX_MODEL_FILES, pickedFiles } from './modelFiles';
-import { missionWindow, windowState } from './schedule';
+import { acceptingSubmissions, localMidnight, missionWindow, MISSION_TIME_ZONE, submitsUntil, TRACKING_START_DATE } from './schedule';
 import { deleteObject, isOurScreenshot } from './storage';
 
 /** Days complete: the missions you've shipped (in review, changes asked
@@ -39,7 +40,7 @@ export function canSubmit(user: User, mission: Mission, existing: Submission | n
   if (existing && existing.status !== 'changes') return "You've already sent this mission.";
   // after "changes", it can be sent again even once the day is over:
   // the time still has to come from the original 24 hours
-  if (!existing && windowState(missionWindow(mission.date)) !== 'open') {
+  if (!existing && !acceptingSubmissions(missionWindow(mission.date))) {
     return 'This mission is closed.';
   }
   return null;
@@ -72,7 +73,7 @@ function text(form: FormData, name: string, max = 200): string {
 }
 
 /** "github.com/owner/repo" from a link to the repo, or null if it isn't one */
-function githubRepo(url: string): { owner: string; repo: string } | null {
+export function githubRepo(url: string): { owner: string; repo: string } | null {
   const u = new URL(url);
   if (u.hostname !== 'github.com' && u.hostname !== 'www.github.com') return null;
   const [owner, repo] = u.pathname.split('/').filter(Boolean);
@@ -98,11 +99,14 @@ export type SubmitResult = { ok: true } | { ok: false; error: string };
 /** What the form asks for. CAD missions (ticked at /admin) ask for a
  *  Printables link instead of a playable link and a GitHub repo; everything
  *  else is the same (Lapse shows up in Hackatime as a project). Game dev
- *  missions (also ticked at /admin) want the playable link on itch.io. */
-export function formFor(mission: Pick<Mission, 'cad' | 'game'>) {
+ *  missions (also ticked at /admin) want the playable link on itch.io.
+ *  Hardware missions (ticked at /admin too) want only the GitHub repo and
+ *  screenshot, no playable link, and their time has to be Lapse recordings. */
+export function formFor(mission: Pick<Mission, 'cad' | 'game' | 'hardware'>) {
   return {
-    playable: !mission.cad,        // a live, deployed link
-    itch: !mission.cad && mission.game, // ...and on game dev missions, the game's itch.io page
+    playable: !mission.cad && !mission.hardware, // a live, deployed link
+    itch: !mission.cad && !mission.hardware && mission.game, // ...and on game dev missions, the game's itch.io page
+    lapse: !mission.cad && mission.hardware,     // the time: Lapse recordings only
     repo: !mission.cad,            // a GitHub repo with a README (CAD: a Printables link instead)
     github: !mission.cad,          // GitHub username required (not asked on CAD missions)
     models: mission.cad,           // CAD files, a STEP export among them
@@ -144,7 +148,11 @@ export async function submitMission(
     if (!codeUrl) return { ok: false, error: 'Add a link to your GitHub repo.' };
     const repo = githubRepo(codeUrl);
     if (!repo) return { ok: false, error: 'The code link has to be a GitHub repo (github.com/you/project).' };
-    if (!(await hasReadme(repo.owner, repo.repo))) return { ok: false, error: 'Your GitHub repo needs a README.' };
+    if (mission.hardware) {
+      // the pre-ship checks the page shows, again, so a failure can't be skipped
+      const failed = blocking(await hardwareChecks(repo.owner, repo.repo));
+      if (failed) return { ok: false, error: `${failed.label}: ${failed.detail}` };
+    } else if (!(await hasReadme(repo.owner, repo.repo))) return { ok: false, error: 'Your GitHub repo needs a README.' };
   } else {
     if (!codeUrl || !/(^|\.)printables\.com$/.test(new URL(codeUrl).hostname)) {
       return { ok: false, error: 'Add the link to your design on Printables (printables.com/model/...).' };
@@ -188,7 +196,9 @@ export async function submitMission(
   if (description.length > 2000) return { ok: false, error: 'Keep the description under 2000 characters.' };
 
   // time: Hackatime (Lapse recordings show up there as projects too)
-  if (!projects.length) return { ok: false, error: 'Pick the Hackatime project(s) you worked in.' };
+  if (!projects.length) {
+    return { ok: false, error: asks.lapse ? 'Pick the Lapse recording(s) of your work.' : 'Pick the Hackatime project(s) you worked in.' };
+  }
 
   // their GitHub username
   if (githubUsername && !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(githubUsername)) {
@@ -205,7 +215,14 @@ export async function submitMission(
   try {
     const known = new Set(await listProjects(user.slackId!));
     if (projects.some((p) => !known.has(p))) return { ok: false, error: "One of those isn't one of your Hackatime projects." };
-    seconds = await secondsBetween(user.slackId!, projects, window.start, now < window.end ? now : window.end);
+    // hardware missions: every project picked has to be a Lapse recording
+    if (asks.lapse) {
+      const lapse = await lapseProjects(user.slackId!, localMidnight(TRACKING_START_DATE, MISSION_TIME_ZONE), now);
+      if (projects.some((p) => !lapse.has(p))) {
+        return { ok: false, error: "Today's mission needs your time recorded with Lapse: pick only your Lapse recordings." };
+      }
+    }
+    seconds = await secondsBetween(user.slackId!, projects, window.start, now < submitsUntil(window) ? now : submitsUntil(window));
   } catch (error) {
     if (error instanceof HackatimeError) return { ok: false, error: error.message };
     throw error;
@@ -213,7 +230,9 @@ export async function submitMission(
   if (seconds < HACKATIME_MIN_MINUTES * 60) {
     return {
       ok: false,
-      error: `Hackatime shows ${formatDuration(seconds)} in those projects today: you need at least ${HACKATIME_MIN_MINUTES} minutes.`,
+      error: asks.lapse
+        ? `Lapse shows ${formatDuration(seconds)} recorded today: you need at least ${HACKATIME_MIN_MINUTES} minutes.`
+        : `Hackatime shows ${formatDuration(seconds)} in those projects today: you need at least ${HACKATIME_MIN_MINUTES} minutes.`,
     };
   }
 

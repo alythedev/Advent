@@ -68,6 +68,7 @@ const stuck = await db
           <div class="meta">
             <span>Closes in <strong>{until(live.w.end, now.getTime())}</strong> (midnight ET)</span>
             {live.m.cad && <span class="tag">CAD</span>}
+            {live.m.hardware && <span class="tag">Hardware</span>}
           </div>
           <div class="meta">
             <span><span class="big">{liveStats?.total ?? 0}</span> submissions</span>

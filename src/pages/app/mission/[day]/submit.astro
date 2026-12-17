@@ -9,7 +9,7 @@ import Platform from '../../../../layouts/Platform.astro';
 import { db, missions, modelFiles } from '../../../../db';
 import { formatDuration, HackatimeError, projectOptions, type ProjectOption } from '../../../../lib/hackatime';
 import { MAX_MODEL_FILES, MODEL_EXTENSIONS, SOURCE_EXTENSIONS } from '../../../../lib/modelFiles';
-import { localMidnight, missionWindow, MISSION_TIME_ZONE, TRACKING_START_DATE, windowState } from '../../../../lib/schedule';
+import { localMidnight, missionWindow, MISSION_TIME_ZONE, submitsUntil, TRACKING_START_DATE, windowState } from '../../../../lib/schedule';
 import { canSubmit, findSubmission, formFor, MAX_ONSHAPE_LINKS, submitMission } from '../../../../lib/submissions';
 import { addressShared } from '../../../../lib/hca';
 
@@ -30,7 +30,17 @@ if (!Astro.locals.isAdmin && !submission && (!mission.published || state === 'up
 
 let error: string | null = null;
 let posted: FormData | null = null;   // what was just sent, if it was
+// sending a project needs their address (Hack Club Auth's address scope),
+// like Fallen, so prizes can be shipped. It's asked for when they press
+// Submit, not before: the page saves what they've filled in, sends them to
+// Hack Club Auth (signing in again asks for it), and fills it back in when
+// they're returned here (the script below). This is where it sends them
+const addressUrl = addressShared(user)
+  ? null
+  : `/auth/login?${new URLSearchParams({ address: '1', return_to: `/app/mission/${day}/submit` })}`;
 if (Astro.request.method === 'POST') {
+  // without the page's script (it goes there before sending): straight there
+  if (addressUrl && !canSubmit(user, mission, submission)) return Astro.redirect(addressUrl, 303);
   posted = await Astro.request.formData();
   const result = await submitMission(user, mission, submission, posted);
   // after sending, load the page again so refreshing doesn't send it twice
@@ -40,12 +50,6 @@ if (Astro.request.method === 'POST') {
 
 // why you can't send it (closed, already sent...), or null if you can
 const blocked = canSubmit(user, mission, submission);
-// like Fallen: sending a project needs their address (Hack Club Auth's
-// address scope), so prizes can be shipped. Signing in again asks for it,
-// then Hack Club Auth sends them back here.
-if (!blocked && !addressShared(user)) {
-  return Astro.redirect(`/auth/login?${new URLSearchParams({ address: '1', return_to: `/app/mission/${day}/submit` })}`);
-}
 // what this mission's form asks for (CAD missions are ticked at /admin)
 const asks = formFor(mission);
 let projects: ProjectOption[] = [];
@@ -54,7 +58,9 @@ if (!blocked) {
     const now = new Date();
     // only projects with time since tracking started
     const since = localMidnight(TRACKING_START_DATE, MISSION_TIME_ZONE);
-    projects = await projectOptions(user.slackId!, since, window.start, now < window.end ? now : window.end);
+    projects = await projectOptions(user.slackId!, since, window.start, now < submitsUntil(window) ? now : submitsUntil(window));
+    // hardware missions: only Lapse recordings count
+    if (asks.lapse) projects = projects.filter((p) => p.lapse);
   } catch (e) {
     if (!(e instanceof HackatimeError)) throw e;
     error ??= e.message;
@@ -169,7 +175,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                   <li><a href={url} target="_blank" rel="noopener">{submission.sourceUrls.length > 1 ? `Onshape document ${i + 1}` : 'Your source files'}</a></li>
                 ))}
                 {asks.models && files.length > 0 && <li>{files.length === 1 ? '1 design file' : `${files.length} design files`}: {files.map((f) => f.name).join(', ')}</li>}
-                <li>{formatDuration(submission.hackatimeSeconds)} on Hackatime</li>
+                <li>{formatDuration(submission.hackatimeSeconds)} {asks.lapse ? 'recorded on Lapse' : 'on Hackatime'}</li>
               </ul>
             </div>
           </section>
@@ -177,7 +183,11 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
 
         {/* how much time you need (only while you can still send it) */}
         {!blocked && (
-          <p class="submit-intro">To submit, you need at least {HACKATIME_MIN_MINUTES} minutes on Hackatime today.</p>
+          <p class="submit-intro">
+            {asks.lapse
+              ? <Fragment>To submit, you need at least {HACKATIME_MIN_MINUTES} minutes recorded on <a href="https://lapse.hackclub.com" target="_blank" rel="noopener">Lapse</a> today: this mission's time only counts from Lapse recordings.</Fragment>
+              : <Fragment>To submit, you need at least {HACKATIME_MIN_MINUTES} minutes on Hackatime today.</Fragment>}
+          </p>
         )}
 
 
@@ -185,7 +195,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
         {blocked ? (
           !submission && <p class="submit-note">{blocked}</p>
         ) : (
-          <form class="submit-form" method="post">
+          <form class="submit-form" method="post" data-day={day} data-address-url={addressUrl ?? undefined}>
             {error && <p class="submit-error" role="alert">{error}</p>}
 
             {/* the links: CAD missions ask for a Printables link instead */}
@@ -195,12 +205,25 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                 <input name="demoUrl" type="url" required placeholder="https://you.github.io/project" value={fill.demoUrl}>
               </label>
             )}
-            {asks.repo ? (
+            {asks.repo && (
               <label class="submit-field">
                 <span>Code URL (a GitHub repo, with a README) <span class="req">*</span></span>
                 <input name="codeUrl" type="url" required placeholder="https://github.com/you/project" value={fill.codeUrl}>
               </label>
-            ) : (
+            )}
+            {/* hardware missions: the pre-ship checks on that repo (src/lib/shipChecks.ts),
+                run as soon as the link is in. Sending the form runs them again */}
+            {asks.repo && asks.lapse && (
+              <section class="ship-checks" data-ship-checks aria-live="polite">
+                <div class="ship-checks-head">
+                  <h2>Pre-ship checks</h2>
+                  <button type="button" class="ship-checks-run" data-ship-checks-run>Check my repo</button>
+                </div>
+                <p class="ship-checks-status" data-ship-checks-status>Paste your GitHub repo link above and we'll check it has everything.</p>
+                <ul class="ship-checks-list" data-ship-checks-list></ul>
+              </section>
+            )}
+            {!asks.repo && (
               <label class="submit-field">
                 <span>Printables URL (your models, uploaded to Printables) <span class="req">*</span></span>
                 <input name="codeUrl" type="url" required placeholder="https://www.printables.com/model/..." value={fill.codeUrl}>
@@ -273,9 +296,10 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
               <span class="upload-status" aria-live="polite"></span>
             </div>
 
-            {/* the time: Hackatime (Lapse recordings show up there too) */}
+            {/* the time: Hackatime (Lapse recordings show up there too; on
+                hardware missions, only Lapse recordings are listed) */}
             <fieldset class="submit-field">
-              <legend>Hackatime Project Name(s) <span class="req">*</span></legend>
+              <legend>{asks.lapse ? 'Lapse Recording(s)' : 'Hackatime Project Name(s)'} <span class="req">*</span></legend>
               {projects.length ? (
                 <div class="picker" data-picker data-min={HACKATIME_MIN_MINUTES * 60}>
                   {projects.length > 6 && (
@@ -301,7 +325,9 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                   </p>
                 </div>
               ) : (
-                <p class="submit-note">No Hackatime projects with time since 13 December yet: set up <a href="https://hackatime.hackclub.com" target="_blank" rel="noopener">Hackatime</a> and start coding!</p>
+                asks.lapse
+                  ? <p class="submit-note">No Lapse recordings yet: record your work with <a href="https://lapse.hackclub.com" target="_blank" rel="noopener">Lapse</a> (it sends your time to Hackatime), then come back here.</p>
+                  : <p class="submit-note">No Hackatime projects with time since 13 December yet: set up <a href="https://hackatime.hackclub.com" target="_blank" rel="noopener">Hackatime</a> and start coding!</p>
               )}
             </fieldset>
 
@@ -530,6 +556,70 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
   // (astro:page-load = every time this page is shown)
   let ticker: ReturnType<typeof setInterval> | undefined;
 
+  // what's been filled in, kept while someone shares their address
+  const draftKey = (form: HTMLFormElement) => `advent-submit-${form.dataset.day}`;
+  const DRAFT_FOR = 60 * 60_000;
+  type Draft = { at: number; values: Record<string, string>; checked: string[] };
+
+  function setUpAddress(form: HTMLFormElement) {
+    const key = draftKey(form);
+    const fields = () =>
+      [...form.elements].filter(
+        (el): el is HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement =>
+          (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) &&
+          !!el.name &&
+          !(el instanceof HTMLInputElement && el.type === 'file'),
+      );
+
+    // back from Hack Club Auth: fill in what was saved, once
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null') as Draft | null;
+      sessionStorage.removeItem(key);
+      if (saved && Date.now() - saved.at < DRAFT_FOR) {
+        const checked = new Set(saved.checked);
+        for (const el of fields()) {
+          if (el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio')) {
+            el.checked = checked.has(`${el.name}=${el.value}`);
+          } else if (el.name in saved.values) {
+            el.value = saved.values[el.name];
+          } else continue;
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        // the screenshot was already uploaded: show it again
+        const shot = form.querySelector<HTMLInputElement>('[name="screenshotUrl"]');
+        const drop = form.querySelector<HTMLElement>('.submit-drop');
+        if (shot?.value && drop) {
+          drop.classList.add('has-image');
+          const img = drop.querySelector('img');
+          if (img) img.src = shot.value;
+          drop.querySelector<HTMLInputElement>('[data-screenshot]')?.removeAttribute('required');
+        }
+        form.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+      }
+    } catch {
+      // nothing saved, or the browser won't keep it: they fill it in again
+    }
+
+    const addressUrl = form.dataset.addressUrl;
+    if (!addressUrl) return;
+    form.addEventListener('submit', (event) => {
+      if (event.defaultPrevented) return; // another check stopped it
+      event.preventDefault();
+      const draft: Draft = { at: Date.now(), values: {}, checked: [] };
+      for (const el of fields()) {
+        if (el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio')) {
+          if (el.checked) draft.checked.push(`${el.name}=${el.value}`);
+        } else draft.values[el.name] = el.value;
+      }
+      try {
+        sessionStorage.setItem(key, JSON.stringify(draft));
+      } catch {
+        // can't keep it: they'll fill it in again after sharing their address
+      }
+      location.href = addressUrl;
+    });
+  }
+
   document.addEventListener('astro:page-load', () => {
     clearInterval(ticker);
 
@@ -572,6 +662,98 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
         button.disabled = false;
       }
     });
+
+    // hardware missions: the pre-ship checks on the repo, run when the link
+    // changes (and on the button); sending the form runs them again
+    const checks = form?.querySelector<HTMLElement>('[data-ship-checks]');
+    const repoInput = form?.querySelector<HTMLInputElement>('input[name="codeUrl"]');
+    if (checks && repoInput) {
+      const list = checks.querySelector<HTMLUListElement>('[data-ship-checks-list]')!;
+      const status = checks.querySelector<HTMLElement>('[data-ship-checks-status]')!;
+      const run = checks.querySelector<HTMLButtonElement>('[data-ship-checks-run]')!;
+      // the icons: a tick, an exclamation mark and a cross, drawn in white on
+      // the coloured circle (platform.css)
+      const icons = {
+        pass: ['M6.5 12.5l3.5 3.5 7.5-8'],
+        warn: ['M12 6.5v6.5', 'M12 17.3v.2'],
+        fail: ['M8 8l8 8', 'M16 8l-8 8'],
+      } as const;
+      type Check = { label: string; status: keyof typeof icons; detail?: string };
+      const svg = 'http://www.w3.org/2000/svg';
+      const drawIcon = (status: keyof typeof icons) => {
+        const el = document.createElementNS(svg, 'svg');
+        el.setAttribute('viewBox', '0 0 24 24');
+        for (const d of icons[status]) {
+          const path = document.createElementNS(svg, 'path');
+          path.setAttribute('d', d);
+          el.append(path);
+        }
+        return el;
+      };
+      let asked = '';
+      const check = async () => {
+        const repo = repoInput.value.trim();
+        if (!/github\.com\/[^/]+\/[^/]+/.test(repo)) {
+          list.replaceChildren();
+          status.textContent = "Paste your GitHub repo link above and we'll check it has everything.";
+          return;
+        }
+        asked = repo;
+        run.disabled = true;
+        status.textContent = 'Checking your repo...';
+        try {
+          const res = await fetch('/api/ship-checks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ repo }),
+          });
+          const body = (await res.json()) as { checks?: Check[]; error?: string };
+          if (repo !== asked) return; // the link changed while this one was checked
+          if (!res.ok || !body.checks) throw new Error(body.error ?? "We couldn't check your repo. Try again.");
+          list.replaceChildren(
+            ...body.checks.map((c) => {
+              const li = document.createElement('li');
+              li.className = `ship-check ${c.status}`;
+              const icon = document.createElement('span');
+              icon.className = 'ship-check-icon';
+              icon.setAttribute('aria-hidden', 'true');
+              icon.append(drawIcon(c.status));
+              const text = document.createElement('div');
+              const label = document.createElement('strong');
+              label.textContent = c.label;
+              text.append(label);
+              if (c.detail) {
+                const detail = document.createElement('p');
+                detail.textContent = c.detail;
+                text.append(detail);
+              }
+              li.append(icon, text);
+              return li;
+            }),
+          );
+          const fails = body.checks.filter((c) => c.status === 'fail').length;
+          const warns = body.checks.filter((c) => c.status === 'warn').length;
+          status.textContent = fails
+            ? `Fix ${fails === 1 ? 'the red one' : `the ${fails} red ones`} before you submit, then check again.`
+            : warns
+              ? "You can submit! The orange ones aren't required, but reviewers will see them."
+              : 'All good: your repo has everything.';
+        } catch (e) {
+          list.replaceChildren();
+          status.textContent = e instanceof Error ? e.message : "We couldn't check your repo. Try again.";
+        } finally {
+          run.disabled = false;
+        }
+      };
+      run.addEventListener('click', check);
+      repoInput.addEventListener('change', check);
+      if (repoInput.value) check();
+    }
+
+    // the address (see the top of this page): pressing Submit without it
+    // saves the form here and goes to Hack Club Auth for it; coming back,
+    // what was saved is filled back in, so it's one more press of Submit
+    if (form) setUpAddress(form);
 
     // the countdown: hours:minutes:seconds until it closes
     const time = document.querySelector<HTMLElement>('.mission-time[data-until]');

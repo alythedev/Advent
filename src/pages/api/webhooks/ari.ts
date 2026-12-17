@@ -24,6 +24,19 @@ const decisions: Partial<Record<AriWebhookEvent['event'], Status>> = {
   'review.requeued': 'in_review',
 };
 
+/** Whether Ari rejected it by itself, with no person deciding: say, a repo it
+ *  couldn't clone because it's private. Those are things the participant can
+ *  fix, so on Advent they're "changes" (they can send it again, even after
+ *  the mission's day) and not a final "rejected". Ari's own reviewer shows up
+ *  as system@ari, or as no reviewer at all. */
+function automatic(review: { reviewer: { email: string } | null; audit_note?: string }): boolean {
+  return (
+    !review.reviewer ||
+    review.reviewer.email.toLowerCase().endsWith('@ari') ||
+    /^auto-rejected/i.test(review.audit_note ?? '')
+  );
+}
+
 const handler = ARI_WEBHOOK_SECRET
   ? Ari.webhooks.createHandler({
       secret: ARI_WEBHOOK_SECRET,
@@ -44,7 +57,11 @@ const handler = ARI_WEBHOOK_SECRET
             return;
           }
 
-          const status = decisions[event.event];
+          let status = decisions[event.event];
+          if (event.event === 'review.rejected' && automatic(event.review)) {
+            console.info(`[ari] ${event.external_id} was rejected automatically: saved as changes so they can fix it`);
+            status = 'changes';
+          }
           if (status) {
             const note = 'review' in event ? event.review.note_to_maker || null : null;
             const updated = await tx

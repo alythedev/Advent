@@ -16,8 +16,9 @@ export const STATUS_LABEL: Record<Status, string> = {
 
 /** Where a submission is with Ari. */
 export function ariState(s: Pick<Submission, 'ariId' | 'ariError'>): 'sent' | 'failed' | 'unsent' {
-  if (s.ariId) return 'sent';
-  return s.ariError ? 'failed' : 'unsent';
+  // an error after an ariId: Ari has it, but refused the last send (an update)
+  if (s.ariError) return 'failed';
+  return s.ariId ? 'sent' : 'unsent';
 }
 
 // ---------- the submissions list's filters ----------

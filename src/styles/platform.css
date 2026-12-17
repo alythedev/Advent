@@ -74,8 +74,8 @@ body.platform {
   --u: calc(var(--base) * 1.1);   /* sidebars 10% bigger: change 1.1 to resize them */
 }   /* both side columns end at the same line at the bottom */
 
-/* the Advent logo in the top-left corner of the page (calendar only),
-   hanging down over the blue strip along the top like part of it */
+/* the Advent logo in the top-left corner of the page (calendar and Gift
+   shop), hanging down over the blue strip along the top like part of it */
 .dash-logo {
   position: absolute;
   top: calc(10 * var(--u));     /* distance from the top of the page */
@@ -92,15 +92,29 @@ body.platform {
 /* ----- Calendar ----- */
 .dash-center {
   position: relative;
-  padding: 0 calc(60 * var(--u));
+  padding: 0 calc(30 * var(--u));   /* room either side of the calendar (was 60) */
+  /* The countdown and calendar together sit in the middle of the space
+     under the blue strip. The countdown hangs 45 above this box (12 gap +
+     33 text), and the page has 36 of padding at the top and 30 at the
+     bottom, so this box is centred and pushed down 39 (= 45 - 36 + 30):
+     that leaves the same space above the countdown as below the calendar. */
+  align-self: center;
+  margin-top: calc(39 * var(--u));
 }
 
 
+/* The calendar is as big as fits, whichever runs out first:
+   - 900 at most (on big screens),
+   - the middle column's width (100%),
+   - the height left on the screen (laptops): from under the blue strip
+     (--edge-height + 30px), less the page's padding (36 + 30) and the
+     39 above (see .dash-center).
+   0.706875 = the calendar picture's height / width. */
 .dash-center .calendar {
-  max-width: calc(820 * var(--u));   /* calendar size (was 835) */
-  /* its bottom stays where it was at the old size (835): the space it lost
-     goes on top. 0.706875 = the calendar picture's height / width. */
-  margin-top: calc(calc(15 * var(--u)) + (min(calc(835 * var(--u)), 100%) - min(calc(820 * var(--u)), 100%)) * 0.706875);
+  max-width: min(
+    calc(900 * var(--u)),
+    calc((100vh - var(--edge-height) - 30px - calc(105 * var(--u))) / 0.706875)
+  );
 }
 
 /* "Day 1 ends in 14:39:40!" just above the calendar */
@@ -215,6 +229,40 @@ body.platform {
   font-weight: 700;
   color: #4b3f30;
   white-space: nowrap;
+}
+
+/* the mission's picture (if it has one): a small square tile above
+   "Day 1", like a photo pinned up: a cream frame (the "View mission"
+   button's colour) with rounded corners, a soft shadow and a slight tilt.
+   The picture fills the square (its edges are trimmed if it isn't square).
+   56 on roomy doors; on small ones it shrinks to fit (at most 32% of the
+   door's height, so day 5's short door still has room round it).
+   ".door" beats style.css's ".door img", which places the door art. */
+.door .door-prize-image {
+  position: static;
+  flex: none;
+  box-sizing: border-box;
+  height: calc(56 * var(--u));
+  max-height: 32%;
+  width: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: #ffefd9;                               /* shows while it loads */
+  border: calc(3 * var(--u)) solid #ffefd9;
+  border-radius: calc(10 * var(--u));
+  box-shadow:
+    0 0 0 calc(1 * var(--u)) rgba(75, 63, 48, 0.35),   /* a thin dark edge round the frame */
+    0 calc(3 * var(--u)) calc(8 * var(--u)) rgba(0, 0, 0, 0.35);
+  rotate: -4deg;
+  transition: rotate 0.25s ease, scale 0.25s ease;
+}
+/* hovering an open door: the tile straightens up and grows a little */
+.door-today.opened .door-prize:hover .door-prize-image {
+  rotate: 0deg;
+  scale: 1.08;
+}
+@media (prefers-reduced-motion: reduce) {
+  .door .door-prize-image { transition: none; }
 }
 
 /* ----- Past days' doors (class "door-past") -----
@@ -686,26 +734,52 @@ body.platform {
   pointer-events: none;
 }
 
-.profile-logout {
+/* "Settings" and "Log out" along the bottom right of the card */
+.profile-actions {
   position: absolute;
-  right: calc(12 * var(--u));
+  right: calc(10 * var(--u));
   bottom: calc(8 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));   /* the two together just fit between the photo and the edge */
+}
+.profile-actions form { display: contents; }
+
+.profile-action {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(3 * var(--u));
   font-family: 'Tropikal', 'Tarif', Georgia, serif;
-  font-size: calc(16 * var(--u));
+  font-size: calc(14 * var(--u));
   font-weight: 700;
+  line-height: 1;
   color: #c83f34;
   text-decoration: none;
 }
+.profile-action:hover { text-decoration: underline; }
 
-/* it's a button (signing out is a form, so other sites can't do it for you),
-   made to look like the link it was */
+/* the icon before each: the gear and the door */
+.profile-action svg {
+  width: calc(13 * var(--u));
+  height: calc(13 * var(--u));
+  flex: none;
+  transition: rotate 0.4s, translate 0.2s;
+}
+.profile-settings:hover svg { rotate: 60deg; }                 /* the gear turns */
+.profile-logout .logout-arrow { transition: translate 0.2s; }
+.profile-logout:hover .logout-arrow { translate: 2px 0; }      /* the arrow steps out */
+@media (prefers-reduced-motion: reduce) {
+  .profile-action svg, .profile-logout .logout-arrow { transition: none; }
+}
+
+/* "Log out" is a button (signing out is a form, so other sites can't do it
+   for you), made to look like a link */
 button.profile-logout {
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
 }
-.profile-logout:hover { text-decoration: underline; }
 
 /* =====================================================
    Page transition (the code is at the bottom of Platform.astro)
@@ -781,9 +855,9 @@ body:has(.page-cover.lifting) .dash-logo {
   to   { translate: 0 calc(30px - 100vh); }
 }
 
-/* the prizes page has no blue strip either (and no logo to wait for): it
-   comes down from above the screen and goes all the way back up */
-body.platform.platform-prizes .torn.page-cover.dropping { animation-name: cover-drop-from-above; animation-delay: 0s; }
+/* the prizes page has no blue strip either: it comes down from above the
+   screen (after the logo has gone up) and goes all the way back up */
+body.platform.platform-prizes .torn.page-cover.dropping { animation-name: cover-drop-from-above; }
 body.platform.platform-prizes .torn.page-cover.lifting { animation-name: cover-lift; }
 
 @keyframes cover-lift {
@@ -848,7 +922,7 @@ body.platform-mission {
   padding: calc(32 * var(--u)) 0 calc(60 * var(--u));   /* 32 = the same as the navigation's gap from the top once it's pinned, so it never moves */
 }
 
-.platform-mission .dash-center { padding: 0; }
+.platform-mission .dash-center { padding: 0; align-self: auto; margin-top: 0; }   /* the guide starts at the top */
 
 .platform-mission .dash-left {
   --u: var(--base);
@@ -1554,6 +1628,9 @@ body.platform-prizes .events { visibility: hidden; }
      script in prizes.astro). */
   .platform-prizes .dash-left,
   .platform-prizes .dash-right { position: relative; z-index: 1; }
+  /* the logo: in the screen's top-left corner, as on the calendar (not
+     the left column's, which is positioned here) */
+  .platform-prizes .dash-logo { position: fixed; }
   .prize-page {
     position: fixed;
     inset: 0;
@@ -1765,15 +1842,20 @@ body.platform-prizes .events { visibility: hidden; }
     width: min(60vw, 230px);
     margin-top: calc(40px - var(--edge-height));   /* up over the blue strip (20 = room above it) */
   }
-  body.platform:not(.platform-mission) .dash-center { order: -1; padding: 0; }
+  body.platform:not(.platform-mission) .dash-center { order: -1; padding: 0; margin-top: 0; }
   body.platform:not(.platform-mission) .dash-center .calendar {
     margin-top: 44px;
     --u: calc(min(92vw, 740px) / 820);   /* the door text and stripes shrink with the calendar */
+    max-width: calc(820 * var(--u));     /* the page scrolls here, so not the screen's height */
   }
   body.platform:not(.platform-mission) .calendar-countdown { font-size: 22px; bottom: calc(100% + 10px); }
   /* prizes page: the prizes up top, under the menu; just the menu, music
      player and you (the player and you are in the round corner button) */
   body.platform-prizes .dash-center { order: -1; }
+  /* no blue strip to hang over here (it's there, invisible): the logo goes
+     20px from the top, back up past the page's padding (the strip's teeth
+     + 14) and the rest of the strip (30) */
+  body.platform.platform-prizes .dash-logo { margin-top: calc(20px - 14px - 30px - var(--edge-height)); }
   body.platform-prizes .prize-spacer,
   body.platform-prizes .progress-card,
   body.platform-prizes .events { display: none; }
@@ -1798,8 +1880,10 @@ body.platform-prizes .events { visibility: hidden; }
   body.platform:not(.platform-mission) .progress-count { font-size: 32px; }
   body.platform:not(.platform-mission) .progress-label { margin: 0; font-size: 19px; }
   body.platform:not(.platform-mission) .player-controls button { min-width: 44px; min-height: 44px; }
-  body.platform:not(.platform-mission) .profile-name { top: 21px; }
-  body.platform:not(.platform-mission) .profile-logout { min-height: 44px; bottom: 14px; }
+  /* bigger tap targets for Settings and Log out, filling the space under
+     the name band (it ends 41 from the top of the 79-high card) */
+  body.platform:not(.platform-mission) .profile-actions { bottom: 2px; }
+  body.platform:not(.platform-mission) .profile-action { min-height: 36px; }
 
   /* you and the music player: folded into the round button in the corner,
      like on mission pages. Clicking it opens them above it. Hidden with
@@ -1864,6 +1948,59 @@ body.platform-prizes .events { visibility: hidden; }
   border-radius: 4px;
   font-weight: 700;
 }
+
+/* hardware missions: the pre-ship checks on the repo, under its link */
+.ship-checks {
+  margin: calc(-8 * var(--u)) 0 calc(22 * var(--u));
+  padding: calc(14 * var(--u)) calc(16 * var(--u));
+  background: #fff3ef;
+  border: calc(2 * var(--u)) dashed #dea7a1;
+  border-radius: 6px;
+}
+.ship-checks-head { display: flex; align-items: center; justify-content: space-between; gap: calc(12 * var(--u)); }
+.ship-checks h2 {
+  margin: 0;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(20 * var(--u));
+}
+.ship-checks-run {
+  padding: calc(6 * var(--u)) calc(14 * var(--u));
+  font: inherit;
+  font-weight: 700;
+  color: #fff8f6;
+  background: #c83f34;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.ship-checks-run:disabled { opacity: 0.6; cursor: progress; }
+.ship-checks-status { margin: calc(8 * var(--u)) 0 0; color: #9c7656; }
+.ship-checks-list { display: grid; gap: calc(8 * var(--u)); margin: calc(10 * var(--u)) 0 0; padding: 0; list-style: none; }
+.ship-checks-list:empty { display: none; }
+.ship-check { display: flex; gap: calc(10 * var(--u)); align-items: flex-start; }
+.ship-check strong { font-weight: 700; }
+.ship-check p { margin: calc(2 * var(--u)) 0 0; color: #9c7656; }
+.ship-check-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(22 * var(--u));
+  height: calc(22 * var(--u));
+  border-radius: 50%;
+}
+.ship-check-icon svg {
+  width: 72%;
+  height: 72%;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ship-check.pass .ship-check-icon { background: #4f8a4b; }
+.ship-check.pass strong { color: #4f8a4b; }
+.ship-check.warn .ship-check-icon { background: #d98c2b; }
+.ship-check.fail .ship-check-icon { background: #c83f34; }
 
 /* each question: its name, then the box */
 .submit-field {

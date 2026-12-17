@@ -27,7 +27,8 @@ const doors = missions.map((m) => {
   // shipped to it (you can only ship on its own day): open and green, even
   // if that day isn't over yet
   const door = sent.has(m.day) ? 'past' : state === 'open' ? 'today' : state === 'closed' ? 'past' : 'closed';
-  return { day: m.day, door, sent: sent.has(m.day) };
+  // its picture (set at /admin/missions): a small icon above "Day N" when it's open
+  return { day: m.day, door, sent: sent.has(m.day), image: m.imageUrl };
 });
 
 // the countdown above the calendar: to the end of today's mission, or, if
@@ -60,12 +61,14 @@ const countdown = current
          doors get "door-today opened door-past": the same door, already open,
          with moving stripes over it (sending projects is closed): green if
          you shipped that day ("door-shipped"), red if you missed it. Inside,
-         the link to that day's mission. -->
-    {doors.map(({ day, door, sent }) =>
+         the link to that day's mission, with the mission's picture above it if it
+         has one. -->
+    {doors.map(({ day, door, sent, image }) =>
       door === 'today' ? (
         <div class={`door door-${day} door-today`} role="button" tabindex="0" aria-label={`Open day ${day}`} data-day={day}>
           <img src={`/assets/calendar/door_${day}.webp`} alt={`Day ${day}`}>
           <a class="door-prize" href={`/app/mission/${day}/`} tabindex="-1" data-cover>
+            {image && <img class="door-prize-image" src={image} alt="" loading="lazy" decoding="async">}
             <span class="door-prize-day">Day {day}</span>
             <span class="door-prize-button">View mission</span>
           </a>
@@ -74,6 +77,7 @@ const countdown = current
         <div class={`door door-${day} door-today opened door-past${sent ? ' door-shipped' : ''}`}>
           <img src={`/assets/calendar/door_${day}.webp`} alt="">
           <a class="door-prize" href={`/app/mission/${day}/`} data-cover>
+            {image && <img class="door-prize-image" src={image} alt="" loading="lazy" decoding="async">}
             <span class="door-prize-day">Day {day}</span>
             <span class="door-prize-button">View mission</span>
           </a>

@@ -1,10 +1,11 @@
 ---
-// Choosing which DMs the Slack bot sends you, at advent.hackclub.com/app/settings
+// Choosing which DMs the Slack bot (and emails Advent) sends you, at advent.hackclub.com/app/settings
 // (linked from the grey line under each of those DMs). The choices are
 // MESSAGE_CHOICES in src/lib/slackMessages.ts; only ones organisers have
 // turned on (at /admin/slack/automatic) are shown.
 import Platform from '../../layouts/Platform.astro';
-import { autoSettings, MESSAGE_CHOICES, saveMuted } from '../../lib/slackMessages';
+import { autoSettings, MESSAGE_CHOICES, saveMuted, type AutoKind } from '../../lib/slackMessages';
+import { afternoonEmailOn, emailConfigured } from '../../lib/email';
 
 export const prerender = false;
 
@@ -25,7 +26,10 @@ if (Astro.request.method === 'POST') {
 const saved = Astro.url.searchParams.has('saved');
 
 const autos = await autoSettings();
-const choices = MESSAGE_CHOICES.filter((c) => c.kinds.some((k) => autos[k].on));
+const emailOn = emailConfigured() && (await afternoonEmailOn());
+const choices = MESSAGE_CHOICES.filter((c) =>
+  c.id === 'afternoon_email' ? emailOn : (c.kinds as readonly AutoKind[]).some((k) => autos[k].on),
+);
 const groups = [...new Set(choices.map((c) => c.group))];
 ---
 <Platform title="Settings" mission>
@@ -38,7 +42,7 @@ const groups = [...new Set(choices.map((c) => c.group))];
     <div class="guide-paper">
       <article class="guide-card submit-card">
         <h1>Settings</h1>
-        <p class="submit-intro">Choose which messages the Advent bot sends you on Slack.</p>
+        <p class="submit-intro">Choose which messages Advent sends you, on Slack and by email.</p>
 
         {saved && <p class="settings-saved" role="status">Saved!</p>}
 

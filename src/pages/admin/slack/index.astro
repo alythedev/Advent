@@ -120,8 +120,8 @@ const addTo = (id: string) => {
         <fieldset class="choices">
           <legend>Who gets it</legend>
           <label class="inline"><input type="radio" name="type" value="people" checked={type === 'people'}> Particular people (DMs)</label>
-          <label class="inline"><input type="radio" name="type" value="submitted" checked={type === 'submitted'}> Everyone who sent a mission</label>
-          <label class="inline"><input type="radio" name="type" value="not_submitted" checked={type === 'not_submitted'}> Everyone who hasn't sent a mission</label>
+          <label class="inline"><input type="radio" name="type" value="submitted" checked={type === 'submitted'}> Everyone who submitted a mission</label>
+          <label class="inline"><input type="radio" name="type" value="not_submitted" checked={type === 'not_submitted'}> Everyone who hasn't submitted a mission</label>
           <label class="inline"><input type="radio" name="type" value="everyone" checked={type === 'everyone'}> Everyone who has signed in</label>
           <label class="inline"><input type="radio" name="type" value="channel" checked={type === 'channel'}> A post in #advent</label>
         </fieldset>
@@ -142,7 +142,7 @@ const addTo = (id: string) => {
             </select>
           </label>
           <label class="inline" data-for="not_submitted" style="align-self:end">
-            <input type="checkbox" name="activeOnly" checked={activeOnly}> Only people who sent another mission
+            <input type="checkbox" name="activeOnly" checked={activeOnly}> Only people who submitted another mission
           </label>
         </div>
 

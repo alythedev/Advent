@@ -1,0 +1,1 @@
+ALTER TABLE "missions" ADD COLUMN "hardware" boolean DEFAULT false NOT NULL;

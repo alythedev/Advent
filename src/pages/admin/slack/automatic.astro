@@ -9,6 +9,10 @@ import { allMissions } from '../../../lib/missions';
 import { slackConfigured } from '../../../lib/slack';
 import { AUTO, AUTO_KINDS, autoSettings, footerFor, sampleText, saveAuto, type AutoKind } from '../../../lib/slackMessages';
 import { kickQueue } from '../../../lib/slackQueue';
+import { LOOPS_NUDGE_EVENT as nudgeEvent } from 'astro:env/server';
+import {
+  NUDGE_PROPERTIES, afternoonEmailOn, emailConfigured, emailCounts, recentEmailErrors, retryFailedEmails, sendAfternoonTest, setAfternoonEmailOn,
+} from '../../../lib/email';
 
 export const prerender = false;
 
@@ -16,6 +20,8 @@ const me = Astro.locals.user!;
 const missions = await allMissions();
 const sampleMission = missions.find((m) => m.published) ?? missions[0];
 
+// the 3pm email's numbers cover the last day
+const since = new Date(Date.now() - 24 * 3600_000);
 let notice: string | null = null;
 let error: string | null = null;
 if (Astro.request.method === 'POST') {
@@ -23,7 +29,19 @@ if (Astro.request.method === 'POST') {
   const kind = String(form.get('kind') ?? '') as AutoKind;
   const action = String(form.get('action') ?? 'save');
   const template = String(form.get('template') ?? '');
-  if (!AUTO_KINDS.includes(kind)) error = "That isn't one of the automatic messages.";
+  if (form.get('email') === 'afternoon') {
+    if (action === 'test') {
+      const sent = await sendAfternoonTest(me, sampleMission);
+      if (sent.ok) notice = `Sent Loops the event for you (${sent.to}): the workflow emails you if it's running.`;
+      else error = `Couldn't send the test: ${sent.error}`;
+    } else if (action === 'retry') {
+      await retryFailedEmails(since);
+      notice = 'Sending the failed emails again.';
+    } else {
+      await setAfternoonEmailOn(form.get('on') === 'on');
+      return Astro.redirect('/admin/slack/automatic/?saved=email#email-afternoon', 303);
+    }
+  } else if (!AUTO_KINDS.includes(kind)) error = "That isn't one of the automatic messages.";
   else if (action === 'test') {
     if (!me.slackId) error = 'Your account has no Slack ID to send a test to.';
     else {
@@ -47,6 +65,10 @@ if (Astro.request.method === 'POST') {
 }
 const saved = Astro.url.searchParams.get('saved') as AutoKind | null;
 if (saved && AUTO_KINDS.includes(saved)) notice = `Saved "${AUTO[saved].label}".`;
+if ((saved as string) === 'email') notice = 'Saved "3pm email".';
+const emailOn = await afternoonEmailOn();
+const counts = await emailCounts(since);
+const failures = counts.failed ? await recentEmailErrors(since) : [];
 
 const autos = await autoSettings();
 const groups: { title: string; kinds: AutoKind[] }[] = [
@@ -91,4 +113,37 @@ const groups: { title: string; kinds: AutoKind[] }[] = [
       </div>
     </Fragment>
   ))}
+
+  <h2>Email</h2>
+  <div class="grid halves">
+    <form class="card auto" method="post" id="email-afternoon">
+      <input type="hidden" name="email" value="afternoon">
+      <div class="top">
+        <h2>3pm email</h2>
+        <label class="inline"><input type="checkbox" name="on" checked={emailOn}> On</label>
+      </div>
+      <p class="muted" style="margin:0">
+        Emails people who submitted an earlier mission but not today's, at 3pm their time (like the 3pm reminder, and not in a
+        mission's last 3 hours). Once a day at most; people can turn it off at /app/settings.
+      </p>
+      {!emailConfigured() && <p class="notice warn" style="margin:0">Loops isn't set up (LOOPS_API_KEY), so no email goes.</p>}
+      <p class="muted" style="margin:0">
+        Advent sends Loops the <code>{nudgeEvent}</code> event; the workflow it triggers in Loops sends the email, so the words are there.
+        Event properties: {NUDGE_PROPERTIES.map((v) => <code>{`{event.${v}}`}</code>)}. Keep it plain (no images or buttons, one link) so it lands in the inbox.
+      </p>
+      <p class="muted" style="margin:0">
+        Last 24 hours: <strong>{counts.sent}</strong> sent{counts.queued + counts.sending > 0 && <>, {counts.queued + counts.sending} waiting</>}{counts.failed > 0 && <>, <strong>{counts.failed} failed</strong></>}
+      </p>
+      {failures.length > 0 && (
+        <ul class="muted" style="margin:0">
+          {failures.map((f) => <li>{f.to}: {f.error}</li>)}
+        </ul>
+      )}
+      <div class="button-row">
+        <button type="submit" name="action" value="save">Save</button>
+        <button type="submit" name="action" value="test" class="ghost">Send me a test</button>
+        {counts.failed > 0 && <button type="submit" name="action" value="retry" class="ghost">Send the failed ones again</button>}
+      </div>
+    </form>
+  </div>
 </Admin>

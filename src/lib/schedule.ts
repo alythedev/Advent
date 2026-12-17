@@ -74,6 +74,20 @@ export function missionWindow(isoDate: string): MissionWindow {
 
 export type WindowState = 'upcoming' | 'open' | 'closed';
 
+/** Sending a project still works this long after a mission closes, for
+ *  anyone who was mid-way through the form at midnight. Nothing on the site
+ *  mentions it: countdowns, the "closed" banner and the Submit buttons all
+ *  go by midnight. */
+export const SUBMIT_GRACE_MS = 30 * 60_000;
+
+/** When sending stops (midnight plus the grace). */
+export const submitsUntil = (w: MissionWindow) => new Date(w.end.getTime() + SUBMIT_GRACE_MS);
+
+/** Whether a project can be sent now: open, or in the quiet grace after. */
+export function acceptingSubmissions(w: MissionWindow, now = new Date()): boolean {
+  return now >= w.start && now < submitsUntil(w);
+}
+
 export function windowState(w: MissionWindow, now = new Date()): WindowState {
   if (now < w.start) return 'upcoming';
   if (now >= w.end) return 'closed';
