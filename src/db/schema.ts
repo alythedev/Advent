@@ -5,6 +5,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -280,6 +281,37 @@ export const slackMessages = pgTable(
 );
 
 export type SlackMessage = typeof slackMessages.$inferSelect;
+
+export const emailStatus = pgEnum('email_status', ['queued', 'sending', 'sent', 'failed']);
+
+/**
+ * Every email sent through Loops, as a queue like slack_messages: each row
+ * is an event sent to Loops, whose workflow sends the email (designed in
+ * Loops). src/lib/email.ts makes the rows and sends them a few a second.
+ */
+export const emails = pgTable(
+  'emails',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** why it was sent: afternoon (the 3pm reminder) */
+    kind: text('kind').notNull(),
+    to: text('to').notNull(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    /** the Loops event sent (advent.nudge), whose workflow sends the email */
+    event: text('event').notNull(),
+    /** the event's properties (day, title, hours, missionUrl) */
+    data: jsonb('data').$type<Record<string, string>>().notNull(),
+    /** one email per key (day 3's 3pm email to someone); also sent to
+     *  Loops as the Idempotency-Key, so a retry is never a second email */
+    dedupeKey: text('dedupe_key').unique(),
+    status: emailStatus('status').notNull().default('queued'),
+    error: text('error'),
+    attempts: integer('attempts').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+  },
+  (t) => [index('emails_status').on(t.status, t.createdAt)],
+);
 
 /**
  * The gift shop's prizes (Tier II onwards: Tier I's stickers are fixed in

@@ -59,6 +59,12 @@ export default defineConfig({
       ARI_SIGNING_SECRET: envField.string({ ...secret, optional: true }),
       ARI_WEBHOOK_SECRET: envField.string({ ...secret, optional: true }),
 
+      // Loops (app.loops.so), for email: an API key (Settings > API).
+      // The 3pm reminder sends the event below, and a workflow in Loops
+      // triggered by it sends the email. Unset, no email goes.
+      LOOPS_API_KEY: envField.string({ ...secret, optional: true }),
+      LOOPS_NUDGE_EVENT: envField.string({ ...secret, default: 'advent.nudge' }),
+
       // Airtable, where staff look at program data: every user is uploaded
       // to a Sync API table every 5 minutes (src/lib/airtable.ts). The key is
       // a personal access token with data.records:write and
