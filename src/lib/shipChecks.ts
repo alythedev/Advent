@@ -5,21 +5,19 @@
 // a failure can't be skipped. Warnings don't block.
 //
 // They only ask what any PCB project has, not what one guide makes: PCB
-// source files from any EDA tool, a bill of materials (bom.csv), a README. They read
-// the repo's file list (one GitHub API call: without a token GitHub allows
-// 60 an hour for the whole server, so results are kept for a few minutes)
-// and its README (raw.githubusercontent.com, which isn't counted). If GitHub
-// doesn't answer, it lets the repo through rather than blocking someone.
+// source files from any EDA tool, a bill of materials (bom.csv), a README.
+// They read the repo with git (src/lib/gitRead.ts), which GitHub doesn't
+// limit like its API. Where there's no git (local dev), they use the API
+// instead: one call for the file list (60 an hour for the whole server
+// without a token) and raw.githubusercontent.com for the README.
 import { GITHUB_TOKEN } from 'astro:env/server';
+import { gitAvailable, gitRepoFiles } from './gitRead';
 
 export type CheckStatus = 'pass' | 'warn' | 'fail';
 export type ShipCheck = { key: string; label: string; status: CheckStatus; detail?: string };
 
-/** What stops a submission: a failing check, or, once a GitHub token is set
- *  (so being rate limited can't be the reason), GitHub not answering. Without
- *  a token a repo GitHub won't show is let through, and reviewers check it. */
-export const blocking = (checks: ShipCheck[]) =>
-  checks.find((c) => c.status === 'fail' || (c.key === UNREACHABLE && GITHUB_TOKEN)) ?? null;
+/** What stops a submission: a failing check. */
+export const blocking = (checks: ShipCheck[]) => checks.find((c) => c.status === 'fail') ?? null;
 
 const UNREACHABLE = 'github_unreachable';
 
@@ -39,7 +37,8 @@ const EMPTY_SCHEMATIC = 1000;
 const EMPTY_BOARD = 4000;
 
 type Tree = { path: string; type: string; sha: string; size?: number }[];
-type RepoFiles = { ok: true; tree: Tree } | { ok: false; status: number };
+// readme: its text when git read it (undefined: fetch it)
+type RepoFiles = { ok: true; tree: Tree; readme?: string | null } | { ok: false; status: number };
 
 // short, so someone who fixes their repo and checks again sees it soon
 const CACHE_FOR = 30_000;
@@ -63,6 +62,15 @@ async function repoFiles(owner: string, repo: string): Promise<RepoFiles> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_FOR) return hit.files;
   let files: RepoFiles;
+  // git first: it doesn't count against GitHub's API limit (src/lib/gitRead.ts)
+  if (await gitAvailable()) {
+    files = await gitRepoFiles(owner, repo, README).catch((error) => {
+      console.error(`[ship checks] git failed for ${key}: ${error}`);
+      return { ok: false as const, status: 0 as const };
+    });
+    if (!files.ok && files.status === 0) return files; // not kept: try again next time
+    return keep(key, files);
+  }
   try {
     const res = await github(`repos/${owner}/${repo}/git/trees/HEAD?recursive=1`);
     if (res.ok) {
@@ -78,6 +86,10 @@ async function repoFiles(owner: string, repo: string): Promise<RepoFiles> {
   } catch {
     return { ok: false, status: 0 };
   }
+  return keep(key, files);
+}
+
+function keep(key: string, files: RepoFiles): RepoFiles {
   // kept in order of being asked, so the oldest goes first when it's full
   cache.delete(key);
   if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
@@ -112,7 +124,18 @@ export async function hardwareChecks(owner: string, repo: string): Promise<ShipC
   const files = await repoFiles(owner, repo);
   if (!files.ok) {
     if (files.status === 0) {
-      return [{ key: UNREACHABLE, label: 'Repository is public', status: 'warn', detail: "GitHub didn't answer, so we couldn't check your repo. Try again in a minute." }];
+      // with git (or a token), GitHub not answering isn't our rate limit, so
+      // it blocks like any failure; with neither, it's let through and
+      // reviewers check the repo
+      const strict = Boolean(GITHUB_TOKEN) || (await gitAvailable());
+      return [
+        {
+          key: UNREACHABLE,
+          label: 'Repository is public',
+          status: strict ? 'fail' : 'warn',
+          detail: "GitHub didn't answer, so we couldn't check your repo. Try again in a minute.",
+        },
+      ];
     }
     return [
       check(
@@ -128,7 +151,12 @@ export async function hardwareChecks(owner: string, repo: string): Promise<ShipC
   const paths = blobs.map((f) => f.path);
   const readmeFile = blobs.find((f) => !f.path.includes('/') && README.test(f.path));
   // a README too big to be one isn't read (it's only looked at for pictures)
-  const text = readmeFile && (readmeFile.size ?? 0) <= 1_000_000 ? await readme(owner, repo, readmeFile.path) : '';
+  const text =
+    files.readme !== undefined
+      ? (files.readme ?? '')
+      : readmeFile && (readmeFile.size ?? 0) <= 1_000_000
+        ? await readme(owner, repo, readmeFile.path)
+        : '';
 
   // KiCad files that are still the empty template, or as small as it
   const kicad = blobs.filter((f) => /\.kicad_(?:sch|pcb)$/i.test(f.path));
