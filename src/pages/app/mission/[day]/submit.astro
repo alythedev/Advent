@@ -30,7 +30,17 @@ if (!Astro.locals.isAdmin && !submission && (!mission.published || state === 'up
 
 let error: string | null = null;
 let posted: FormData | null = null;   // what was just sent, if it was
+// sending a project needs their address (Hack Club Auth's address scope),
+// like Fallen, so prizes can be shipped. It's asked for when they press
+// Submit, not before: the page saves what they've filled in, sends them to
+// Hack Club Auth (signing in again asks for it), and fills it back in when
+// they're returned here (the script below). This is where it sends them
+const addressUrl = addressShared(user)
+  ? null
+  : `/auth/login?${new URLSearchParams({ address: '1', return_to: `/app/mission/${day}/submit` })}`;
 if (Astro.request.method === 'POST') {
+  // without the page's script (it goes there before sending): straight there
+  if (addressUrl && !canSubmit(user, mission, submission)) return Astro.redirect(addressUrl, 303);
   posted = await Astro.request.formData();
   const result = await submitMission(user, mission, submission, posted);
   // after sending, load the page again so refreshing doesn't send it twice
@@ -40,12 +50,6 @@ if (Astro.request.method === 'POST') {
 
 // why you can't send it (closed, already sent...), or null if you can
 const blocked = canSubmit(user, mission, submission);
-// like Fallen: sending a project needs their address (Hack Club Auth's
-// address scope), so prizes can be shipped. Signing in again asks for it,
-// then Hack Club Auth sends them back here.
-if (!blocked && !addressShared(user)) {
-  return Astro.redirect(`/auth/login?${new URLSearchParams({ address: '1', return_to: `/app/mission/${day}/submit` })}`);
-}
 // what this mission's form asks for (CAD missions are ticked at /admin)
 const asks = formFor(mission);
 let projects: ProjectOption[] = [];
@@ -191,7 +195,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
         {blocked ? (
           !submission && <p class="submit-note">{blocked}</p>
         ) : (
-          <form class="submit-form" method="post">
+          <form class="submit-form" method="post" data-day={day} data-address-url={addressUrl ?? undefined}>
             {error && <p class="submit-error" role="alert">{error}</p>}
 
             {/* the links: CAD missions ask for a Printables link instead */}
@@ -552,6 +556,70 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
   // (astro:page-load = every time this page is shown)
   let ticker: ReturnType<typeof setInterval> | undefined;
 
+  // what's been filled in, kept while someone shares their address
+  const draftKey = (form: HTMLFormElement) => `advent-submit-${form.dataset.day}`;
+  const DRAFT_FOR = 60 * 60_000;
+  type Draft = { at: number; values: Record<string, string>; checked: string[] };
+
+  function setUpAddress(form: HTMLFormElement) {
+    const key = draftKey(form);
+    const fields = () =>
+      [...form.elements].filter(
+        (el): el is HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement =>
+          (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) &&
+          !!el.name &&
+          !(el instanceof HTMLInputElement && el.type === 'file'),
+      );
+
+    // back from Hack Club Auth: fill in what was saved, once
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null') as Draft | null;
+      sessionStorage.removeItem(key);
+      if (saved && Date.now() - saved.at < DRAFT_FOR) {
+        const checked = new Set(saved.checked);
+        for (const el of fields()) {
+          if (el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio')) {
+            el.checked = checked.has(`${el.name}=${el.value}`);
+          } else if (el.name in saved.values) {
+            el.value = saved.values[el.name];
+          } else continue;
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        // the screenshot was already uploaded: show it again
+        const shot = form.querySelector<HTMLInputElement>('[name="screenshotUrl"]');
+        const drop = form.querySelector<HTMLElement>('.submit-drop');
+        if (shot?.value && drop) {
+          drop.classList.add('has-image');
+          const img = drop.querySelector('img');
+          if (img) img.src = shot.value;
+          drop.querySelector<HTMLInputElement>('[data-screenshot]')?.removeAttribute('required');
+        }
+        form.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+      }
+    } catch {
+      // nothing saved, or the browser won't keep it: they fill it in again
+    }
+
+    const addressUrl = form.dataset.addressUrl;
+    if (!addressUrl) return;
+    form.addEventListener('submit', (event) => {
+      if (event.defaultPrevented) return; // another check stopped it
+      event.preventDefault();
+      const draft: Draft = { at: Date.now(), values: {}, checked: [] };
+      for (const el of fields()) {
+        if (el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio')) {
+          if (el.checked) draft.checked.push(`${el.name}=${el.value}`);
+        } else draft.values[el.name] = el.value;
+      }
+      try {
+        sessionStorage.setItem(key, JSON.stringify(draft));
+      } catch {
+        // can't keep it: they'll fill it in again after sharing their address
+      }
+      location.href = addressUrl;
+    });
+  }
+
   document.addEventListener('astro:page-load', () => {
     clearInterval(ticker);
 
@@ -681,6 +749,11 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
       repoInput.addEventListener('change', check);
       if (repoInput.value) check();
     }
+
+    // the address (see the top of this page): pressing Submit without it
+    // saves the form here and goes to Hack Club Auth for it; coming back,
+    // what was saved is filled back in, so it's one more press of Submit
+    if (form) setUpAddress(form);
 
     // the countdown: hours:minutes:seconds until it closes
     const time = document.querySelector<HTMLElement>('.mission-time[data-until]');
