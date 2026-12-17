@@ -78,7 +78,8 @@ export async function sendToAri(
     const result = await ari().ships.create({
       external_id: s.id,
       title: `Advent day ${s.day}: ${m.title}`.slice(0, 200),
-      description: s.description,
+      // their twist goes under the description, so reviewers see it in Ari
+      description: s.twist ? `${s.description}\n\nWhat I made my own: ${s.twist}` : s.description,
       maker: {
         email: u.email,
         name: u.name ?? u.email,
@@ -107,6 +108,7 @@ export async function sendToAri(
         mission_title: m.title,
         cad_mission: m.cad,
         hardware_mission: m.hardware,   // its time is Lapse recordings only
+        twist: s.twist,                 // "What did you make your own?" (missions that ask)
         github_username: u.githubUsername,
         source_url: s.sourceUrls[0] ?? null,   // the first Onshape document (kept for older readers)
         source_urls: s.sourceUrls,             // every Onshape document
