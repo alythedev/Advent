@@ -164,6 +164,17 @@ export async function secondsBetween(
   end: Date,
 ): Promise<number> {
   if (!projects.length) return 0;
+  // Hackatime's project filters are comma-separated, so a name with a comma
+  // in it ("Trust Me, it Flaps") would be split and match nothing: add up
+  // each project's own time instead, as the picker shows it
+  if (projects.some((p) => p.includes(','))) {
+    if (end <= start) return 0;
+    const picked = new Set(projects);
+    const total = (await details(slackId, start, end))
+      .filter((p) => picked.has(p.name))
+      .reduce((sum, p) => sum + (p.total_seconds ?? 0), 0);
+    return Math.round(total);
+  }
   const id = await accountId(slackId);
   if (id) {
     if (end <= start) return 0;
