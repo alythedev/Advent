@@ -84,6 +84,7 @@ const fill = {
   projects: posted ? posted.getAll('hackatimeProjects').map(String) : (submission?.hackatimeProjects ?? []),
   githubUsername: was('githubUsername', user.githubUsername),
   guideFeedback: was('guideFeedback', submission?.guideFeedback),
+  twist: was('twist', submission?.twist),
 };
 
 // the picker: what you picked first, then most recently worked on
@@ -283,6 +284,15 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
               <span>Description <span class="req">*</span></span>
               <textarea name="description" required minlength="20" maxlength="2000" rows="5" placeholder="tell us about what you made! what did you learn, what was tricky?">{fill.description}</textarea>
             </label>
+
+            {/* guided missions (ticked at /admin): a copy of the tutorial isn't approved */}
+            {asks.twist && (
+              <label class="submit-field">
+                <span>What did you make your own? <span class="req">*</span></span>
+                <small class="submit-hint">It won't be approved unless you add your own unique twist!</small>
+                <textarea name="twist" required minlength="20" maxlength="1000" rows="3" placeholder="a custom board shape, your own silkscreen art, an extra part...">{fill.twist}</textarea>
+              </label>
+            )}
 
             <div class="submit-field">
               <span>Screenshot <span class="req">*</span></span>

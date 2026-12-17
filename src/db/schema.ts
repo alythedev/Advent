@@ -97,6 +97,9 @@ export const missions = pgTable('missions', {
    *  for a GitHub repo and a screenshot, no playable link, and the time has
    *  to be Lapse recordings (Hackatime projects in the "Lapse" language) */
   hardware: boolean('hardware').notNull().default(false),
+  /** the submit form asks "What did you make your own?" (required), for
+   *  guided missions where a copy of the tutorial isn't approved */
+  askTwist: boolean('ask_twist').notNull().default(false),
   /** unpublished missions never open, even on their date */
   published: boolean('published').notNull().default(false),
   ...timestamps,
@@ -137,6 +140,9 @@ export const submissions = pgTable(
       .default(sql`'{}'::text[]`),
     /** coding time in those projects inside the mission's window, at submit time */
     hackatimeSeconds: integer('hackatime_seconds').notNull(),
+    /** "What did you make your own?": their twist on the tutorial, on
+     *  missions that ask (missions.askTwist) */
+    twist: text('twist'),
     /** "How did you find today's guide?" (optional) */
     guideFeedback: text('guide_feedback'),
     /** the mission's 24 hours (midnight to midnight ET) */

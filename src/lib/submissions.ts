@@ -102,7 +102,7 @@ export type SubmitResult = { ok: true } | { ok: false; error: string };
  *  missions (also ticked at /admin) want the playable link on itch.io.
  *  Hardware missions (ticked at /admin too) want only the GitHub repo and
  *  screenshot, no playable link, and their time has to be Lapse recordings. */
-export function formFor(mission: Pick<Mission, 'cad' | 'game' | 'hardware'>) {
+export function formFor(mission: Pick<Mission, 'cad' | 'game' | 'hardware' | 'askTwist'>) {
   return {
     playable: !mission.cad && !mission.hardware, // a live, deployed link
     itch: !mission.cad && !mission.hardware && mission.game, // ...and on game dev missions, the game's itch.io page
@@ -111,6 +111,7 @@ export function formFor(mission: Pick<Mission, 'cad' | 'game' | 'hardware'>) {
     github: !mission.cad,          // GitHub username required (not asked on CAD missions)
     models: mission.cad,           // CAD files, a STEP export among them
     source: mission.cad,           // the source files: Onshape's public share link, or (other editors) the file
+    twist: mission.askTwist,       // "What did you make your own?" (ticked at /admin)
   } as const;
 }
 
@@ -137,6 +138,7 @@ export async function submitMission(
   const projects = [...new Set(form.getAll('hackatimeProjects').map(String).filter(Boolean))];
   const githubUsername = asks.github ? text(form, 'githubUsername', 39).replace(/^@/, '') : '';
   const guideFeedback = String(form.get('guideFeedback') ?? '').trim().slice(0, 2000) || null;
+  const twist = asks.twist ? String(form.get('twist') ?? '').trim() : '';
 
   // the links
   if (asks.playable && !demoUrl) return { ok: false, error: 'Add the playable link: a live, deployed link to your project.' };
@@ -194,6 +196,10 @@ export async function submitMission(
   if (!(await isOurScreenshot(screenshotUrl, user.id))) return { ok: false, error: 'Upload a screenshot of your project.' };
   if (description.length < 20) return { ok: false, error: 'Tell us a bit more about what you made (20 characters or more).' };
   if (description.length > 2000) return { ok: false, error: 'Keep the description under 2000 characters.' };
+  if (asks.twist) {
+    if (twist.length < 20) return { ok: false, error: 'Tell us what you made your own (20 characters or more): it won\'t be approved without your own twist.' };
+    if (twist.length > 1000) return { ok: false, error: 'Keep "What did you make your own?" under 1000 characters.' };
+  }
 
   // time: Hackatime (Lapse recordings show up there as projects too)
   if (!projects.length) {
@@ -250,6 +256,7 @@ export async function submitMission(
     hackatimeProjects: projects,
     hackatimeSeconds: seconds,
     guideFeedback,
+    twist: asks.twist ? twist : null,
     status: 'in_review' as const,
     ariError: null,
     reviewNote: null,

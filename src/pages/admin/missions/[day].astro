@@ -37,6 +37,8 @@ if (Astro.request.method === 'POST') {
       cad: form.get('cad') === 'on',
       // a hardware mission: a GitHub repo and screenshot, time from Lapse only
       hardware: form.get('hardware') === 'on',
+      // asks "What did you make your own?" (required)
+      askTwist: form.get('askTwist') === 'on',
       published: form.get('published') === 'on',
     };
     Object.assign(mission, changes);
@@ -68,6 +70,10 @@ if (Astro.request.method === 'POST') {
     <label class="inline">
       <input type="checkbox" name="hardware" checked={mission.hardware}>
       Hardware mission <span class="muted">(people send a GitHub repo and screenshot, no playable link, and their time has to be recorded with Lapse)</span>
+    </label>
+    <label class="inline">
+      <input type="checkbox" name="askTwist" checked={mission.askTwist}>
+      Ask "What did you make your own?" <span class="muted">(required: for guided missions, where a copy of the tutorial isn't approved)</span>
     </label>
 
     <h2>Overview</h2>
