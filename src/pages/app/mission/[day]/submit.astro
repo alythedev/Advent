@@ -201,12 +201,25 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                 <input name="demoUrl" type="url" required placeholder="https://you.github.io/project" value={fill.demoUrl}>
               </label>
             )}
-            {asks.repo ? (
+            {asks.repo && (
               <label class="submit-field">
                 <span>Code URL (a GitHub repo, with a README) <span class="req">*</span></span>
                 <input name="codeUrl" type="url" required placeholder="https://github.com/you/project" value={fill.codeUrl}>
               </label>
-            ) : (
+            )}
+            {/* hardware missions: the pre-ship checks on that repo (src/lib/shipChecks.ts),
+                run as soon as the link is in. Sending the form runs them again */}
+            {asks.repo && asks.lapse && (
+              <section class="ship-checks" data-ship-checks aria-live="polite">
+                <div class="ship-checks-head">
+                  <h2>Pre-ship checks</h2>
+                  <button type="button" class="ship-checks-run" data-ship-checks-run>Check my repo</button>
+                </div>
+                <p class="ship-checks-status" data-ship-checks-status>Paste your GitHub repo link above and we'll check it has everything.</p>
+                <ul class="ship-checks-list" data-ship-checks-list></ul>
+              </section>
+            )}
+            {!asks.repo && (
               <label class="submit-field">
                 <span>Printables URL (your models, uploaded to Printables) <span class="req">*</span></span>
                 <input name="codeUrl" type="url" required placeholder="https://www.printables.com/model/..." value={fill.codeUrl}>
@@ -581,6 +594,93 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
         button.disabled = false;
       }
     });
+
+    // hardware missions: the pre-ship checks on the repo, run when the link
+    // changes (and on the button); sending the form runs them again
+    const checks = form?.querySelector<HTMLElement>('[data-ship-checks]');
+    const repoInput = form?.querySelector<HTMLInputElement>('input[name="codeUrl"]');
+    if (checks && repoInput) {
+      const list = checks.querySelector<HTMLUListElement>('[data-ship-checks-list]')!;
+      const status = checks.querySelector<HTMLElement>('[data-ship-checks-status]')!;
+      const run = checks.querySelector<HTMLButtonElement>('[data-ship-checks-run]')!;
+      // the icons: a tick, an exclamation mark and a cross, drawn in white on
+      // the coloured circle (platform.css)
+      const icons = {
+        pass: ['M6.5 12.5l3.5 3.5 7.5-8'],
+        warn: ['M12 6.5v6.5', 'M12 17.3v.2'],
+        fail: ['M8 8l8 8', 'M16 8l-8 8'],
+      } as const;
+      type Check = { label: string; status: keyof typeof icons; detail?: string };
+      const svg = 'http://www.w3.org/2000/svg';
+      const drawIcon = (status: keyof typeof icons) => {
+        const el = document.createElementNS(svg, 'svg');
+        el.setAttribute('viewBox', '0 0 24 24');
+        for (const d of icons[status]) {
+          const path = document.createElementNS(svg, 'path');
+          path.setAttribute('d', d);
+          el.append(path);
+        }
+        return el;
+      };
+      let asked = '';
+      const check = async () => {
+        const repo = repoInput.value.trim();
+        if (!/github\.com\/[^/]+\/[^/]+/.test(repo)) {
+          list.replaceChildren();
+          status.textContent = "Paste your GitHub repo link above and we'll check it has everything.";
+          return;
+        }
+        asked = repo;
+        run.disabled = true;
+        status.textContent = 'Checking your repo...';
+        try {
+          const res = await fetch('/api/ship-checks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ repo }),
+          });
+          const body = (await res.json()) as { checks?: Check[]; error?: string };
+          if (repo !== asked) return; // the link changed while this one was checked
+          if (!res.ok || !body.checks) throw new Error(body.error ?? "We couldn't check your repo. Try again.");
+          list.replaceChildren(
+            ...body.checks.map((c) => {
+              const li = document.createElement('li');
+              li.className = `ship-check ${c.status}`;
+              const icon = document.createElement('span');
+              icon.className = 'ship-check-icon';
+              icon.setAttribute('aria-hidden', 'true');
+              icon.append(drawIcon(c.status));
+              const text = document.createElement('div');
+              const label = document.createElement('strong');
+              label.textContent = c.label;
+              text.append(label);
+              if (c.detail) {
+                const detail = document.createElement('p');
+                detail.textContent = c.detail;
+                text.append(detail);
+              }
+              li.append(icon, text);
+              return li;
+            }),
+          );
+          const fails = body.checks.filter((c) => c.status === 'fail').length;
+          const warns = body.checks.filter((c) => c.status === 'warn').length;
+          status.textContent = fails
+            ? `Fix ${fails === 1 ? 'the red one' : `the ${fails} red ones`} before you submit, then check again.`
+            : warns
+              ? "You can submit! The orange ones aren't required, but reviewers will see them."
+              : 'All good: your repo has everything.';
+        } catch (e) {
+          list.replaceChildren();
+          status.textContent = e instanceof Error ? e.message : "We couldn't check your repo. Try again.";
+        } finally {
+          run.disabled = false;
+        }
+      };
+      run.addEventListener('click', check);
+      repoInput.addEventListener('change', check);
+      if (repoInput.value) check();
+    }
 
     // the countdown: hours:minutes:seconds until it closes
     const time = document.querySelector<HTMLElement>('.mission-time[data-until]');

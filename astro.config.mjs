@@ -50,6 +50,8 @@ export default defineConfig({
       // reads coding time through the admin API, so private stats work too.
       // Unset, it's read from the public stats API.
       HACKATIME_ADMIN_KEY: envField.string({ ...secret, optional: true }),
+      // optional: lets the hardware ship checks (src/lib/shipChecks.ts) use more than GitHub's 60 calls an hour
+      GITHUB_TOKEN: envField.string({ ...secret, optional: true }),
 
       // Ari (Hack Club's review platform). Leave unset to keep
       // submissions in Advent without sending them for review.

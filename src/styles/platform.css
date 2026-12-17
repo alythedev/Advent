@@ -1949,6 +1949,59 @@ body.platform-prizes .events { visibility: hidden; }
   font-weight: 700;
 }
 
+/* hardware missions: the pre-ship checks on the repo, under its link */
+.ship-checks {
+  margin: calc(-8 * var(--u)) 0 calc(22 * var(--u));
+  padding: calc(14 * var(--u)) calc(16 * var(--u));
+  background: #fff3ef;
+  border: calc(2 * var(--u)) dashed #dea7a1;
+  border-radius: 6px;
+}
+.ship-checks-head { display: flex; align-items: center; justify-content: space-between; gap: calc(12 * var(--u)); }
+.ship-checks h2 {
+  margin: 0;
+  font-family: 'Tropikal', 'Tarif', Georgia, serif;
+  font-size: calc(20 * var(--u));
+}
+.ship-checks-run {
+  padding: calc(6 * var(--u)) calc(14 * var(--u));
+  font: inherit;
+  font-weight: 700;
+  color: #fff8f6;
+  background: #c83f34;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.ship-checks-run:disabled { opacity: 0.6; cursor: progress; }
+.ship-checks-status { margin: calc(8 * var(--u)) 0 0; color: #9c7656; }
+.ship-checks-list { display: grid; gap: calc(8 * var(--u)); margin: calc(10 * var(--u)) 0 0; padding: 0; list-style: none; }
+.ship-checks-list:empty { display: none; }
+.ship-check { display: flex; gap: calc(10 * var(--u)); align-items: flex-start; }
+.ship-check strong { font-weight: 700; }
+.ship-check p { margin: calc(2 * var(--u)) 0 0; color: #9c7656; }
+.ship-check-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(22 * var(--u));
+  height: calc(22 * var(--u));
+  border-radius: 50%;
+}
+.ship-check-icon svg {
+  width: 72%;
+  height: 72%;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ship-check.pass .ship-check-icon { background: #4f8a4b; }
+.ship-check.pass strong { color: #4f8a4b; }
+.ship-check.warn .ship-check-icon { background: #d98c2b; }
+.ship-check.fail .ship-check-icon { background: #c83f34; }
+
 /* each question: its name, then the box */
 .submit-field {
   display: flex;

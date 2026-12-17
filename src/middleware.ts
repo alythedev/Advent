@@ -64,7 +64,8 @@ async function guard(context: APIContext, next: MiddlewareNext): Promise<Respons
     return next();
   }
 
-  const platform = path.startsWith('/app') || path.startsWith('/api/uploads') || path.startsWith('/api/model-files');
+  const platform = path.startsWith('/app') || path.startsWith('/api/uploads') || path.startsWith('/api/model-files') ||
+    path.startsWith('/api/ship-checks');
   if (platform && !context.locals.isAdmin && !(await platformOpen())) {
     // not open yet (switch at /admin): back to the landing page's RSVP box
     return context.redirect('/');

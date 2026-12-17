@@ -7,6 +7,7 @@ import { addressShared } from './hca';
 import { queueSubmissionMessage } from './slackMessages';
 import { kickQueue } from './slackQueue';
 import { formatDuration, HackatimeError, lapseProjects, listProjects, secondsBetween } from './hackatime';
+import { blocking, hardwareChecks } from './shipChecks';
 import { isSourceName, isStepName, MAX_MODEL_FILES, pickedFiles } from './modelFiles';
 import { localMidnight, missionWindow, MISSION_TIME_ZONE, TRACKING_START_DATE, windowState } from './schedule';
 import { deleteObject, isOurScreenshot } from './storage';
@@ -72,7 +73,7 @@ function text(form: FormData, name: string, max = 200): string {
 }
 
 /** "github.com/owner/repo" from a link to the repo, or null if it isn't one */
-function githubRepo(url: string): { owner: string; repo: string } | null {
+export function githubRepo(url: string): { owner: string; repo: string } | null {
   const u = new URL(url);
   if (u.hostname !== 'github.com' && u.hostname !== 'www.github.com') return null;
   const [owner, repo] = u.pathname.split('/').filter(Boolean);
@@ -147,7 +148,11 @@ export async function submitMission(
     if (!codeUrl) return { ok: false, error: 'Add a link to your GitHub repo.' };
     const repo = githubRepo(codeUrl);
     if (!repo) return { ok: false, error: 'The code link has to be a GitHub repo (github.com/you/project).' };
-    if (!(await hasReadme(repo.owner, repo.repo))) return { ok: false, error: 'Your GitHub repo needs a README.' };
+    if (mission.hardware) {
+      // the pre-ship checks the page shows, again, so a failure can't be skipped
+      const failed = blocking(await hardwareChecks(repo.owner, repo.repo));
+      if (failed) return { ok: false, error: `${failed.label}: ${failed.detail}` };
+    } else if (!(await hasReadme(repo.owner, repo.repo))) return { ok: false, error: 'Your GitHub repo needs a README.' };
   } else {
     if (!codeUrl || !/(^|\.)printables\.com$/.test(new URL(codeUrl).hostname)) {
       return { ok: false, error: 'Add the link to your design on Printables (printables.com/model/...).' };
