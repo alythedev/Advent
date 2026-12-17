@@ -78,13 +78,16 @@ function run(args: string[], cwd: string, timeout: number, input?: string): Prom
         LC_ALL: 'C',
       },
       ...(asRoot ? { uid: NOBODY, gid: NOBODY } : {}),
-      stdio: ['pipe', 'pipe', 'pipe'],
+      // stdin only when there's something to send it (cat-file --batch-check)
+      stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
     });
     let stdout = '';
     let stderr = '';
     let size = 0;
     const kill = () => child.kill('SIGKILL');
     const timer = setTimeout(kill, timeout);
+    child.stdout.on('error', () => {});
+    child.stderr.on('error', () => {});
     child.stdout.on('data', (chunk: Buffer) => {
       size += chunk.length;
       if (size > MAX_OUTPUT) return kill();
@@ -101,7 +104,12 @@ function run(args: string[], cwd: string, timeout: number, input?: string): Prom
       clearTimeout(timer);
       resolve({ code: size > MAX_OUTPUT ? null : code, stdout, stderr });
     });
-    child.stdin.end(input ?? '');
+    if (child.stdin) {
+      // git can exit before reading it all (a bad repo, the time limit):
+      // writing then fails with EPIPE, which must not crash the server
+      child.stdin.on('error', () => {});
+      child.stdin.end(input);
+    }
   });
 }
 
