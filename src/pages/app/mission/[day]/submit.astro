@@ -9,7 +9,7 @@ import Platform from '../../../../layouts/Platform.astro';
 import { db, missions, modelFiles } from '../../../../db';
 import { formatDuration, HackatimeError, projectOptions, type ProjectOption } from '../../../../lib/hackatime';
 import { MAX_MODEL_FILES, MODEL_EXTENSIONS, SOURCE_EXTENSIONS } from '../../../../lib/modelFiles';
-import { localMidnight, missionWindow, MISSION_TIME_ZONE, TRACKING_START_DATE, windowState } from '../../../../lib/schedule';
+import { localMidnight, missionWindow, MISSION_TIME_ZONE, submitsUntil, TRACKING_START_DATE, windowState } from '../../../../lib/schedule';
 import { canSubmit, findSubmission, formFor, MAX_ONSHAPE_LINKS, submitMission } from '../../../../lib/submissions';
 import { addressShared } from '../../../../lib/hca';
 
@@ -54,7 +54,7 @@ if (!blocked) {
     const now = new Date();
     // only projects with time since tracking started
     const since = localMidnight(TRACKING_START_DATE, MISSION_TIME_ZONE);
-    projects = await projectOptions(user.slackId!, since, window.start, now < window.end ? now : window.end);
+    projects = await projectOptions(user.slackId!, since, window.start, now < submitsUntil(window) ? now : submitsUntil(window));
     // hardware missions: only Lapse recordings count
     if (asks.lapse) projects = projects.filter((p) => p.lapse);
   } catch (e) {

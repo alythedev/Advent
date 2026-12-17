@@ -35,8 +35,9 @@ const sections = guideSections(mission.guide);
 
 // the Submit buttons go to the submit page while you can send your project,
 // and once you have (to see how the review is going); otherwise they're
-// greyed out
-const submitOpen = !canSubmit(user, mission, submission) || !!submission;
+// greyed out (from midnight: the quiet grace after it, src/lib/schedule.ts,
+// is only for someone already on the submit page)
+const submitOpen = (state !== 'closed' && !canSubmit(user, mission, submission)) || !!submission;
 const submitHref = `/app/mission/${day}/submit`;
 
 // next to the day: "Shipped!" once you've sent your project; otherwise a

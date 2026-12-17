@@ -9,7 +9,7 @@ import { kickQueue } from './slackQueue';
 import { formatDuration, HackatimeError, lapseProjects, listProjects, secondsBetween } from './hackatime';
 import { blocking, hardwareChecks } from './shipChecks';
 import { isSourceName, isStepName, MAX_MODEL_FILES, pickedFiles } from './modelFiles';
-import { localMidnight, missionWindow, MISSION_TIME_ZONE, TRACKING_START_DATE, windowState } from './schedule';
+import { acceptingSubmissions, localMidnight, missionWindow, MISSION_TIME_ZONE, submitsUntil, TRACKING_START_DATE } from './schedule';
 import { deleteObject, isOurScreenshot } from './storage';
 
 /** Days complete: the missions you've shipped (in review, changes asked
@@ -40,7 +40,7 @@ export function canSubmit(user: User, mission: Mission, existing: Submission | n
   if (existing && existing.status !== 'changes') return "You've already sent this mission.";
   // after "changes", it can be sent again even once the day is over:
   // the time still has to come from the original 24 hours
-  if (!existing && windowState(missionWindow(mission.date)) !== 'open') {
+  if (!existing && !acceptingSubmissions(missionWindow(mission.date))) {
     return 'This mission is closed.';
   }
   return null;
@@ -222,7 +222,7 @@ export async function submitMission(
         return { ok: false, error: "Today's mission needs your time recorded with Lapse: pick only your Lapse recordings." };
       }
     }
-    seconds = await secondsBetween(user.slackId!, projects, window.start, now < window.end ? now : window.end);
+    seconds = await secondsBetween(user.slackId!, projects, window.start, now < submitsUntil(window) ? now : submitsUntil(window));
   } catch (error) {
     if (error instanceof HackatimeError) return { ok: false, error: error.message };
     throw error;
