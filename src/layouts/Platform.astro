@@ -36,11 +36,20 @@ const { title, current, mission = false } = Astro.props;
 // the next 3 community events, from our Luma calendar
 const events = await communityEvents(3);
 
+// someone's real name, or just their first name if the whole name wouldn't
+// fit in the profile block (about 16 letters do)
+function realName(name: string | null) {
+  const whole = name?.trim().replace(/\s+/g, ' ');
+  if (!whole) return null;
+  return [...whole].length <= 16 ? whole : whole.split(' ')[0];
+}
+
 // the signed-in user (platform pages always have one: see src/middleware.ts)
 const me = Astro.locals.user!;
 const user = {
-  // their Slack username, never their real name
-  name: (me.slackId && (await slackUsername(me.slackId))) || 'you',
+  // their Slack username; if they haven't set one, their own name from
+  // Hack Club Auth (only they see this block)
+  name: (me.slackId && (await slackUsername(me.slackId))) || realName(me.name) || 'you',
   avatar: me.slackId ? slackAvatar(me.slackId) : '/assets/snowman-240.webp',
 };
 
