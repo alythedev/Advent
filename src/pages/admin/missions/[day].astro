@@ -1,9 +1,11 @@
 ---
 // Edit one mission: its date, everything on its overview, its guide
 // (Markdown) and whether it's live. Participants see it at /app/mission/N.
-import { eq } from 'drizzle-orm';
+// At the bottom: time waivers, letting someone send this mission without the
+// Hackatime/Lapse time check (see src/lib/submissions.ts).
+import { and, desc, eq, or, sql } from 'drizzle-orm';
 import Admin from '../../../layouts/Admin.astro';
-import { db, missions } from '../../../db';
+import { db, missions, submissions, timeWaivers, users } from '../../../db';
 import { allMissions } from '../../../lib/missions';
 
 export const prerender = false;
@@ -14,8 +16,34 @@ if (!mission) return Astro.redirect('/admin/missions/');
 
 let saved = false;
 let error: string | null = null;
-if (Astro.request.method === 'POST') {
-  const form = await Astro.request.formData();
+let waiverNotice: string | null = null;
+let waiverError: string | null = null;
+const form = Astro.request.method === 'POST' ? await Astro.request.formData() : null;
+const action = String(form?.get('action') ?? 'save');
+
+// time waivers: add one (by Slack ID or email), or take one back
+if (form && action === 'waive') {
+  const who = String(form.get('who') ?? '').trim().replace(/^@/, '');
+  const reason = String(form.get('reason') ?? '').trim().slice(0, 500);
+  const [person] = who
+    ? await db.select().from(users).where(or(eq(users.slackId, who), eq(sql`lower(${users.email})`, who.toLowerCase()))).limit(1)
+    : [];
+  if (!who) waiverError = 'Give their Slack ID or email.';
+  else if (!person) waiverError = `No one has signed in to Advent as ${who}. They need to sign in once first.`;
+  else if (reason.length < 5) waiverError = 'Say why (a few words), so reviewers know.';
+  else {
+    await db
+      .insert(timeWaivers)
+      .values({ userId: person.id, day, reason, grantedBy: Astro.locals.user!.id })
+      .onConflictDoUpdate({ target: [timeWaivers.userId, timeWaivers.day], set: { reason, grantedBy: Astro.locals.user!.id } });
+    waiverNotice = `${person.name ?? person.email ?? who} can now send day ${day} without the time check.`;
+  }
+} else if (form && action === 'unwaive') {
+  await db.delete(timeWaivers).where(and(eq(timeWaivers.id, String(form.get('id') ?? '')), eq(timeWaivers.day, day)));
+  waiverNotice = 'Waiver removed.';
+}
+
+if (form && action === 'save') {
   const text = (name: string) => String(form.get(name) ?? '');
   const date = text('date');
   const title = text('title').trim();
@@ -46,6 +74,20 @@ if (Astro.request.method === 'POST') {
     saved = true;
   }
 }
+
+// this day's waivers, with whether each person has sent it yet
+const waivers = await db
+  .select({
+    w: timeWaivers,
+    u: users,
+    by: sql<string | null>`(select name from users g where g.id = ${timeWaivers.grantedBy})`,
+    sent: submissions.id,
+  })
+  .from(timeWaivers)
+  .innerJoin(users, eq(users.id, timeWaivers.userId))
+  .leftJoin(submissions, and(eq(submissions.userId, timeWaivers.userId), eq(submissions.day, timeWaivers.day)))
+  .where(eq(timeWaivers.day, day))
+  .orderBy(desc(timeWaivers.createdAt));
 ---
 <Admin
   title={mission.title || `Day ${day}`}
@@ -122,6 +164,55 @@ if (Astro.request.method === 'POST') {
     <button type="submit">Save</button>
   </form>
   <p class="muted">Preview shows the saved version: save first.</p>
+
+  <!-- time waivers: someone forgot to record their time (Lapse, Hackatime)
+       but did the work; this lets them send it with no time check -->
+  <section class="card" id="waivers">
+    <h2>Time waivers</h2>
+    <p class="muted">
+      Let someone send this mission without the {mission.hardware ? 'Lapse' : 'Hackatime'} time check, for example
+      when they forgot to record. Picking projects becomes optional for them, there's no minimum, and the
+      reason goes to the reviewer on Ari. Only for day {day}.
+    </p>
+    {waiverNotice && <p class="notice">{waiverNotice}</p>}
+    {waiverError && <p class="notice error">{waiverError}</p>}
+    <form method="post" action="#waivers" class="stack">
+      <input type="hidden" name="action" value="waive">
+      <div class="pair">
+        <label>Their Slack ID or email
+          <input type="text" name="who" required placeholder="U0123456789">
+        </label>
+        <label>Why <span class="muted">(shown to the reviewer)</span>
+          <input type="text" name="reason" required minlength="5" maxlength="500" placeholder="Forgot to start Lapse; showed the PCB in #advent">
+        </label>
+      </div>
+      <button type="submit">Waive the time check</button>
+    </form>
+    {waivers.length > 0 && (
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Who</th><th>Why</th><th>By</th><th>Sent?</th><th></th></tr></thead>
+          <tbody>
+            {waivers.map(({ w, u, by, sent }) => (
+              <tr>
+                <td>{u.name ?? u.email}<div class="muted">{u.slackId}</div></td>
+                <td>{w.reason}</td>
+                <td>{by ?? '-'}</td>
+                <td>{sent ? <a href={`/admin/submissions/${sent}/`}>Yes</a> : 'Not yet'}</td>
+                <td>
+                  <form method="post" action="#waivers">
+                    <input type="hidden" name="action" value="unwaive">
+                    <input type="hidden" name="id" value={w.id}>
+                    <button type="submit" class="small ghost">Remove</button>
+                  </form>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
 </Admin>
 
 <script>

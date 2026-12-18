@@ -10,7 +10,7 @@ import { db, missions, modelFiles } from '../../../../db';
 import { formatDuration, HackatimeError, projectOptions, type ProjectOption } from '../../../../lib/hackatime';
 import { MAX_MODEL_FILES, MODEL_EXTENSIONS, SOURCE_EXTENSIONS } from '../../../../lib/modelFiles';
 import { localMidnight, missionWindow, MISSION_TIME_ZONE, submitsUntil, TRACKING_START_DATE, windowState } from '../../../../lib/schedule';
-import { canSubmit, findSubmission, formFor, MAX_ONSHAPE_LINKS, submitMission } from '../../../../lib/submissions';
+import { canSubmit, findSubmission, findTimeWaiver, formFor, MAX_ONSHAPE_LINKS, submitMission } from '../../../../lib/submissions';
 import { addressShared } from '../../../../lib/hca';
 
 export const prerender = false;
@@ -52,6 +52,8 @@ if (Astro.request.method === 'POST') {
 const blocked = canSubmit(user, mission, submission);
 // what this mission's form asks for (CAD missions are ticked at /admin)
 const asks = formFor(mission);
+// an admin waived the time check for them on this day (at /admin/missions/N)
+const waiver = await findTimeWaiver(user.id, day);
 let projects: ProjectOption[] = [];
 let hackatimeError: string | null = null;   // for the picker's Refresh button
 if (!blocked) {
@@ -178,7 +180,9 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                   <li><a href={url} target="_blank" rel="noopener">{submission.sourceUrls.length > 1 ? `Onshape document ${i + 1}` : 'Your source files'}</a></li>
                 ))}
                 {asks.models && files.length > 0 && <li>{files.length === 1 ? '1 design file' : `${files.length} design files`}: {files.map((f) => f.name).join(', ')}</li>}
-                <li>{formatDuration(submission.hackatimeSeconds)} {asks.lapse ? 'recorded on Lapse' : 'on Hackatime'}</li>
+                {submission.timeWaiver && !submission.hackatimeSeconds
+                  ? <li>Time check waived by an organizer</li>
+                  : <li>{formatDuration(submission.hackatimeSeconds)} {asks.lapse ? 'recorded on Lapse' : 'on Hackatime'}</li>}
               </ul>
             </div>
           </section>
@@ -187,7 +191,9 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
         {/* how much time you need (only while you can still send it) */}
         {!blocked && (
           <p class="submit-intro">
-            {asks.lapse
+            {waiver
+              ? <Fragment>An organizer has let you submit this one without the time check, so picking {asks.lapse ? 'Lapse recordings' : 'Hackatime projects'} below is optional.</Fragment>
+              : asks.lapse
               ? <Fragment>To submit, you need at least {HACKATIME_MIN_MINUTES} minutes recorded on <a href="https://lapse.hackclub.com" target="_blank" rel="noopener">Lapse</a> today: this mission's time only counts from Lapse recordings.</Fragment>
               : <Fragment>To submit, you need at least {HACKATIME_MIN_MINUTES} minutes on Hackatime today.</Fragment>}
           </p>
@@ -314,7 +320,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
               {/* Refresh: loads this box again (new time from Hackatime) without
                   reloading the page, so nothing else you've filled in is lost */}
               <legend class="picker-legend">
-                <span>{asks.lapse ? 'Lapse Recording(s)' : 'Hackatime Project Name(s)'} <span class="req">*</span></span>
+                <span>{asks.lapse ? 'Lapse Recording(s)' : 'Hackatime Project Name(s)'} {waiver ? <span class="muted">(optional)</span> : <span class="req">*</span>}</span>
                 <button type="button" class="picker-refresh" data-picker-refresh aria-label={asks.lapse ? 'Refresh your Lapse time' : 'Refresh your Hackatime time'}>
                   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   <span data-picker-refresh-text>Refresh</span>
@@ -322,7 +328,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
               </legend>
               <div data-picker-slot data-error={hackatimeError ?? undefined}>
               {projects.length ? (
-                <div class="picker" data-picker data-min={HACKATIME_MIN_MINUTES * 60}>
+                <div class="picker" data-picker data-min={waiver ? 0 : HACKATIME_MIN_MINUTES * 60}>
                   {projects.length > 6 && (
                     <input class="picker-search" type="search" placeholder={`Search ${projects.length} projects`} aria-label="Search your Hackatime projects" data-picker-search>
                   )}
@@ -342,7 +348,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                   </ul>
                   <p class="picker-total" aria-live="polite">
                     <span><strong data-picker-total>{formatDuration(pickedSeconds)}</strong> today in what you picked</span>
-                    <span class="picker-need">{HACKATIME_MIN_MINUTES}m minimum</span>
+                    <span class="picker-need">{waiver ? 'no minimum' : `${HACKATIME_MIN_MINUTES}m minimum`}</span>
                   </p>
                 </div>
               ) : (

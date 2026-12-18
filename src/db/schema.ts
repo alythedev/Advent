@@ -140,6 +140,9 @@ export const submissions = pgTable(
       .default(sql`'{}'::text[]`),
     /** coding time in those projects inside the mission's window, at submit time */
     hackatimeSeconds: integer('hackatime_seconds').notNull(),
+    /** sent without the time check, because an admin waived it for them
+     *  (time_waivers): why, as the admin wrote it */
+    timeWaiver: text('time_waiver'),
     /** "What did you make your own?": their twist on the tutorial, on
      *  missions that ask (missions.askTwist) */
     twist: text('twist'),
@@ -161,6 +164,32 @@ export const submissions = pgTable(
   },
   (t) => [unique('submissions_user_day').on(t.userId, t.day)],
 );
+
+/**
+ * An admin letting one person send one day's mission without the
+ * Hackatime/Lapse time check (they forgot to record it, Hackatime was down...),
+ * added at /admin/missions/N. Their submission notes the waiver, and Ari is told.
+ */
+export const timeWaivers = pgTable(
+  'time_waivers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    day: integer('day')
+      .notNull()
+      .references(() => missions.day),
+    /** why, as the admin wrote it ("forgot to start Lapse, PCB checked in #advent") */
+    reason: text('reason').notNull(),
+    /** the admin who added it */
+    grantedBy: uuid('granted_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique('time_waivers_user_day').on(t.userId, t.day)],
+);
+
+export type TimeWaiver = typeof timeWaivers.$inferSelect;
 
 /** Ari webhook deliveries already handled, so a resend isn't applied twice. */
 export const ariDeliveries = pgTable('ari_deliveries', {

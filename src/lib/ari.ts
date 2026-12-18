@@ -78,8 +78,13 @@ export async function sendToAri(
     const result = await ari().ships.create({
       external_id: s.id,
       title: `Advent day ${s.day}: ${m.title}`.slice(0, 200),
-      // their twist goes under the description, so reviewers see it in Ari
-      description: s.twist ? `${s.description}\n\nWhat I made my own: ${s.twist}` : s.description,
+      // their twist goes under the description, so reviewers see it in Ari;
+      // so does a time waiver, since Ari will measure little or no time
+      description: [
+        s.description,
+        s.twist && `What I made my own: ${s.twist}`,
+        s.timeWaiver && `[Advent organizers waived the time requirement for this ship: ${s.timeWaiver}]`,
+      ].filter(Boolean).join('\n\n'),
       maker: {
         email: u.email,
         name: u.name ?? u.email,
@@ -109,6 +114,8 @@ export async function sendToAri(
         cad_mission: m.cad,
         hardware_mission: m.hardware,   // its time is Lapse recordings only
         twist: s.twist,                 // "What did you make your own?" (missions that ask)
+        time_waived: Boolean(s.timeWaiver),   // an admin let them send it without the time check
+        time_waiver_reason: s.timeWaiver,
         github_username: u.githubUsername,
         source_url: s.sourceUrls[0] ?? null,   // the first Onshape document (kept for older readers)
         source_urls: s.sourceUrls,             // every Onshape document

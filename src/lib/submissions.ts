@@ -1,7 +1,7 @@
 // Submitting a day's mission: checks everything, saves it, sends it to Ari.
 import { HACKATIME_MIN_MINUTES } from 'astro:env/server';
 import { and, count, eq, inArray, isNull, notInArray } from 'drizzle-orm';
-import { db, modelFiles, submissions, users, type Mission, type Submission, type User } from '../db';
+import { db, modelFiles, submissions, timeWaivers, users, type Mission, type Submission, type TimeWaiver, type User } from '../db';
 import { sendToAri } from './ari';
 import { addressShared } from './hca';
 import { queueSubmissionMessage } from './slackMessages';
@@ -28,6 +28,16 @@ export async function findSubmission(userId: string, day: number): Promise<Submi
     .select()
     .from(submissions)
     .where(and(eq(submissions.userId, userId), eq(submissions.day, day)))
+    .limit(1);
+  return row ?? null;
+}
+
+/** An admin's waiver of the time check for this person on this day, if there is one */
+export async function findTimeWaiver(userId: string, day: number): Promise<TimeWaiver | null> {
+  const [row] = await db
+    .select()
+    .from(timeWaivers)
+    .where(and(eq(timeWaivers.userId, userId), eq(timeWaivers.day, day)))
     .limit(1);
   return row ?? null;
 }
@@ -201,8 +211,12 @@ export async function submitMission(
     if (twist.length > 1000) return { ok: false, error: 'Keep "What did you make your own?" under 1000 characters.' };
   }
 
+  // an admin can waive the time check for someone (at /admin/missions/N):
+  // then picking projects is optional, and there's no minimum
+  const waiver = await findTimeWaiver(user.id, mission.day);
+
   // time: Hackatime (Lapse recordings show up there as projects too)
-  if (!projects.length) {
+  if (!projects.length && !waiver) {
     return { ok: false, error: asks.lapse ? 'Pick the Lapse recording(s) of your work.' : 'Pick the Hackatime project(s) you worked in.' };
   }
 
@@ -217,23 +231,26 @@ export async function submitMission(
     : missionWindow(mission.date);
   const now = new Date();
   // the Hackatime check: those projects are theirs, with enough time today
+  // (with a waiver and nothing picked, there's nothing to check)
   let seconds = 0;
-  try {
-    const known = new Set(await listProjects(user.slackId!));
-    if (projects.some((p) => !known.has(p))) return { ok: false, error: "One of those isn't one of your Hackatime projects." };
-    // hardware missions: every project picked has to be a Lapse recording
-    if (asks.lapse) {
-      const lapse = await lapseProjects(user.slackId!, localMidnight(TRACKING_START_DATE, MISSION_TIME_ZONE), now);
-      if (projects.some((p) => !lapse.has(p))) {
-        return { ok: false, error: "Today's mission needs your time recorded with Lapse: pick only your Lapse recordings." };
+  if (projects.length) {
+    try {
+      const known = new Set(await listProjects(user.slackId!));
+      if (projects.some((p) => !known.has(p))) return { ok: false, error: "One of those isn't one of your Hackatime projects." };
+      // hardware missions: every project picked has to be a Lapse recording
+      if (asks.lapse) {
+        const lapse = await lapseProjects(user.slackId!, localMidnight(TRACKING_START_DATE, MISSION_TIME_ZONE), now);
+        if (projects.some((p) => !lapse.has(p))) {
+          return { ok: false, error: "Today's mission needs your time recorded with Lapse: pick only your Lapse recordings." };
+        }
       }
+      seconds = await secondsBetween(user.slackId!, projects, window.start, now < submitsUntil(window) ? now : submitsUntil(window));
+    } catch (error) {
+      if (error instanceof HackatimeError) return { ok: false, error: error.message };
+      throw error;
     }
-    seconds = await secondsBetween(user.slackId!, projects, window.start, now < submitsUntil(window) ? now : submitsUntil(window));
-  } catch (error) {
-    if (error instanceof HackatimeError) return { ok: false, error: error.message };
-    throw error;
   }
-  if (seconds < HACKATIME_MIN_MINUTES * 60) {
+  if (!waiver && seconds < HACKATIME_MIN_MINUTES * 60) {
     return {
       ok: false,
       error: asks.lapse
@@ -255,6 +272,7 @@ export async function submitMission(
     description,
     hackatimeProjects: projects,
     hackatimeSeconds: seconds,
+    timeWaiver: waiver?.reason ?? null,
     guideFeedback,
     twist: asks.twist ? twist : null,
     status: 'in_review' as const,

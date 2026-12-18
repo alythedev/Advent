@@ -115,6 +115,7 @@ const ariHref = s.ariId ? ariUrl(s.ariId) : null;
         <h2>Hackatime</h2>
         <dl class="facts">
           <dt>Time</dt><dd><strong>{formatDuration(s.hackatimeSeconds)}</strong></dd>
+          {s.timeWaiver && <Fragment><dt>Waived</dt><dd>Time check waived: {s.timeWaiver}</dd></Fragment>}
           <dt>Projects</dt><dd>{s.hackatimeProjects.join(', ')}</dd>
           <dt>Window</dt><dd>{formatEt(s.windowStart)} – {formatEt(s.windowEnd)}</dd>
           <dt>Sent</dt><dd>{formatEt(s.submittedAt)}</dd>
