@@ -89,6 +89,9 @@ body.platform {
   height: auto;
 }
 
+.dash-logo img { transition: filter 0.2s ease; }
+.dash-logo:hover img { filter: brightness(1.12); }
+
 /* ----- Calendar ----- */
 .dash-center {
   position: relative;
@@ -857,7 +860,7 @@ body:has(.page-cover.lifting) .dash-logo {
 
 /* the prizes page has no blue strip either: it comes down from above the
    screen (after the logo has gone up) and goes all the way back up */
-body.platform.platform-prizes .torn.page-cover.dropping { animation-name: cover-drop-from-above; }
+body.platform.platform-prizes .torn.page-cover.dropping { animation-name: cover-drop-from-above; animation-fill-mode: both; }   /* above the screen from the very start, even while waiting */
 body.platform.platform-prizes .torn.page-cover.lifting { animation-name: cover-lift; }
 
 @keyframes cover-lift {
@@ -884,6 +887,7 @@ body.platform.platform-prizes .torn.page-cover.lifting { animation-name: cover-l
 /* (a real scrollbar, always there, instead of empty space kept for one:
    the blue strip can't cover that empty space, so it showed as a gap) */
 html:has(body.platform-mission) { overflow-y: scroll; }
+html:has(.settings-page) { overflow-y: auto; scrollbar-width: none; }   /* Settings: no scrollbar, so it lines up with the calendar and gift shop (it still scrolls) */
 /* every platform page: the menu's bow sticks out a little past the right
    edge of the screen; that bit is cut off rather than scrolled to */
 html:has(body.platform) { overflow-x: clip; }
