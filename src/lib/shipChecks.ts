@@ -341,7 +341,7 @@ const MAX_LOOKED_AT = 300;
 /** Their bot (the one they linked) is in the channel, as it has to be to
  *  see people join, and has its own picture rather than Slack's default. */
 async function botCheck(channel: string, botLink: string): Promise<ShipCheck> {
-  const label = 'Your bot is in your channel, with its own picture';
+  const label = 'The bot is in the channel with their own pfp';
   const ref = slackBotRef(botLink);
   if (!ref) {
     return { key: 'bot', label, status: 'fail', detail: "Paste your bot's link: on api.slack.com/apps, open your app and copy the page's address (api.slack.com/apps/A...)." };
