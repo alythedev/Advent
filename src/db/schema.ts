@@ -192,6 +192,45 @@ export const submissions = pgTable(
 );
 
 /**
+ * What someone had sent for a day before they took it back ("Undo ship",
+ * allowed until the mission closes while the review is still open). The
+ * submit form fills itself in from this, so sending it again (say, after
+ * moving their bot to Nest) is quick. One per person per day; replaced by
+ * the next undo, deleted once they send it again.
+ */
+export const submissionDrafts = pgTable(
+  'submission_drafts',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    day: integer('day')
+      .notNull()
+      .references(() => missions.day),
+    /** the form's fields as they were sent (see SubmissionDraftFields) */
+    fields: jsonb('fields').$type<SubmissionDraftFields>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
+);
+
+export interface SubmissionDraftFields {
+  codeUrl: string;
+  demoUrl: string | null;
+  sourceUrls: string[];
+  screenshotUrl: string;
+  description: string;
+  hackatimeProjects: string[];
+  guideFeedback: string | null;
+  twist: string | null;
+  botFeatures: string | null;
+  botLink: string | null;
+  onNest: boolean | null;
+  /** CAD missions: the files that were sent (they stay uploaded, unattached) */
+  modelFileIds: string[];
+}
+
+/**
  * An admin letting one person send one day's mission without the
  * Hackatime/Lapse time check (they forgot to record it, Hackatime was down...),
  * added at /admin/missions/N. Their submission notes the waiver, and Ari is told.

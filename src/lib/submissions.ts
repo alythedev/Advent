@@ -1,8 +1,8 @@
 // Submitting a day's mission: checks everything, saves it, sends it to Ari.
 import { HACKATIME_MIN_MINUTES } from 'astro:env/server';
 import { and, count, eq, inArray, isNull, notInArray } from 'drizzle-orm';
-import { db, modelFiles, submissions, timeWaivers, users, type Mission, type Submission, type TimeWaiver, type User } from '../db';
-import { sendToAri } from './ari';
+import { db, modelFiles, submissionDrafts, submissions, timeWaivers, users, type Mission, type Submission, type TimeWaiver, type User } from '../db';
+import { sendToAri, withdrawFromAri } from './ari';
 import { addressShared } from './hca';
 import { queueSubmissionMessage } from './slackMessages';
 import { kickQueue } from './slackQueue';
@@ -11,7 +11,7 @@ import { blocking, hardwareChecks, MAX_FEATURES, MIN_FEATURES, slackBotChecks } 
 import { isSourceName, isStepName, MAX_MODEL_FILES, pickedFiles } from './modelFiles';
 import { acceptingSubmissions, localMidnight, missionWindow, MISSION_TIME_ZONE, submitsUntil, TRACKING_START_DATE } from './schedule';
 import { deleteObject, isOurScreenshot } from './storage';
-import type { FeatureCheckResult } from '../db/schema';
+import type { FeatureCheckResult, SubmissionDraftFields } from '../db/schema';
 
 /** Days complete: the missions you've shipped (in review, changes asked
  *  for, or approved; not ones a reviewer rejected). The calendar's
@@ -55,6 +55,82 @@ export function canSubmit(user: User, mission: Mission, existing: Submission | n
     return 'This mission is closed.';
   }
   return null;
+}
+
+/** Whether this person may take back ("Undo ship") what they sent, and if
+ *  not, why. Only until the mission closes, and only while it's waiting
+ *  for review (Ari can't withdraw one a reviewer has decided on). */
+export function canUndo(user: User, mission: Mission, existing: Submission | null): string | null {
+  if (!existing) return "You haven't sent this mission.";
+  if (user.bannedAt) return "Your account can't change submissions.";
+  if (existing.status !== 'in_review') return 'This one has already been reviewed.';
+  if (!mission.published || !acceptingSubmissions(missionWindow(mission.date))) {
+    return "This mission has closed, so it can't be taken back any more.";
+  }
+  return null;
+}
+
+class JustReviewed extends Error {}
+
+/** "Undo ship": takes it back out of review and deletes it, keeping what
+ *  they'd filled in (submissionDrafts) so the form is ready to send again. */
+export async function undoSubmission(user: User, mission: Mission, existing: Submission | null): Promise<SubmitResult> {
+  const blocked = canUndo(user, mission, existing);
+  if (blocked) return { ok: false, error: blocked };
+  const s = existing!;
+  const refused = await withdrawFromAri(s.id);
+  if (refused) return { ok: false, error: refused };
+
+  const deleted = await db.transaction(async (tx) => {
+    const files = await tx
+      .select({ id: modelFiles.id })
+      .from(modelFiles)
+      .where(eq(modelFiles.submissionId, s.id));
+    const fields: SubmissionDraftFields = {
+      codeUrl: s.codeUrl,
+      demoUrl: s.demoUrl,
+      sourceUrls: s.sourceUrls,
+      screenshotUrl: s.screenshotUrl,
+      description: s.description,
+      hackatimeProjects: s.hackatimeProjects,
+      guideFeedback: s.guideFeedback,
+      twist: s.twist,
+      botFeatures: s.botFeatures,
+      botLink: s.botLink,
+      onNest: s.onNest,
+      modelFileIds: files.map((f) => f.id),
+    };
+    await tx
+      .insert(submissionDrafts)
+      .values({ userId: user.id, day: s.day, fields })
+      .onConflictDoUpdate({ target: [submissionDrafts.userId, submissionDrafts.day], set: { fields, createdAt: new Date() } });
+    // CAD files stay uploaded (theirs, unattached) so they can be sent again,
+    // instead of going with the submission
+    await tx.update(modelFiles).set({ submissionId: null }).where(eq(modelFiles.submissionId, s.id));
+    // only if it's still waiting for review (a decision could land
+    // meanwhile); if not, none of this happens
+    const gone = await tx
+      .delete(submissions)
+      .where(and(eq(submissions.id, s.id), eq(submissions.status, 'in_review')))
+      .returning({ id: submissions.id });
+    if (!gone.length) throw new JustReviewed();
+    return true;
+  }).catch((error) => {
+    if (error instanceof JustReviewed) return false;
+    throw error;
+  });
+  if (!deleted) return { ok: false, error: "This one has just been reviewed, so it can't be taken back." };
+  return { ok: true };
+}
+
+/** What they'd sent before taking it back, to fill the form in with */
+export async function findDraft(userId: string, day: number): Promise<SubmissionDraftFields | null> {
+  const [row] = await db
+    .select({ fields: submissionDrafts.fields })
+    .from(submissionDrafts)
+    .where(and(eq(submissionDrafts.userId, userId), eq(submissionDrafts.day, day)))
+    .limit(1);
+  return row?.fields ?? null;
 }
 
 function httpUrl(value: FormDataEntryValue | null): string | null {
@@ -339,6 +415,8 @@ export async function submitMission(
       .returning({ id: submissions.id });
     if (!row) return { ok: false, error: "You've already sent this mission." };
     id = row.id;
+    // sent again after "Undo ship": the saved answers aren't needed now
+    await db.delete(submissionDrafts).where(and(eq(submissionDrafts.userId, user.id), eq(submissionDrafts.day, mission.day)));
   }
 
   // the files go with it (before Ari clones its repo); any it had before

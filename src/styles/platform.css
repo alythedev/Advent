@@ -2310,6 +2310,30 @@ body.platform-prizes .events { visibility: hidden; }
 .submit-sent { display: flex; gap: calc(20 * var(--u)); align-items: flex-start; margin-top: calc(14 * var(--u)); }
 .submit-sent img { width: calc(180 * var(--u)); border-radius: 4px; }
 .submit-sent ul { margin: 0; padding-left: calc(20 * var(--u)); }
+/* "Undo ship": until the mission closes, while it's waiting for review */
+.submit-undo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(10 * var(--u)) calc(16 * var(--u));
+  align-items: center;
+  justify-content: space-between;
+  margin-top: calc(16 * var(--u));
+  padding-top: calc(14 * var(--u));
+  border-top: calc(2 * var(--u)) dotted rgba(200, 63, 52, 0.3);
+}
+.submit-undo p { flex: 1 1 calc(280 * var(--u)); color: #6b4a3a; }
+.submit-undo a { color: #c83f34; }
+.submit-undo-button {
+  padding: calc(6 * var(--u)) calc(16 * var(--u));
+  font: inherit;
+  font-weight: 700;
+  color: #c83f34;
+  background: none;
+  border: calc(2 * var(--u)) dashed #c83f34;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.submit-undo-button:hover { background: rgba(200, 63, 52, 0.08); }
 
 /* past days' missions: a banner right across the top of the screen, and the
    page moved down under it (--banner = its height: two lines on phones) */

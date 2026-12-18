@@ -29,6 +29,30 @@ function describe(error: unknown): string {
   return error instanceof Error ? error.message.slice(0, 300) : "Couldn't reach Ari.";
 }
 
+/** Takes a ship back out of Ari's review ("Undo ship"). Ari only allows it
+ *  while the review is still open. Resolves null once Ari no longer has it
+ *  open (or never had it), or why it can't be taken back. */
+export async function withdrawFromAri(submissionId: string): Promise<string | null> {
+  if (!ariConfigured()) return null;
+  const reviewed = "A reviewer has already looked at this one, so it can't be taken back.";
+  try {
+    await ari().ships.withdraw(submissionId);
+    return null;
+  } catch (error) {
+    if (error instanceof AriApiError && error.code === 'not_found') return null;   // Ari never got it
+    if (error instanceof AriApiError && error.code === 'not_queued') {
+      // nothing open: already withdrawn (a retry), or already reviewed
+      const status = await ari().ships.status({ external_id: submissionId }).catch(() => null);
+      return status?.phase === 'withdrawn' ? null : reviewed;
+    }
+    // the SDK doesn't retry a withdrawal: ask Ari whether it went through
+    const status = await ari().ships.status({ external_id: submissionId }).catch(() => null);
+    if (status?.phase === 'withdrawn') return null;
+    console.error('[ari] withdraw failed', submissionId, error);
+    return "Couldn't reach the review system to take it back. Try again in a minute.";
+  }
+}
+
 /** Send (or, after "changes", send again) a submission for review.
  *  The outcome is saved on the submission: ariId, or ariError.
  *  reopen (an admin sending a rejected one again): once Ari takes it, it's

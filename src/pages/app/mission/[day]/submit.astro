@@ -10,7 +10,7 @@ import { db, missions, modelFiles } from '../../../../db';
 import { formatDuration, HackatimeError, projectOptions, type ProjectOption } from '../../../../lib/hackatime';
 import { MAX_MODEL_FILES, MODEL_EXTENSIONS, SOURCE_EXTENSIONS } from '../../../../lib/modelFiles';
 import { localMidnight, missionWindow, MISSION_TIME_ZONE, submitsUntil, TRACKING_START_DATE, windowState } from '../../../../lib/schedule';
-import { canSubmit, findSubmission, findTimeWaiver, formFor, MAX_ONSHAPE_LINKS, submitMission } from '../../../../lib/submissions';
+import { canSubmit, canUndo, findDraft, findSubmission, findTimeWaiver, formFor, MAX_ONSHAPE_LINKS, submitMission, undoSubmission } from '../../../../lib/submissions';
 import { addressShared } from '../../../../lib/hca';
 
 export const prerender = false;
@@ -31,6 +31,7 @@ if (!Astro.locals.isAdmin && !submission && (!mission.published || state === 'up
 let error: string | null = null;
 let errorFromChecks = false;   // it's a pre-ship check: the page's own check replaces it
 let posted: FormData | null = null;   // what was just sent, if it was
+let undoError: string | null = null;  // why "Undo ship" didn't work
 // sending a project needs their address (Hack Club Auth's address scope),
 // like Fallen, so prizes can be shipped. It's asked for when they press
 // Submit, not before: the page saves what they've filled in, sends them to
@@ -40,15 +41,27 @@ const addressUrl = addressShared(user)
   ? null
   : `/auth/login?${new URLSearchParams({ address: '1', return_to: `/app/mission/${day}/submit` })}`;
 if (Astro.request.method === 'POST') {
-  // without the page's script (it goes there before sending): straight there
-  if (addressUrl && !canSubmit(user, mission, submission)) return Astro.redirect(addressUrl, 303);
-  posted = await Astro.request.formData();
-  const result = await submitMission(user, mission, submission, posted);
-  // after sending, load the page again so refreshing doesn't send it twice
-  if (result.ok) return Astro.redirect(`/app/mission/${day}/submit`, 303);
-  error = result.error;
-  errorFromChecks = result.fromChecks === true;
+  const form = await Astro.request.formData();
+  if (form.get('action') === 'undo') {
+    // "Undo ship": taken back out of review, its answers kept for the form
+    const result = await undoSubmission(user, mission, submission);
+    if (result.ok) return Astro.redirect(`/app/mission/${day}/submit`, 303);
+    undoError = result.error;
+  } else {
+    // without the page's script (it goes there before sending): straight there
+    if (addressUrl && !canSubmit(user, mission, submission)) return Astro.redirect(addressUrl, 303);
+    posted = form;
+    const result = await submitMission(user, mission, submission, posted);
+    // after sending, load the page again so refreshing doesn't send it twice
+    if (result.ok) return Astro.redirect(`/app/mission/${day}/submit`, 303);
+    error = result.error;
+    errorFromChecks = result.fromChecks === true;
+  }
 }
+// "Undo ship" is offered until the mission closes, while it's waiting for review
+const undoable = !canUndo(user, mission, submission);
+// what they'd sent before they took it back, if they did: the form starts from it
+const draft = submission ? null : await findDraft(user.id, day);
 
 // why you can't send it (closed, already sent...), or null if you can
 const blocked = canSubmit(user, mission, submission);
@@ -74,26 +87,28 @@ if (!blocked) {
 }
 
 // what's filled in: what you just typed if it didn't go through, or what
-// you sent before (when sending it again after "changes"). Your GitHub
-// username is remembered from your last submission.
+// you sent before (when sending it again after "changes", or after taking
+// it back with "Undo ship"). Your GitHub username is remembered from your
+// last submission.
 const was = (name: string, before: string | null | undefined) => String(posted?.get(name) ?? before ?? '');
+const prev = submission ?? draft;
 const fill = {
-  codeUrl: was('codeUrl', submission?.codeUrl),
-  demoUrl: was('demoUrl', submission?.demoUrl),
+  codeUrl: was('codeUrl', prev?.codeUrl),
+  demoUrl: was('demoUrl', prev?.demoUrl),
   // one row per Onshape document (always at least one, empty to start)
-  sourceUrls: ((posted ? posted.getAll('sourceUrl').map(String).filter((v) => v.trim()) : submission?.sourceUrls) ?? [])
+  sourceUrls: ((posted ? posted.getAll('sourceUrl').map(String).filter((v) => v.trim()) : prev?.sourceUrls) ?? [])
     .slice(0, MAX_ONSHAPE_LINKS),
   // did they use Onshape: what they picked, or (sent before) whether there's a share link
-  usedOnshape: was('usedOnshape', submission ? (submission.sourceUrls.length ? 'yes' : 'no') : ''),
-  description: was('description', submission?.description),
-  screenshotUrl: was('screenshotUrl', submission?.screenshotUrl),
-  projects: posted ? posted.getAll('hackatimeProjects').map(String) : (submission?.hackatimeProjects ?? []),
+  usedOnshape: was('usedOnshape', prev ? (prev.sourceUrls.length ? 'yes' : 'no') : ''),
+  description: was('description', prev?.description),
+  screenshotUrl: was('screenshotUrl', prev?.screenshotUrl),
+  projects: posted ? posted.getAll('hackatimeProjects').map(String) : (prev?.hackatimeProjects ?? []),
   githubUsername: was('githubUsername', user.githubUsername),
-  guideFeedback: was('guideFeedback', submission?.guideFeedback),
-  twist: was('twist', submission?.twist),
-  botFeatures: was('botFeatures', submission?.botFeatures),
-  botLink: was('botLink', submission?.botLink),
-  onNest: was('onNest', submission?.onNest == null ? '' : submission.onNest ? 'yes' : 'no'),
+  guideFeedback: was('guideFeedback', prev?.guideFeedback),
+  twist: was('twist', prev?.twist),
+  botFeatures: was('botFeatures', prev?.botFeatures),
+  botLink: was('botLink', prev?.botLink),
+  onNest: was('onNest', prev?.onNest == null ? '' : prev.onNest ? 'yes' : 'no'),
 };
 
 // the picker: what you picked first, then most recently worked on
@@ -116,7 +131,9 @@ const fileIds = posted
   ? posted.getAll('modelFiles').map(String).filter(Boolean)
   : submission && asks.models
     ? (await db.select({ id: modelFiles.id }).from(modelFiles).where(eq(modelFiles.submissionId, submission.id))).map((f) => f.id)
-    : [];
+    : draft && asks.models
+      ? draft.modelFileIds
+      : [];
 const files = fileIds.length
   ? await db
       .select({ id: modelFiles.id, name: modelFiles.name, size: modelFiles.size })
@@ -190,7 +207,26 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                   : <li>{formatDuration(submission.hackatimeSeconds)} {asks.lapse ? 'recorded on Lapse' : 'on Hackatime'}</li>}
               </ul>
             </div>
+            {/* take it back and send it again, until the mission closes */}
+            {undoable && (
+              <form class="submit-undo" method="post" onsubmit="return confirm('Take this ship back? You can send it again until the mission closes, and we\'ll keep what you filled in.')">
+                <input type="hidden" name="action" value="undo">
+                <p>
+                  {asks.slackBot && submission.onNest === false
+                    ? <Fragment>Moved your bot to <a href="https://hackclub.app" target="_blank" rel="noopener">Nest</a>? Undo this ship and send it again with "Yes" for Nest to get the sticker. </Fragment>
+                    : <Fragment>Want to change something? </Fragment>}
+                  You can undo it and send it again until <strong>{closesAt} your time</strong>. We'll keep everything you filled in.
+                </p>
+                <button type="submit" class="submit-undo-button">Undo ship</button>
+              </form>
+            )}
+            {undoError && <p class="submit-error" role="alert">{undoError}</p>}
           </section>
+        )}
+
+        {/* taken back with "Undo ship": what they'd sent is filled in below */}
+        {draft && !blocked && (
+          <p class="submit-note">We've filled in what you sent before. Change what you need and submit it again.</p>
         )}
 
         {/* how much time you need (only while you can still send it) */}
