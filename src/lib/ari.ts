@@ -111,11 +111,14 @@ export async function sendToAri(
         s.botLink && `My bot: ${s.botLink}`,
         s.botFeatures && `My bot's extra features: ${s.botFeatures}`,
         s.onNest !== null && `Hosted on Nest: ${s.onNest ? 'yes' : 'no'}`,
-        s.featureCheck && `[Advent's feature check (opencode): ${s.featureCheck.status}. ${s.featureCheck.reason}${
-          s.featureCheck.features?.some((f) => f.confirmed)
-            ? ` Found in the code: ${s.featureCheck.features.filter((f) => f.confirmed).map((f) => `${f.name} (${f.file})`).join('; ')}.`
-            : ''
-        }]`,
+        // a pass is just "pass": the model's own words only matter when it has doubts
+        s.featureCheck && (s.featureCheck.status === 'pass'
+          ? `[Advent's feature check (opencode): pass]`
+          : `[Advent's feature check (opencode): ${s.featureCheck.status}. ${s.featureCheck.reason}${
+              s.featureCheck.features?.some((f) => f.confirmed)
+                ? ` Found in the code: ${s.featureCheck.features.filter((f) => f.confirmed).map((f) => `${f.name} (${f.file})`).join('; ')}.`
+                : ''
+            }]`),
         s.timeWaiver && `[Advent organizers waived the time requirement for this ship: ${s.timeWaiver}]`,
       ].filter(Boolean).join('\n\n'),
       maker: {
