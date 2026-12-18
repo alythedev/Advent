@@ -6,7 +6,7 @@
 import { eq } from 'drizzle-orm';
 import Admin from '../../layouts/Admin.astro';
 import { clubsTeam, db } from '../../db';
-import { clubPeople, clubStats, PEOPLE_LIMIT } from '../../lib/clubs';
+import { clubPeople, clubStats, clubTotals, PEOPLE_LIMIT } from '../../lib/clubs';
 import { ago, formatEt } from '../../lib/adminData';
 import { clubsEnabled } from '../../lib/clubapi';
 import { slackUsername } from '../../lib/cachet';
@@ -36,17 +36,14 @@ if (Astro.request.method === 'POST') {
 }
 
 const q = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 100);
-const [stats, team, { people, total }] = await Promise.all([
+const [stats, totals, team, { people, total, distinct }] = await Promise.all([
   clubStats(),
+  clubTotals(),
   db.select().from(clubsTeam).orderBy(clubsTeam.createdAt),
   clubPeople(q),
 ]);
 const now = Date.now();
 const names = await Promise.all(team.map((t) => slackUsername(t.slackId)));
-const totals = {
-  members: stats.reduce((n, c) => n + c.members, 0),
-  approved: stats.reduce((n, c) => n + c.approved, 0),
-};
 ---
 <Admin title="Clubs" section="clubs" subtitle="Clubs with people on Advent">
   {!clubsEnabled && (
@@ -89,7 +86,7 @@ const totals = {
   </section>
 
   <section class="card flush">
-    <div class="card-head"><h2>People</h2><span class="muted">{total} attached to a club</span></div>
+    <div class="card-head"><h2>People</h2><span class="muted">{distinct} attached to a club</span></div>
     <form class="filters" method="get" style="padding:0 20px 14px">
       <label class="grow">Search
         <input type="search" name="q" value={q} placeholder="Name, email, Slack ID or club">

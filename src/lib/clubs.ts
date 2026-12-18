@@ -5,7 +5,7 @@
 // People are checked against ClubAPI when they sign in, and again when they
 // use the platform if it's been a day, so leaving a club takes them off it.
 // If ClubAPI is down nobody is removed.
-import { and, count, eq, notInArray, sql } from 'drizzle-orm';
+import { and, count, countDistinct, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { clubMembers, clubs, db, submissions, users, type User } from '../db';
 import { clubsEnabled, clubsFor } from './clubapi';
 
@@ -118,6 +118,20 @@ export async function clubStats(): Promise<ClubStats[]> {
     .sort((a, b) => b.approved - a.approved || b.members - a.members || a.name.localeCompare(b.name));
 }
 
+/** People in any club, and the days they've had approved: each person once,
+ *  however many clubs they're in. */
+export async function clubTotals(): Promise<{ members: number; approved: number }> {
+  const inClub = db.selectDistinct({ userId: clubMembers.userId }).from(clubMembers);
+  const [[{ members }], [{ approved }]] = await Promise.all([
+    db.select({ members: countDistinct(clubMembers.userId) }).from(clubMembers),
+    db
+      .select({ approved: count() })
+      .from(submissions)
+      .where(and(eq(submissions.status, 'approved'), inArray(submissions.userId, inClub))),
+  ]);
+  return { members, approved };
+}
+
 export interface ClubPerson {
   userId: string;
   name: string | null;
@@ -134,13 +148,13 @@ export const PEOPLE_LIMIT = 100;
 
 /** The people attached to clubs (one row per person per club), for
  *  /admin/clubs. `q` matches their name, email, Slack ID or club. */
-export async function clubPeople(q = ''): Promise<{ people: ClubPerson[]; total: number }> {
+export async function clubPeople(q = ''): Promise<{ people: ClubPerson[]; total: number; distinct: number }> {
   const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
   const where = q
     ? sql`(${users.name} ilike ${like} or ${users.email} ilike ${like} or ${users.slackId} ilike ${like} or ${clubs.name} ilike ${like})`
     : undefined;
-  const [{ total }] = await db
-    .select({ total: count() })
+  const [{ total, distinct }] = await db
+    .select({ total: count(), distinct: countDistinct(clubMembers.userId) })
     .from(clubMembers)
     .innerJoin(users, eq(users.id, clubMembers.userId))
     .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
@@ -164,5 +178,5 @@ export async function clubPeople(q = ''): Promise<{ people: ClubPerson[]; total:
     .orderBy(clubs.name, sql`${clubMembers.role} = 'member'`, users.name)
     .limit(PEOPLE_LIMIT);
   // (a raw max() comes back as text, not a Date)
-  return { people: people.map((p) => ({ ...p, lastSubmittedAt: p.lastSubmittedAt ? new Date(p.lastSubmittedAt) : null })), total };
+  return { people: people.map((p) => ({ ...p, lastSubmittedAt: p.lastSubmittedAt ? new Date(p.lastSubmittedAt) : null })), total, distinct };
 }
