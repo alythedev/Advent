@@ -36,7 +36,7 @@ const inactive = (status?: string) => /dormant|closed/i.test(status ?? '');
 export async function clubsFor(who: { slackId?: string | null; email?: string | null }): Promise<ClubLink[] | null> {
   if (!CLUBAPI_KEY || (!who.slackId && !who.email)) return null;
   try {
-    const url = new URL('/person', CLUBAPI_URL);
+    const url = new URL('person', CLUBAPI_URL.replace(/\/?$/, '/'));
     if (who.slackId) url.searchParams.set('slackid', who.slackId);
     if (who.email) url.searchParams.set('email', who.email);
     const response = await fetch(url, {
