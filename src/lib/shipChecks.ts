@@ -187,7 +187,7 @@ export async function hardwareChecks(owner: string, repo: string): Promise<ShipC
         ]
       : []),
     check('bom', 'Bill of materials (bom.csv)', paths.some((p) => BOM.test(p)), 'Add your bill of materials as a bom.csv: the JLCPCB export makes one.'),
-    check('gerbers', 'Gerbers', paths.some((p) => GERBERS.test(p)), 'Add your gerbers (a .zip of them is fine), so your board can be made.', 'warn'),
+    check('gerbers', 'Gerbers', paths.some((p) => GERBERS.test(p)), "Add your gerbers (a .zip of them is fine), so your board can be made. Already uploaded a .zip of them? Rename it to gerbers.zip so we can find it.", 'warn'),
     ...(readmeFile ? [check('readme_images', 'README has pictures', IMAGE.test(text), 'Show your schematic and PCB in your README.', 'warn')] : []),
   ];
 }
