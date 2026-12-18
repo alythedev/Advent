@@ -28,6 +28,15 @@ const waiting = new Map<string, Person>();
 
 const due = (id: string) => Date.now() - (checked.get(id) ?? 0) >= DAY;
 
+let swept = Date.now();
+/** Forgets checks over a day old (hourly), so `checked` doesn't keep everyone. */
+function forgetOld(): void {
+  const now = Date.now();
+  if (now - swept < 60 * 60_000) return;
+  swept = now;
+  for (const [id, at] of checked) if (now - at >= DAY) checked.delete(id);
+}
+
 /** Starts the next people in the queue, as many as there's room for. */
 function startWaiting(): void {
   for (const [id, user] of signedIn) {
@@ -47,6 +56,7 @@ function startWaiting(): void {
  *  throws. `force` checks them even if they were checked today. */
 export async function syncClubs(user: Person, force = false): Promise<void> {
   if (!clubsEnabled || (!user.slackId && !user.email)) return;
+  forgetOld();
   if (!force && !due(user.id)) return;
   if (running >= MAX_AT_ONCE) {
     const queue = force ? signedIn : waiting;
