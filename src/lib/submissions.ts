@@ -105,7 +105,10 @@ async function hasReadme(owner: string, repo: string): Promise<boolean> {
   }
 }
 
-export type SubmitResult = { ok: true } | { ok: false; error: string };
+// fromChecks: the error is a pre-ship check failing (or still running).
+// The page checks again by itself when it loads, so it can take the message
+// down once its own check has the newer answer
+export type SubmitResult = { ok: true } | { ok: false; error: string; fromChecks?: boolean };
 
 /** What the form asks for. CAD missions (ticked at /admin) ask for a
  *  Printables link instead of a playable link and a GitHub repo; everything
@@ -190,6 +193,7 @@ export async function submitMission(
       if (failed) {
         return {
           ok: false,
+          fromChecks: true,
           error: failed.status === 'pending'
             ? "We're still checking your bot's features. Wait a few seconds, then press Submit again."
             : `${failed.label}: ${failed.detail}`,
@@ -199,7 +203,7 @@ export async function submitMission(
     } else if (mission.hardware) {
       // the pre-ship checks the page shows, again, so a failure can't be skipped
       const failed = blocking(await hardwareChecks(repo.owner, repo.repo));
-      if (failed) return { ok: false, error: `${failed.label}: ${failed.detail}` };
+      if (failed) return { ok: false, fromChecks: true, error: `${failed.label}: ${failed.detail}` };
     } else if (!(await hasReadme(repo.owner, repo.repo))) return { ok: false, error: 'Your GitHub repo needs a README.' };
   } else {
     if (!codeUrl || !/(^|\.)printables\.com$/.test(new URL(codeUrl).hostname)) {

@@ -325,10 +325,58 @@ function parseVerdict(text) {
   return null;
 }
 
-const squash = (s) => s.replace(/\s+/g, ' ').trim();
 // where a feature's line of code can come from, and what isn't code
 const CODE = /\.(?:m?[jt]sx?|c[jt]s|py|rb|go|rs|java|kts?|cs|php|swift|lua|sh)$/i;
 const COMMENT = /^(?:\/\/|\/\*|\*|#|<!--|--|"""|''')/;
+
+// how lines are compared: the model often re-spaces code or swaps quote
+// marks when it copies it, so spaces, quote style and a trailing ; , or {
+// don't count
+const loose = (s) => s.replace(/\s+/g, '').replace(/['`]/g, '"').replace(/[;,{]+$/, '');
+
+/** A code file's text in the loose form above, without its comment lines. */
+function codeOf(content) {
+  return content
+    .split('\n')
+    .filter((l) => !COMMENT.test(l.trim()))
+    .map(loose)
+    .join('');
+}
+
+/** The repo path the model meant: it may write ./x, /x, or the full path of
+ *  the folder it read. */
+function repoPath(file) {
+  const f = String(file ?? '').replace(/\\/g, '/');
+  const at = f.lastIndexOf('/repo/');
+  return (at >= 0 ? f.slice(at + '/repo/'.length) : f).replace(/^(?:\.?\/)+/, '');
+}
+
+/** Checks each feature the model listed against the files: it only counts
+ *  if its line of code is really in one of the repo's code files (not a
+ *  comment, not a README or a JSON file, not a line another feature already
+ *  used), so a repo can't pass by writing "this bot has slash commands"
+ *  somewhere for the model to quote. The file it named is looked in first,
+ *  then the other code files, since the model sometimes gets the file wrong. */
+function confirmFeatures(listed, files) {
+  const code = [...files].filter(([path]) => CODE.test(path)).map(([path, content]) => [path, codeOf(content)]);
+  const used = new Set();
+  const found = [];
+  for (const f of Array.isArray(listed) ? listed.slice(0, 10) : []) {
+    const named = repoPath(f?.file);
+    const raw = String(f?.line ?? '').trim();
+    const line = loose(raw);
+    let where = null;
+    if (line.length >= 8 && !COMMENT.test(raw) && !used.has(line)) {
+      const order = [...code.filter(([p]) => p === named), ...code.filter(([p]) => p !== named)];
+      where = order.find(([, text]) => text.includes(line))?.[0] ?? null;
+    }
+    if (where) used.add(line);
+    found.push({ name: scrub(f?.name, 80), file: scrub(where ?? named, 200), confirmed: Boolean(where), line: scrub(raw, 200) });
+  }
+  return found;
+}
+
+const RETRY_NOTE = `Last time, some of the lines of code you copied weren't found in the files. For each feature, open the file and copy one line exactly as it is written there, from the file it is in.`;
 
 /** Keeps our keys (and anything shaped like one) out of what goes back. */
 function scrub(value, max) {
@@ -361,48 +409,50 @@ async function check(owner, repo, features) {
       const files = await sourceFiles(owner, repo, sha, dir, repoDir);
       if (!files.size) return { status: 'fail', sha, reason: "We couldn't find any source code in your repo. Push your bot's code to GitHub." };
 
-      const { text, tools } = await runOpencode(repoDir, prompt(features)).catch((error) => {
-        console.error(`[check] ${owner}/${repo}: trying again: ${scrub(error?.message ?? error, 300)}`);
-        return runOpencode(repoDir, prompt(features));
-      });
-      const verdict = parseVerdict(text);
-      if (!verdict) throw new Error(`no verdict in the answer (${tools} tool calls)`);
-
-      // a feature only counts if its line of code is really in that file
-      // (and is code: not a comment, not from a README or a JSON file, and
-      // not a line another feature already used), so a repo can't pass by
-      // writing "this bot has slash commands" somewhere for the model to quote
-      const found = [];
-      const used = new Set();
-      for (const f of Array.isArray(verdict.features) ? verdict.features.slice(0, 10) : []) {
-        const file = String(f?.file ?? '').replace(/^\.?\//, '');
-        const line = squash(String(f?.line ?? ''));
-        const content = files.get(file);
-        const real =
-          Boolean(content) &&
-          CODE.test(file) &&
-          line.length >= 6 &&
-          !COMMENT.test(line) &&
-          !used.has(line) &&
-          content.split('\n').some((l) => squash(l).includes(line));
-        if (real) used.add(line);
-        found.push({ name: scrub(f?.name, 80), file: scrub(file, 200), confirmed: real });
+      // the model sometimes says pass but copies a line of code slightly
+      // wrong (or names the wrong file), so none of it matches: then it's
+      // asked once more, told why, before anyone is told they're missing a
+      // feature they have
+      let verdict;
+      let found;
+      for (let attempt = 1; ; attempt++) {
+        const message = attempt === 1 ? prompt(features) : `${prompt(features)}\n\n${RETRY_NOTE}`;
+        const { text, tools } = await runOpencode(repoDir, message).catch((error) => {
+          console.error(`[check] ${owner}/${repo}: trying again: ${scrub(error?.message ?? error, 300)}`);
+          return runOpencode(repoDir, message);
+        });
+        verdict = parseVerdict(text);
+        if (!verdict) throw new Error(`no verdict in the answer (${tools} tool calls)`);
+        found = confirmFeatures(verdict.features, files);
+        const unmatched = found.filter((f) => !f.confirmed);
+        if (verdict.verdict !== 'pass' || found.length - unmatched.length >= 2) break;
+        console.log(
+          `[check] ${owner}/${repo}: said pass but ${unmatched.length} line(s) didn't match (attempt ${attempt}): ` +
+            unmatched.map((f) => `${f.file} ${JSON.stringify(f.line)}`).join(' | '),
+        );
+        if (attempt >= 2) break;
       }
-      const confirmed = found.filter((f) => f.confirmed);
+
+      const confirmed = found.filter((f) => f.confirmed).map(({ line, ...f }) => f);
       const reason = scrub(verdict.reason, 500) || '';
+      const mismatch = verdict.verdict === 'pass' && confirmed.length < 2;
       const result =
-        verdict.verdict === 'pass' && confirmed.length >= 2
+        verdict.verdict === 'pass' && !mismatch
           ? { status: 'pass', sha, reason, features: confirmed }
-          : verdict.verdict === 'pass'
+          : mismatch
             ? {
                 status: 'fail',
                 sha,
-                features: found,
+                features: found.map(({ line, ...f }) => f),
                 reason: `We could only find ${confirmed.length === 1 ? '1 extra feature' : 'no extra features'} in your code. Make sure both of your extra features are pushed to GitHub, and describe each one so we can find it.`,
               }
-            : { status: 'fail', sha, reason: reason || "Your bot doesn't do 2 extra things beyond the welcome message yet.", features: found };
-      cache.set(key, { at: Date.now(), result });
-      if (cache.size > 500) cache.delete(cache.keys().next().value);
+            : { status: 'fail', sha, reason: reason || "Your bot doesn't do 2 extra things beyond the welcome message yet.", features: found.map(({ line, ...f }) => f) };
+      // a mismatch may be the model's slip, not theirs: not kept, so checking
+      // again really checks again
+      if (!mismatch) {
+        cache.set(key, { at: Date.now(), result });
+        if (cache.size > 500) cache.delete(cache.keys().next().value);
+      }
       return result;
     });
     inFlight.set(key, work);
