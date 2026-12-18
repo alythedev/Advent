@@ -2178,6 +2178,42 @@ body.platform-prizes .events { visibility: hidden; }
 .picker.is-enough .picker-need { color: #3f7d3a; }
 .picker.is-enough .picker-need::before { content: '✓ '; }
 
+/* the picker's name, with Refresh at the right (loads just the picker again) */
+.submit-field legend.picker-legend {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(12 * var(--u));
+}
+.picker-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  flex: none;
+  padding: calc(4 * var(--u)) calc(10 * var(--u));
+  background: #fff8f6;
+  border: calc(2 * var(--u)) solid #ecc9c4;
+  border-radius: 999px;
+  color: #c83f34;
+  font: inherit;
+  font-family: 'Tarif', Georgia, serif;
+  font-size: calc(14 * var(--u));
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+.picker-refresh:hover { background: #fdefec; border-color: #e2a8a3; }
+.picker-refresh:focus-visible { outline: calc(2 * var(--u)) solid #c83f34; outline-offset: calc(2 * var(--u)); }
+.picker-refresh:disabled { cursor: progress; opacity: 0.75; }
+.picker-refresh svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
+.picker-refresh.is-loading svg { animation: picker-spin 700ms linear infinite; }
+@keyframes picker-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .picker-refresh.is-loading svg { animation: none; }
+}
+
 /* the screenshot box: dashed, click to pick; shows the picture once uploaded */
 .submit-drop {
   position: relative;

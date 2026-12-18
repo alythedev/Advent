@@ -53,6 +53,7 @@ const blocked = canSubmit(user, mission, submission);
 // what this mission's form asks for (CAD missions are ticked at /admin)
 const asks = formFor(mission);
 let projects: ProjectOption[] = [];
+let hackatimeError: string | null = null;   // for the picker's Refresh button
 if (!blocked) {
   try {
     const now = new Date();
@@ -63,6 +64,7 @@ if (!blocked) {
     if (asks.lapse) projects = projects.filter((p) => p.lapse);
   } catch (e) {
     if (!(e instanceof HackatimeError)) throw e;
+    hackatimeError = e.message;
     error ??= e.message;
   }
 }
@@ -309,7 +311,16 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
             {/* the time: Hackatime (Lapse recordings show up there too; on
                 hardware missions, only Lapse recordings are listed) */}
             <fieldset class="submit-field">
-              <legend>{asks.lapse ? 'Lapse Recording(s)' : 'Hackatime Project Name(s)'} <span class="req">*</span></legend>
+              {/* Refresh: loads this box again (new time from Hackatime) without
+                  reloading the page, so nothing else you've filled in is lost */}
+              <legend class="picker-legend">
+                <span>{asks.lapse ? 'Lapse Recording(s)' : 'Hackatime Project Name(s)'} <span class="req">*</span></span>
+                <button type="button" class="picker-refresh" data-picker-refresh aria-label={asks.lapse ? 'Refresh your Lapse time' : 'Refresh your Hackatime time'}>
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span data-picker-refresh-text>Refresh</span>
+                </button>
+              </legend>
+              <div data-picker-slot data-error={hackatimeError ?? undefined}>
               {projects.length ? (
                 <div class="picker" data-picker data-min={HACKATIME_MIN_MINUTES * 60}>
                   {projects.length > 6 && (
@@ -339,6 +350,8 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                   ? <p class="submit-note">No Lapse recordings yet: record your work with <a href="https://lapse.hackclub.com" target="_blank" rel="noopener">Lapse</a> (it sends your time to Hackatime), then come back here.</p>
                   : <p class="submit-note">No Hackatime projects with time since 13 December yet: set up <a href="https://hackatime.hackclub.com" target="_blank" rel="noopener">Hackatime</a> and start coding!</p>
               )}
+              </div>
+              <span class="upload-status" aria-live="polite" data-picker-status></span>
             </fieldset>
 
             {/* your GitHub username: remembered for next time (not asked on CAD missions) */}
@@ -560,6 +573,58 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
     search?.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
   }
 
+  // The picker's Refresh button: fetch this page again and swap in just the
+  // picker, keeping what's ticked, the search and the scroll, so the rest of
+  // the form (and any uploads) stays as it is
+  function setUpPickerRefresh(form: HTMLFormElement) {
+    const button = form.querySelector<HTMLButtonElement>('[data-picker-refresh]');
+    const slot = form.querySelector<HTMLElement>('[data-picker-slot]');
+    const status = form.querySelector<HTMLElement>('[data-picker-status]');
+    if (!button || !slot || !status) return;
+    const label = button.querySelector<HTMLElement>('[data-picker-refresh-text]')!;
+    let reset: ReturnType<typeof setTimeout> | undefined;
+    button.addEventListener('click', async () => {
+      clearTimeout(reset);
+      button.disabled = true;
+      button.classList.add('is-loading');
+      label.textContent = 'Refreshing…';
+      status.textContent = '';
+      try {
+        const res = await fetch(location.pathname, { headers: { Accept: 'text/html' }, cache: 'no-store' });
+        if (!res.ok || res.redirected) throw new Error();
+        const page = new DOMParser().parseFromString(await res.text(), 'text/html');
+        const fresh = page.querySelector<HTMLElement>('[data-picker-slot]');
+        if (!fresh) throw new Error();
+        if (fresh.dataset.error) throw new Error(fresh.dataset.error);
+
+        // keep what you'd done: ticks (if there was a list), search, scroll
+        const oldBoxes = [...slot.querySelectorAll<HTMLInputElement>('input[name="hackatimeProjects"]')];
+        const ticked = new Set(oldBoxes.filter((b) => b.checked).map((b) => b.value));
+        const search = slot.querySelector<HTMLInputElement>('[data-picker-search]')?.value ?? '';
+        const scroll = slot.querySelector('.picker-list')?.scrollTop ?? 0;
+        if (oldBoxes.length) {
+          fresh.querySelectorAll<HTMLInputElement>('input[name="hackatimeProjects"]').forEach((b) => { b.checked = ticked.has(b.value); });
+        }
+        slot.replaceChildren(...[...fresh.childNodes].map((n) => document.importNode(n, true)));
+        setUpPicker(form);
+        const newSearch = slot.querySelector<HTMLInputElement>('[data-picker-search]');
+        if (newSearch && search) { newSearch.value = search; newSearch.dispatchEvent(new Event('input')); }
+        const list = slot.querySelector('.picker-list');
+        if (list) list.scrollTop = scroll;
+
+        label.textContent = 'Updated';
+        status.textContent = '';
+        reset = setTimeout(() => { label.textContent = 'Refresh'; }, 2000);
+      } catch (e) {
+        label.textContent = 'Refresh';
+        status.textContent = e instanceof Error && e.message ? e.message : "Couldn't refresh. Try again in a moment.";
+      } finally {
+        button.disabled = false;
+        button.classList.remove('is-loading');
+      }
+    });
+  }
+
   // The screenshot: as soon as one is picked, upload it straight to storage,
   // show it in the box, and put its address in the hidden field the form
   // sends. Also the countdown next to the day.
@@ -637,6 +702,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
     if (form) setUpModelFiles(form);
     if (form) setUpSource(form);
     if (form) setUpPicker(form);
+    if (form) setUpPickerRefresh(form);
     const file = form?.querySelector<HTMLInputElement>('[data-screenshot]');
     const drop = form?.querySelector<HTMLElement>('.submit-drop');
     const preview = drop?.querySelector('img');
