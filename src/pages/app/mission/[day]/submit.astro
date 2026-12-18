@@ -12,6 +12,7 @@ import { MAX_MODEL_FILES, MODEL_EXTENSIONS, SOURCE_EXTENSIONS } from '../../../.
 import { localMidnight, missionWindow, MISSION_TIME_ZONE, submitsUntil, TRACKING_START_DATE, windowState } from '../../../../lib/schedule';
 import { canSubmit, canUndo, findDraft, findSubmission, findTimeWaiver, formFor, MAX_ONSHAPE_LINKS, submitMission, undoSubmission } from '../../../../lib/submissions';
 import { addressShared } from '../../../../lib/hca';
+import { guideSections } from '../../../../lib/missions';
 
 export const prerender = false;
 
@@ -67,6 +68,15 @@ const draft = submission ? null : await findDraft(user.id, day);
 const blocked = canSubmit(user, mission, submission);
 // what this mission's form asks for (CAD missions are ticked at /admin)
 const asks = formFor(mission);
+// Slack bot missions: picking "No" for Nest shows a nudge, linking to the
+// guide's Nest part (a "## Hack Club Nest..." heading) when it has one
+const nestGuideHref = (() => {
+  if (!asks.slackBot) return null;
+  const part = guideSections(mission.guide)
+    .flatMap((section) => section.parts)
+    .find((p) => /^hack club nest/i.test(p.title));
+  return `/app/mission/${day}/${part ? `#${part.id}` : ''}`;
+})();
 // an admin waived the time check for them on this day (at /admin/missions/N)
 const waiver = await findTimeWaiver(user.id, day);
 let projects: ProjectOption[] = [];
@@ -306,6 +316,11 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                   <label><input type="radio" name="onNest" value="yes" required checked={fill.onNest === 'yes'}> Yes</label>
                   <label><input type="radio" name="onNest" value="no" checked={fill.onNest === 'no'}> No</label>
                 </div>
+                {/* shown when "No" is picked (platform.css): it doesn't stop them sending it */}
+                <p class="nest-nudge">
+                  Do you really not want to use Nest? It's very simple and you get a bonus sticker!
+                  {nestGuideHref && <a href={nestGuideHref} target="_blank" rel="noopener">See how in the guide -&gt;</a>}
+                </p>
               </fieldset>
             )}
             {!asks.repo && (
