@@ -1,4 +1,4 @@
-// POST {repo} -> the pre-ship checks for a hardware mission's GitHub repo;
+// POST {day, repo} -> the pre-ship checks for a hardware mission's GitHub repo;
 // POST {day, repo, channel, features} -> a Slack bot mission's (its channel,
 // and the feature checker on its code) (src/lib/shipChecks.ts), for the
 // submit page's checklist. Sending the form runs them again, so this is only
@@ -51,7 +51,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   const day = Number(body?.day);
   const [mission] = Number.isInteger(day) ? await db.select().from(missions).where(eq(missions.day, day)).limit(1) : [];
-  if (!mission?.slackBot) return Response.json({ checks: await hardwareChecks(repo.owner, repo.repo) });
+  // which checks come from the mission itself, never from what's missing: a
+  // request that doesn't name a hardware or Slack bot mission gets an error,
+  // not the PCB checks (a Slack bot got asked for gerbers that way)
+  if (!mission) return Response.json({ error: "We couldn't tell which mission this is. Reload the page and check again." }, { status: 400 });
+  if (mission.hardware) return Response.json({ checks: await hardwareChecks(repo.owner, repo.repo) });
+  if (!mission.slackBot) return Response.json({ error: "This mission doesn't have pre-ship checks." }, { status: 400 });
 
   // Slack bot missions
   if (!user.slackId) return Response.json({ error: 'Your account has no Slack ID linked.' }, { status: 400 });

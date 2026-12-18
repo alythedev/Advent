@@ -901,7 +901,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
         }
         const request = slackBot
           ? { repo, day: Number(form!.dataset.day), channel: channelInput?.value.trim() ?? '', features: featuresInput?.value.trim() ?? '', botLink: botLinkInput?.value.trim() ?? '', poll }
-          : { repo };
+          : { repo, day: Number(form!.dataset.day) };
         const key = JSON.stringify({ ...request, poll: undefined });
         asked = key;
         run.disabled = true;
