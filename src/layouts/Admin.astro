@@ -56,7 +56,7 @@ const visible = Astro.locals.isClubsTeam ? links.filter((l) => l.key === 'clubs'
 </head>
 <body class="admin">
   <aside class="admin-side">
-    <a class="brand" href="/admin/">Advent <span>admin</span></a>
+    <a class="brand" href={Astro.locals.isClubsTeam ? '/admin/clubs/' : '/admin/'}>Advent <span>admin</span></a>
     <nav>
       {visible.map((l) => (
         <a href={l.href} class:list={{ active: l.key === section }} aria-current={l.key === section ? 'page' : undefined}>
