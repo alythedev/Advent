@@ -1,0 +1,156 @@
+---
+// Clubs on Advent, and who's on the Clubs Team. Clubs are attached
+// automatically (src/lib/clubs.ts). Admins add Clubs Team members here by
+// Slack ID: once the platform is open they sign in like anyone and can use
+// this page, and nothing else under /admin.
+import { eq } from 'drizzle-orm';
+import Admin from '../../layouts/Admin.astro';
+import { clubsTeam, db } from '../../db';
+import { clubPeople, clubStats, clubTotals, PEOPLE_LIMIT } from '../../lib/clubs';
+import { ago, formatEt } from '../../lib/adminData';
+import { clubsEnabled } from '../../lib/clubapi';
+import { slackUsername } from '../../lib/cachet';
+import { clubsTeamChanged } from '../../lib/admin';
+
+export const prerender = false;
+
+const canEdit = Astro.locals.isAdmin;   // the Clubs Team can't change the team
+let error: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  if (!canEdit) return new Response('Not found', { status: 404 });
+  const form = await Astro.request.formData();
+  const slackId = String(form.get('slack_id') ?? '').trim().toUpperCase();
+  if (form.get('action') === 'remove') {
+    await db.delete(clubsTeam).where(eq(clubsTeam.slackId, slackId));
+  } else if (!/^[UW][A-Z0-9]{6,20}$/.test(slackId)) {
+    error = "That doesn't look like a Slack member ID (like U0123ABCDEF): on someone's Slack profile, ⋯ → Copy member ID.";
+  } else {
+    const me = Astro.locals.user!;
+    await db.insert(clubsTeam).values({ slackId, addedBy: me.name ?? me.email }).onConflictDoNothing();
+  }
+  if (!error) {
+    clubsTeamChanged();   // so the change counts straight away
+    return Astro.redirect('/admin/clubs/', 303);
+  }
+}
+
+const q = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 100);
+const [stats, totals, team, { people, total, distinct }] = await Promise.all([
+  clubStats(),
+  clubTotals(),
+  db.select().from(clubsTeam).orderBy(clubsTeam.createdAt),
+  clubPeople(q),
+]);
+const now = Date.now();
+const names = await Promise.all(team.map((t) => slackUsername(t.slackId)));
+---
+<Admin title="Clubs" section="clubs" subtitle="Clubs with people on Advent">
+  {!clubsEnabled && (
+    <section class="card">
+      <p class="error" style="margin:0">CLUBAPI_KEY isn't set, so nobody is being attached to clubs.</p>
+    </section>
+  )}
+
+  <div class="grid stats">
+    <section class="card"><h2>{stats.length}</h2><p class="muted" style="margin:0">clubs on Advent</p></section>
+    <section class="card"><h2>{totals.members}</h2><p class="muted" style="margin:0">people attached to a club</p></section>
+    <section class="card"><h2>{totals.approved}</h2><p class="muted" style="margin:0">approved days from clubs</p></section>
+  </div>
+
+  <div class="rows">
+  <section class="card flush">
+    <div class="card-head"><h2>Clubs</h2></div>
+    {stats.length ? (
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Club</th><th class="num">On Advent</th><th class="num">Leaders</th><th class="num">Submissions</th><th class="num">Approved</th></tr>
+          </thead>
+          <tbody>
+            {stats.map((c) => (
+              <tr>
+                <td><span class="person">{c.name}</span></td>
+                <td class="num">{c.members}</td>
+                <td class="num">{c.leaders}</td>
+                <td class="num">{c.submissions}</td>
+                <td class="num">{c.approved}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ) : (
+      <p class="empty">No club has anyone on Advent yet. A club shows up when a leader or member signs in.</p>
+    )}
+  </section>
+
+  <section class="card flush">
+    <div class="card-head"><h2>People</h2><span class="muted">{distinct} attached to a club</span></div>
+    <form class="filters" method="get" style="padding:0 20px 14px">
+      <label class="grow">Search
+        <input type="search" name="q" value={q} placeholder="Name, email, Slack ID or club">
+      </label>
+      <button type="submit">Search</button>
+      {q && <a class="button ghost" href="/admin/clubs/">Clear</a>}
+    </form>
+    {people.length ? (
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Who</th><th>Email</th><th>Club</th><th>Role</th><th class="num">Submissions</th><th class="num">Approved</th><th>Last submitted</th></tr>
+          </thead>
+          <tbody>
+            {people.map((p) => (
+              <tr>
+                <td><div class="person">{p.name ?? '(no name)'}</div><span class="muted">{p.slackId}</span></td>
+                <td>{p.email}</td>
+                <td>{p.club}</td>
+                <td><span class="tag">{p.role}</span></td>
+                <td class="num">{p.submissions}</td>
+                <td class="num">{p.approved}</td>
+                <td>{p.lastSubmittedAt ? <span title={formatEt(p.lastSubmittedAt)}>{ago(p.lastSubmittedAt, now)}</span> : <span class="muted">never</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ) : (
+      <p class="empty">{q ? 'Nobody matches.' : 'Nobody is attached to a club yet.'}</p>
+    )}
+    {total > PEOPLE_LIMIT && <p class="muted" style="padding:0 20px 14px;margin:0">Showing the first {PEOPLE_LIMIT} of {total}: search to narrow it down.</p>}
+  </section>
+
+  <section class="card">
+    <h2>Clubs Team</h2>
+    <p class="muted" style="margin:0 0 12px">They can sign in once the platform is open, and see this page. Nothing else in the admin.</p>
+    {team.length > 0 && (
+      <ul class="stack" style="list-style:none;padding:0;margin:0 0 18px">
+        {team.map((t, i) => (
+          <li style="display:flex;gap:12px;align-items:center;justify-content:space-between">
+            <span><strong>{names[i] ? `@${names[i]}` : t.slackId}</strong> <span class="muted">{t.slackId}{t.addedBy && ` · added by ${t.addedBy}`}</span></span>
+            {canEdit && (
+              <form method="post">
+                <input type="hidden" name="action" value="remove">
+                <input type="hidden" name="slack_id" value={t.slackId}>
+                <button type="submit" class="ghost">Remove</button>
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
+    )}
+    {canEdit ? (
+      <form class="stack" method="post">
+        <label>Slack member ID
+          <input type="text" name="slack_id" placeholder="U0123ABCDEF" required>
+        </label>
+        {error && <p class="error" style="margin:0">{error}</p>}
+        <button type="submit">Add to the Clubs Team</button>
+      </form>
+    ) : (
+      <p class="muted" style="margin:0">Only admins can change this list.</p>
+    )}
+  </section>
+  </div>
+</Admin>

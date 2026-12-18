@@ -8,6 +8,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -318,6 +319,46 @@ export const emails = pgTable(
   },
   (t) => [index('emails_status').on(t.status, t.createdAt)],
 );
+
+/**
+ * A Hack Club club that has someone on Advent. Made automatically the first
+ * time one of the club's leaders or members signs in (src/lib/clubs.ts):
+ * there's no activating. The ID is ClubAPI's (the club's Airtable record ID).
+ */
+export const clubs = pgTable('clubs', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  ...timestamps,
+});
+
+/** Someone on Advent who ClubAPI says belongs to a club. Kept in step with
+ *  ClubAPI each time they sign in (and daily while they use the site). */
+export const clubMembers = pgTable(
+  'club_members',
+  {
+    clubId: text('club_id')
+      .notNull()
+      .references(() => clubs.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** 'leader', 'co-leader' or 'member' */
+    role: text('role').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.clubId, t.userId] }), index('club_members_user').on(t.userId)],
+);
+
+/** Clubs Team members, added at /admin/clubs by an admin. Once the platform
+ *  is open they sign in like anyone else, and can use /admin/clubs only. */
+export const clubsTeam = pgTable('clubs_team', {
+  slackId: text('slack_id').primaryKey(),
+  /** who added them (their name, for the list) */
+  addedBy: text('added_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type Club = typeof clubs.$inferSelect;
 
 /**
  * The gift shop's prizes (Tier II onwards: Tier I's stickers are fixed in

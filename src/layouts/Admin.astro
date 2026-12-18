@@ -7,7 +7,7 @@ import { and, count, eq, isNull, sql } from 'drizzle-orm';
 import { db, slackMessages, submissions } from '../db';
 import { platformOpen } from '../lib/settings';
 
-export type Section = 'overview' | 'submissions' | 'missions' | 'prizes' | 'feedback' | 'slack' | 'settings';
+export type Section = 'overview' | 'submissions' | 'missions' | 'prizes' | 'feedback' | 'slack' | 'settings' | 'clubs';
 
 interface Props {
   title: string;
@@ -40,8 +40,11 @@ const links: { key: Section; href: string; label: string; badge?: number; badgeT
   { key: 'prizes', href: '/admin/prizes/', label: 'Gift shop' },
   { key: 'feedback', href: '/admin/feedback/', label: 'Guide feedback' },
   { key: 'slack', href: '/admin/slack/', label: 'Slack bot', badge: failed || undefined, badgeTitle: "Messages that couldn't be sent" },
+  { key: 'clubs', href: '/admin/clubs/', label: 'Clubs' },
   { key: 'settings', href: '/admin/settings/', label: 'Settings' },
 ];
+// the Clubs Team only get the clubs page
+const visible = Astro.locals.isClubsTeam ? links.filter((l) => l.key === 'clubs') : links;
 ---
 <!DOCTYPE html>
 <html lang="en">
@@ -53,9 +56,9 @@ const links: { key: Section; href: string; label: string; badge?: number; badgeT
 </head>
 <body class="admin">
   <aside class="admin-side">
-    <a class="brand" href="/admin/">Advent <span>admin</span></a>
+    <a class="brand" href={Astro.locals.isClubsTeam ? '/admin/clubs/' : '/admin/'}>Advent <span>admin</span></a>
     <nav>
-      {links.map((l) => (
+      {visible.map((l) => (
         <a href={l.href} class:list={{ active: l.key === section }} aria-current={l.key === section ? 'page' : undefined}>
           {l.label}
           {l.badge && <span class="badge" title={l.badgeTitle ?? 'Not taken by Ari'}>{l.badge}</span>}
@@ -63,7 +66,7 @@ const links: { key: Section; href: string; label: string; badge?: number; badgeT
       ))}
     </nav>
     <div class="side-foot">
-      <a href="/admin/settings/" class:list={['platform-state', { open }]}>
+      <a href={Astro.locals.isClubsTeam ? undefined : '/admin/settings/'} class:list={['platform-state', { open }]}>
         <span class="dot"></span> Platform {open ? 'open' : 'closed'}
       </a>
       <a href="/app/">Back to the calendar →</a>

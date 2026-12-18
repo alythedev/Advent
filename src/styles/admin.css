@@ -86,6 +86,7 @@ body.admin {
 .grid { display: grid; gap: 18px; margin-bottom: 18px; }
 .grid.two { grid-template-columns: 1.4fr 1fr; }
 .grid.halves { grid-template-columns: 1fr 1fr; }
+.rows { display: grid; gap: 18px; }   /* cards one under the other, with a gap */
 .grid.stats { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 
 .stat { display: grid; gap: 4px; padding: 16px 18px; text-decoration: none; color: inherit; }

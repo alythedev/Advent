@@ -59,6 +59,12 @@ export default defineConfig({
       ARI_SIGNING_SECRET: envField.string({ ...secret, optional: true }),
       ARI_WEBHOOK_SECRET: envField.string({ ...secret, optional: true }),
 
+      // ClubAPI (clubapi.hackclub.com): which club a person leads or belongs to.
+      // Needs a key with Read permission; leave it unset and the clubs box
+      // simply never shows.
+      CLUBAPI_URL: envField.string({ ...secret, default: 'https://clubapi.hackclub.com', url: true }),
+      CLUBAPI_KEY: envField.string({ ...secret, optional: true }),
+
       // Loops (app.loops.so), for email: an API key (Settings > API).
       // The 3pm reminder sends the event below, and a workflow in Loops
       // triggered by it sends the email. Unset, no email goes.

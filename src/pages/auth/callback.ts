@@ -8,6 +8,7 @@ import { isAdmin } from '../../lib/admin';
 import { platformOpen } from '../../lib/settings';
 import { addRsvp, cleanEmail } from '../../lib/rsvps';
 import { addToAdventChannel } from '../../lib/slack';
+import { syncClubs } from '../../lib/clubs';
 
 export const prerender = false;
 
@@ -65,6 +66,9 @@ export const GET: APIRoute = async ({ url, cookies, redirect }) => {
     await db.update(users).set({ hcaToken: accessToken, hcaScopes: scopes }).where(eq(users.id, user!.id));
   }
 
+  // attach them to their club(s), if ClubAPI knows of any. In the background:
+  // sign-in never waits for it, and never fails because of it
+  void syncClubs(user!, true);
   await startSession(cookies, user!.id);
   // shared their address, but Hack Club Auth has none on file: add one there first
   if (addressIn(scopes) && !identity.addresses?.length) {

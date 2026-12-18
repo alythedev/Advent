@@ -1,0 +1,1 @@
+CREATE INDEX "club_members_user" ON "club_members" USING btree ("user_id");

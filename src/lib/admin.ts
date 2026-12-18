@@ -4,7 +4,7 @@
 // Hack Club accounts.
 import { ADMIN_SLACK_IDS, SLACK_ADMIN_CHANNEL, SLACK_BOT_TOKEN } from 'astro:env/server';
 import { sql } from 'drizzle-orm';
-import { db, users, type User } from '../db';
+import { clubsTeam, db, users, type User } from '../db';
 
 const listed = new Set(
   ADMIN_SLACK_IDS.split(',').map((id) => id.trim()).filter(Boolean),
@@ -84,4 +84,46 @@ export async function isAdminEmail(email: string): Promise<boolean> {
     .where(sql`lower(${users.email}) = ${email.toLowerCase()}`);
   for (const user of found) if (await isAdmin(user)) return true;
   return false;
+}
+
+// The Clubs Team's Slack IDs, read again after a minute (so this isn't a
+// database query on every request). If the database can't be read, nobody
+// is on it until it can be.
+let team = new Set<string>();
+let teamCheckedAt = 0;
+let teamReading: Promise<void> | null = null;
+let teamVersion = 0;
+
+function readTeam(): Promise<void> {
+  const version = teamVersion;
+  return db
+    .select({ slackId: clubsTeam.slackId })
+    .from(clubsTeam)
+    .then((rows) => new Set(rows.map((t) => t.slackId)))
+    .catch((error) => {
+      console.error(`Couldn't read the Clubs Team list: ${error}`);
+      return new Set<string>();
+    })
+    .then((found) => {
+      if (version !== teamVersion) return;   // edited while reading: read again
+      team = found;
+      teamCheckedAt = Date.now();
+      teamReading = null;
+    });
+}
+
+/** Whether this person is on the Clubs Team list (/admin/clubs): they can
+ *  open that one admin page, and nothing else under /admin. */
+export async function isClubsTeam(user: Pick<User, 'slackId'> | null | undefined): Promise<boolean> {
+  if (!user?.slackId) return false;
+  if (Date.now() - teamCheckedAt > 60_000) await (teamReading ??= readTeam());
+  return team.has(user.slackId);
+}
+
+/** Makes the next isClubsTeam() read the list again (after it's edited).
+ *  Only in this process: other instances catch up within a minute. */
+export function clubsTeamChanged(): void {
+  teamVersion++;
+  teamCheckedAt = 0;
+  teamReading = null;
 }

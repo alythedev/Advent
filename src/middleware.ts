@@ -1,10 +1,11 @@
 // Runs before every server-rendered page and API route: works out who's
 // signed in, and keeps signed-out people out of the platform, everyone but
-// admins out of it before it opens, and non-admins out of /admin.
+// admins out of it before it opens, and non-admins out of /admin (the
+// Clubs Team may open /admin/clubs).
 import { defineMiddleware } from 'astro:middleware';
 import type { APIContext, MiddlewareNext } from 'astro';
 import { currentUser } from './lib/session';
-import { isAdmin } from './lib/admin';
+import { isAdmin, isClubsTeam } from './lib/admin';
 import { platformOpen } from './lib/settings';
 import { startSlackWorker } from './lib/slackQueue';
 import { startAirtableSync } from './lib/airtable';
@@ -46,6 +47,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 async function guard(context: APIContext, next: MiddlewareNext): Promise<Response> {
   context.locals.user = null;
   context.locals.isAdmin = false;
+  context.locals.isClubsTeam = false;
   // prerendered pages (the landing page) are built ahead of time: no user
   if (context.isPrerendered) return next();
   // the Slack bot's queue and its once-a-minute checks (started once)
@@ -56,11 +58,17 @@ async function guard(context: APIContext, next: MiddlewareNext): Promise<Respons
   const user = await currentUser(context.cookies);
   context.locals.user = user;
   context.locals.isAdmin = await isAdmin(user);
+  // Clubs Team members only get /admin/clubs. (They have no early access to
+  // the platform: before it opens they can't sign in, like anyone else.)
+  context.locals.isClubsTeam = !context.locals.isAdmin && (await isClubsTeam(user));
 
   const path = context.url.pathname;
   if (path.startsWith('/admin')) {
     if (!user) return context.redirect('/auth/login');
-    if (!context.locals.isAdmin) return new Response('Not found', { status: 404 });
+    const clubsPage = path === '/admin/clubs' || path.startsWith('/admin/clubs/');
+    if (!context.locals.isAdmin && !(context.locals.isClubsTeam && clubsPage)) {
+      return new Response('Not found', { status: 404 });
+    }
     return next();
   }
 
