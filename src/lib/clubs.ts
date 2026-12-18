@@ -91,7 +91,7 @@ export interface ClubStats {
   approved: number;
 }
 
-/** Every club on Advent, for /admin/clubs. */
+/** Every club with someone on Advent, for /admin/clubs. */
 export async function clubStats(): Promise<ClubStats[]> {
   const rows = await db
     .select({
@@ -101,7 +101,7 @@ export async function clubStats(): Promise<ClubStats[]> {
       leaders: sql<number>`count(distinct ${clubMembers.userId}) filter (where ${clubMembers.role} <> 'member')::int`,
     })
     .from(clubs)
-    .leftJoin(clubMembers, eq(clubMembers.clubId, clubs.id))
+    .innerJoin(clubMembers, eq(clubMembers.clubId, clubs.id))
     .groupBy(clubs.id, clubs.name);
   const work = await db
     .select({
