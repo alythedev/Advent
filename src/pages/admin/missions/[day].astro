@@ -62,6 +62,16 @@ if (form && action === 'save') {
       expertText: text('expertText'),
       requirements: text('requirements'),
       guide: text('guide'),
+      // a second, expert version of the guide (empty: just the one guide)
+      expertGuide: text('expertGuide'),
+      beginnerImage: text('beginnerImage').trim(),
+      beginnerBlurb: text('beginnerBlurb'),
+      expertImage: text('expertImage').trim(),
+      expertBlurb: text('expertBlurb'),
+      expertDescription: text('expertDescription'),
+      expertImageUrl: text('expertImageUrl').trim(),
+      expertExpertText: text('expertExpertText'),
+      expertRequirements: text('expertRequirements'),
       // a CAD mission: the submit form asks for a Printables link instead of a repo
       cad: form.get('cad') === 'on',
       // a hardware mission: a GitHub repo and screenshot, time from Lapse only
@@ -167,6 +177,66 @@ const waivers = await db
       <span class="muted" aria-live="polite"></span>
     </label>
     <textarea name="guide" aria-label="Guide">{mission.guide}</textarea>
+
+    <!-- a second, expert version of the guide: the overview then shows a
+         card for each version (picture, short description, button) -->
+    <h2>Two versions <span class="muted">(optional)</span></h2>
+    <div class="muted help">
+      Write an expert guide below and this mission gets two versions: the guide above becomes the <strong>beginner</strong>
+      one, and the overview shows a card for each (picture, short description, button)
+      so people pick. Leave the expert guide empty for just the one guide.
+    </div>
+    <div class="pair">
+      <div class="stack">
+        <label>Beginner card: picture <span class="muted">(an image address, or upload one)</span>
+          <input type="text" name="beginnerImage" value={mission.beginnerImage} placeholder="https://...">
+        </label>
+        <label class="upload">
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-upload="beginnerImage">
+          <span class="muted" aria-live="polite"></span>
+        </label>
+        <label>Beginner card: description <span class="muted">(Markdown, a sentence or two)</span>
+          <textarea class="short" name="beginnerBlurb">{mission.beginnerBlurb}</textarea>
+        </label>
+      </div>
+      <div class="stack">
+        <label>Expert card: picture <span class="muted">(an image address, or upload one)</span>
+          <input type="text" name="expertImage" value={mission.expertImage} placeholder="https://...">
+        </label>
+        <label class="upload">
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-upload="expertImage">
+          <span class="muted" aria-live="polite"></span>
+        </label>
+        <label>Expert card: description <span class="muted">(Markdown, a sentence or two)</span>
+          <textarea class="short" name="expertBlurb">{mission.expertBlurb}</textarea>
+        </label>
+      </div>
+    </div>
+    <h3>The expert version's overview</h3>
+    <p class="muted help">Its own description, picture, "Already an expert?" box and requirements. Leave any of them empty to use the same as above.</p>
+    <label>Expert: description <span class="muted">(Markdown)</span>
+      <textarea class="short" name="expertDescription">{mission.expertDescription}</textarea>
+    </label>
+    <label>Expert: picture <span class="muted">(on the overview's right: an image address, or upload one)</span>
+      <input type="text" name="expertImageUrl" value={mission.expertImageUrl} placeholder="https://...">
+    </label>
+    <label class="upload">
+      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-upload="expertImageUrl">
+      <span class="muted" aria-live="polite"></span>
+    </label>
+    <label>Expert: "Already an expert?" <span class="muted">(Markdown)</span>
+      <textarea class="short" name="expertExpertText">{mission.expertExpertText}</textarea>
+    </label>
+    <label>Expert: requirements <span class="muted">(one per line)</span>
+      <textarea class="short" name="expertRequirements">{mission.expertRequirements}</textarea>
+    </label>
+
+    <h3>The expert guide</h3>
+    <label class="upload">Add a picture to the expert guide <span class="muted">(uploads it and puts it where your cursor is)</span>
+      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-upload="expertGuide">
+      <span class="muted" aria-live="polite"></span>
+    </label>
+    <textarea name="expertGuide" aria-label="Expert guide" placeholder="# The expert guide (Markdown, like the guide above)">{mission.expertGuide}</textarea>
 
     <label class="inline"><input type="checkbox" name="published" checked={mission.published}> Published (unpublished missions never open)</label>
     <button type="submit">Save</button>

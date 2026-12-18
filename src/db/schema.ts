@@ -96,6 +96,24 @@ export const missions = pgTable('missions', {
   /** the guide, in Markdown. Each "# Heading" starts a section (its own
    *  page in the guide), each "## Heading" a part inside that section */
   guide: text('guide').notNull().default(''),
+  /** a second, expert version of the guide (Markdown, like `guide`). When
+   *  it's filled in, the overview offers both: a card for each version
+   *  (picture, short description, button), and `guide` is the beginner one */
+  expertGuide: text('expert_guide').notNull().default(''),
+  /** the two cards: each version's picture (an image address) and short
+   *  description (Markdown) */
+  beginnerImage: text('beginner_image').notNull().default(''),
+  beginnerBlurb: text('beginner_blurb').notNull().default(''),
+  expertImage: text('expert_image').notNull().default(''),
+  expertBlurb: text('expert_blurb').notNull().default(''),
+  /** the expert version's own overview: its description, picture, "Already
+   *  an expert?" box and requirements (each left empty = the same as the
+   *  beginner version's) */
+  expertDescription: text('expert_description').notNull().default(''),
+  /** the expert version's picture on the overview's right (empty = the same) */
+  expertImageUrl: text('expert_image_url').notNull().default(''),
+  expertExpertText: text('expert_expert_text').notNull().default(''),
+  expertRequirements: text('expert_requirements').notNull().default(''),
   /** a CAD mission: the submit form asks for a Printables link instead of a
    *  GitHub repo and playable link (time still comes from Hackatime, where
    *  Lapse shows up as a project) */
@@ -160,6 +178,10 @@ export const submissions = pgTable(
     /** "What did you make your own?": their twist on the tutorial, on
      *  missions that ask (missions.askTwist) */
     twist: text('twist'),
+    /** missions with two versions of the guide: which one they followed,
+     *  'beginner' or 'expert', or (picking Other) what they did instead,
+     *  in their words */
+    guideTrack: text('guide_track'),
     /** Slack bot missions: the bot's extra features, as they described them
      *  for the pre-ship check */
     botFeatures: text('bot_features'),
@@ -223,6 +245,7 @@ export interface SubmissionDraftFields {
   hackatimeProjects: string[];
   guideFeedback: string | null;
   twist: string | null;
+  guideTrack?: string | null;
   botFeatures: string | null;
   botLink: string | null;
   onNest: boolean | null;

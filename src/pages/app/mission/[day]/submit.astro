@@ -116,6 +116,9 @@ const fill = {
   githubUsername: was('githubUsername', user.githubUsername),
   guideFeedback: was('guideFeedback', prev?.guideFeedback),
   twist: was('twist', prev?.twist),
+  // which guide: beginner / expert, or Other with what they typed
+  guideTrack: was('guideTrack', prev?.guideTrack == null ? '' : ['beginner', 'expert'].includes(prev.guideTrack) ? prev.guideTrack : 'other'),
+  guideTrackOther: was('guideTrackOther', prev?.guideTrack && !['beginner', 'expert'].includes(prev.guideTrack) ? prev.guideTrack : ''),
   botFeatures: was('botFeatures', prev?.botFeatures),
   botLink: was('botLink', prev?.botLink),
   onNest: was('onNest', prev?.onNest == null ? '' : prev.onNest ? 'yes' : 'no'),
@@ -383,6 +386,20 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
               <span>Description <span class="req">*</span></span>
               <textarea name="description" required minlength="20" maxlength="2000" rows="5" placeholder="tell us about what you made! what did you learn, what was tricky?">{fill.description}</textarea>
             </label>
+
+            {/* missions with two versions of the guide: which one they followed */}
+            {asks.track && (
+              <fieldset class="submit-field">
+                <legend>Which guide did you follow? <span class="req">*</span></legend>
+                <div class="submit-choice">
+                  <label><input type="radio" name="guideTrack" value="beginner" required checked={fill.guideTrack === 'beginner'}> Beginner</label>
+                  <label><input type="radio" name="guideTrack" value="expert" checked={fill.guideTrack === 'expert'}> Expert</label>
+                  <label><input type="radio" name="guideTrack" value="other" checked={fill.guideTrack === 'other'}> Other</label>
+                </div>
+                {/* shown when "Other" is picked (platform.css) */}
+                <input class="track-other" type="text" name="guideTrackOther" maxlength="200" placeholder="what did you do instead?" value={fill.guideTrackOther}>
+              </fieldset>
+            )}
 
             {/* guided missions (ticked at /admin): a copy of the tutorial isn't approved */}
             {asks.twist && (

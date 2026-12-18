@@ -95,6 +95,7 @@ export async function undoSubmission(user: User, mission: Mission, existing: Sub
       hackatimeProjects: s.hackatimeProjects,
       guideFeedback: s.guideFeedback,
       twist: s.twist,
+      guideTrack: s.guideTrack,
       botFeatures: s.botFeatures,
       botLink: s.botLink,
       onNest: s.onNest,
@@ -192,7 +193,7 @@ export type SubmitResult = { ok: true } | { ok: false; error: string; fromChecks
  *  missions (also ticked at /admin) want the playable link on itch.io.
  *  Hardware missions (ticked at /admin too) want only the GitHub repo and
  *  screenshot, no playable link, and their time has to be Lapse recordings. */
-export function formFor(mission: Pick<Mission, 'cad' | 'game' | 'hardware' | 'askTwist' | 'slackBot'>) {
+export function formFor(mission: Pick<Mission, 'cad' | 'game' | 'hardware' | 'askTwist' | 'slackBot' | 'expertGuide'>) {
   return {
     playable: !mission.cad && !mission.hardware, // a live, deployed link
     itch: !mission.cad && !mission.hardware && mission.game, // ...and on game dev missions, the game's itch.io page
@@ -202,6 +203,7 @@ export function formFor(mission: Pick<Mission, 'cad' | 'game' | 'hardware' | 'as
     models: mission.cad,           // CAD files, a STEP export among them
     source: mission.cad,           // the source files: Onshape's public share link, or (other editors) the file
     twist: mission.askTwist,       // "What did you make your own?" (ticked at /admin)
+    track: mission.expertGuide.trim() !== '',   // two versions of the guide: which one they followed
     // Slack bot missions (ticked at /admin): the playable link is their public
     // Slack channel, and they describe the bot's 2 extra features, which the
     // pre-ship checks look for in the code (src/lib/shipChecks.ts)
@@ -233,6 +235,10 @@ export async function submitMission(
   const githubUsername = asks.github ? text(form, 'githubUsername', 39).replace(/^@/, '') : '';
   const guideFeedback = String(form.get('guideFeedback') ?? '').trim().slice(0, 2000) || null;
   const twist = asks.twist ? String(form.get('twist') ?? '').trim() : '';
+  // "beginner" / "expert", or for Other: what they typed
+  const trackPick = asks.track ? String(form.get('guideTrack') ?? '') : '';
+  const trackOther = String(form.get('guideTrackOther') ?? '').trim().slice(0, 200);
+  const guideTrack = trackPick === 'other' ? trackOther : trackPick;
   const botFeatures = asks.slackBot ? String(form.get('botFeatures') ?? '').trim() : '';
   const botLink = asks.slackBot ? String(form.get('botLink') ?? '').trim().slice(0, 300) : '';
   const onNest = asks.slackBot ? String(form.get('onNest') ?? '') : '';   // "yes" / "no"
@@ -324,6 +330,12 @@ export async function submitMission(
   if (!(await isOurScreenshot(screenshotUrl, user.id))) return { ok: false, error: 'Upload a screenshot of your project.' };
   if (description.length < 20) return { ok: false, error: 'Tell us a bit more about what you made (20 characters or more).' };
   if (description.length > 2000) return { ok: false, error: 'Keep the description under 2000 characters.' };
+  if (asks.track && !['beginner', 'expert', 'other'].includes(trackPick)) {
+    return { ok: false, error: 'Tell us which guide you followed: beginner, expert or other.' };
+  }
+  if (asks.track && trackPick === 'other' && trackOther.length < 3) {
+    return { ok: false, error: 'You picked Other for the guide: tell us what you did instead.' };
+  }
   if (asks.twist) {
     if (twist.length < 20) return { ok: false, error: 'Tell us what you made your own (20 characters or more): it won\'t be approved without your own twist.' };
     if (twist.length > 1000) return { ok: false, error: 'Keep "What did you make your own?" under 1000 characters.' };
@@ -393,6 +405,7 @@ export async function submitMission(
     timeWaiver: waiver?.reason ?? null,
     guideFeedback,
     twist: asks.twist ? twist : null,
+    guideTrack: asks.track ? guideTrack : null,
     botFeatures: asks.slackBot ? botFeatures : null,
     botLink: asks.slackBot ? botLink : null,
     onNest: asks.slackBot ? onNest === 'yes' : null,
