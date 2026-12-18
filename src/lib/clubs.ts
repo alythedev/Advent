@@ -21,12 +21,21 @@ const checked = new Map<string, number>();
 const MAX_AT_ONCE = 3;
 const MAX_WAITING = 5000;
 let running = 0;
-const waiting = new Map<string, Pick<User, 'id' | 'slackId' | 'email'>>();
+type Person = Pick<User, 'id' | 'slackId' | 'email'>;
+// people who just signed in go first
+const signedIn = new Map<string, Person>();
+const waiting = new Map<string, Person>();
 
 const due = (id: string) => Date.now() - (checked.get(id) ?? 0) >= DAY;
 
 /** Starts the next people in the queue, as many as there's room for. */
 function startWaiting(): void {
+  for (const [id, user] of signedIn) {
+    if (running >= MAX_AT_ONCE) return;
+    signedIn.delete(id);
+    waiting.delete(id);
+    void attach(user);
+  }
   for (const [id, user] of waiting) {
     if (running >= MAX_AT_ONCE) return;
     waiting.delete(id);
@@ -34,18 +43,20 @@ function startWaiting(): void {
   }
 }
 
-/** Brings this person's club attachments up to date with ClubAPI. Never throws. */
-export async function syncClubs(user: Pick<User, 'id' | 'slackId' | 'email'>, force = false): Promise<void> {
+/** Brings this person's club attachments up to date with ClubAPI. Never
+ *  throws. `force` checks them even if they were checked today. */
+export async function syncClubs(user: Person, force = false): Promise<void> {
   if (!clubsEnabled || (!user.slackId && !user.email)) return;
   if (!force && !due(user.id)) return;
-  if (!force && running >= MAX_AT_ONCE) {
-    if (waiting.size < MAX_WAITING) waiting.set(user.id, user);
+  if (running >= MAX_AT_ONCE) {
+    const queue = force ? signedIn : waiting;
+    if (queue.size < MAX_WAITING) queue.set(user.id, user);
     return;
   }
   await attach(user);
 }
 
-async function attach(user: Pick<User, 'id' | 'slackId' | 'email'>): Promise<void> {
+async function attach(user: Person): Promise<void> {
   running++;
   // set first, so a slow or failing ClubAPI isn't asked again by every page
   // load (a failure is retried in an hour)
