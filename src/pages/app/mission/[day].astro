@@ -12,7 +12,7 @@ import { eq } from 'drizzle-orm';
 import Platform from '../../../layouts/Platform.astro';
 import { db, missions } from '../../../db';
 import { guideSections, renderGuide } from '../../../lib/missions';
-import { missionWindow, windowState } from '../../../lib/schedule';
+import { hasExtraGrace, missionWindow, windowState } from '../../../lib/schedule';
 import { canSubmit, findSubmission } from '../../../lib/submissions';
 
 export const prerender = false;
@@ -37,7 +37,7 @@ const sections = guideSections(mission.guide);
 // and once you have (to see how the review is going); otherwise they're
 // greyed out (from midnight: the quiet grace after it, src/lib/schedule.ts,
 // is only for someone already on the submit page)
-const submitOpen = (state !== 'closed' && !canSubmit(user, mission, submission)) || !!submission;
+const submitOpen = ((state !== 'closed' || hasExtraGrace(window)) && !canSubmit(user, mission, submission)) || !!submission;
 const submitHref = `/app/mission/${day}/submit`;
 
 // next to the day: "Shipped!" once you've sent your project; otherwise a

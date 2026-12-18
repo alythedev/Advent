@@ -91,6 +91,10 @@ const EXTRA_GRACE_MS: Record<string, number> = {
 export const submitsUntil = (w: MissionWindow) =>
   new Date(w.end.getTime() + SUBMIT_GRACE_MS + (EXTRA_GRACE_MS[w.end.toISOString()] ?? 0));
 
+/** Whether a mission has one-off extra time (announced, so its Submit
+ *  buttons stay on through it). */
+export const hasExtraGrace = (w: MissionWindow) => w.end.toISOString() in EXTRA_GRACE_MS;
+
 /** Whether a project can be sent now: open, or in the quiet grace after. */
 export function acceptingSubmissions(w: MissionWindow, now = new Date()): boolean {
   return now >= w.start && now < submitsUntil(w);
