@@ -346,7 +346,7 @@ export const clubMembers = pgTable(
     role: text('role').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.clubId, t.userId] })],
+  (t) => [primaryKey({ columns: [t.clubId, t.userId] }), index('club_members_user').on(t.userId)],
 );
 
 /** Clubs Team members, added at /admin/clubs by an admin. Once the platform

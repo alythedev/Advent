@@ -134,6 +134,13 @@
       "when": 1797517584227,
       "tag": "0018_clubs",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797554499946,
+      "tag": "0019_club_members_user",
+      "breakpoints": true
     }
   ]
 }
