@@ -89,3 +89,26 @@ export function addRsvpToAdventChannel(email: string): void {
     if (!sent.ok) console.error(`Couldn't DM ${slackId} about #advent: ${sent.error}`);
   })().catch((error) => console.error(`Couldn't add an RSVP to #advent: ${error}`));
 }
+
+export type ChannelInfo =
+  | { ok: true; name: string; isPrivate: boolean; isArchived: boolean; creator: string | null }
+  | { ok: false; error: string };
+
+/** A channel's name, whether it's private or archived, and who made it
+ *  (conversations.info, with channels:read: public channels need no
+ *  joining, and private ones the bot isn't in answer channel_not_found).
+ *  For the Slack bot missions' pre-ship checks. Rejects if Slack can't be
+ *  reached. */
+export async function channelInfo(channel: string): Promise<ChannelInfo> {
+  if (!SLACK_BOT_TOKEN) return { ok: false, error: 'not_configured' };
+  const body = await slack('conversations.info', { channel });
+  if (!body.ok) return { ok: false, error: body.error ?? 'unknown_error' };
+  const c = body.channel as { name?: string; is_private?: boolean; is_archived?: boolean; is_channel?: boolean; is_im?: boolean; is_mpim?: boolean; creator?: string };
+  return {
+    ok: true,
+    name: c.name ?? '',
+    isPrivate: Boolean(c.is_private || c.is_im || c.is_mpim),
+    isArchived: Boolean(c.is_archived),
+    creator: c.creator ?? null,
+  };
+}

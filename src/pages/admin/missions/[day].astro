@@ -50,6 +50,7 @@ if (form && action === 'save') {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) error = 'Pick a date.';
   else if (!title) error = 'Give it a title.';
   else if (form.get('cad') === 'on' && form.get('hardware') === 'on') error = 'A mission is CAD or hardware, not both.';
+  else if (form.get('slackBot') === 'on' && (form.get('cad') === 'on' || form.get('hardware') === 'on')) error = 'A Slack bot mission is neither CAD nor hardware.';
   else {
     const changes = {
       date,
@@ -65,6 +66,9 @@ if (form && action === 'save') {
       cad: form.get('cad') === 'on',
       // a hardware mission: a GitHub repo and screenshot, time from Lapse only
       hardware: form.get('hardware') === 'on',
+      // a Slack bot mission: the playable link is their public Slack channel,
+      // and the pre-ship checks look at it and at the bot's extra features
+      slackBot: form.get('slackBot') === 'on',
       // asks "What did you make your own?" (required)
       askTwist: form.get('askTwist') === 'on',
       published: form.get('published') === 'on',
@@ -112,6 +116,10 @@ const waivers = await db
     <label class="inline">
       <input type="checkbox" name="hardware" checked={mission.hardware}>
       Hardware mission <span class="muted">(people send a GitHub repo and screenshot, no playable link, and their time has to be recorded with Lapse)</span>
+    </label>
+    <label class="inline">
+      <input type="checkbox" name="slackBot" checked={mission.slackBot}>
+      Slack bot mission <span class="muted">(the playable link is their public Slack channel; pre-ship checks look at that channel, and opencode checks the bot does 2 things beyond its welcome message)</span>
     </label>
     <label class="inline">
       <input type="checkbox" name="askTwist" checked={mission.askTwist}>

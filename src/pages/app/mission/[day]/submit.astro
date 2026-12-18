@@ -89,6 +89,7 @@ const fill = {
   githubUsername: was('githubUsername', user.githubUsername),
   guideFeedback: was('guideFeedback', submission?.guideFeedback),
   twist: was('twist', submission?.twist),
+  botFeatures: was('botFeatures', submission?.botFeatures),
 };
 
 // the picker: what you picked first, then most recently worked on
@@ -208,10 +209,18 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
             {error && <p class="submit-error" role="alert">{error}</p>}
 
             {/* the links: CAD missions ask for a Printables link instead */}
-            {asks.playable && (
+            {asks.playable && !asks.slackBot && (
               <label class="submit-field">
                 <span>Playable URL (this must be a live, deployed link to the website) <span class="req">*</span></span>
                 <input name="demoUrl" type="url" required placeholder="https://you.github.io/project" value={fill.demoUrl}>
+              </label>
+            )}
+            {/* Slack bot missions: the demo is the public channel the bot lives in */}
+            {asks.slackBot && (
+              <label class="submit-field">
+                <span>Your Slack channel (public, with your bot in it) <span class="req">*</span></span>
+                <small class="submit-hint">In Slack, right-click your channel, then Copy → Copy link.</small>
+                <input name="demoUrl" type="url" required placeholder="https://hackclub.slack.com/archives/C0123456789" value={fill.demoUrl}>
               </label>
             )}
             {asks.repo && (
@@ -222,13 +231,22 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
             )}
             {/* hardware missions: the pre-ship checks on that repo (src/lib/shipChecks.ts),
                 run as soon as the link is in. Sending the form runs them again */}
-            {asks.repo && asks.lapse && (
-              <section class="ship-checks" data-ship-checks aria-live="polite">
+            {asks.repo && (asks.lapse || asks.slackBot) && (
+              <section class="ship-checks" data-ship-checks data-slack-bot={asks.slackBot ? '' : undefined} aria-live="polite">
                 <div class="ship-checks-head">
                   <h2>Pre-ship checks</h2>
-                  <button type="button" class="ship-checks-run" data-ship-checks-run>Check my repo</button>
+                  <button type="button" class="ship-checks-run" data-ship-checks-run>{asks.slackBot ? 'Check my bot' : 'Check my repo'}</button>
                 </div>
-                <p class="ship-checks-status" data-ship-checks-status>Paste your GitHub repo link above and we'll check it has everything.</p>
+                {/* Slack bot missions: their 2 extra features, which the checker
+                    looks for in their code (it's part of the form, and goes to reviewers) */}
+                {asks.slackBot && (
+                  <label class="submit-field ship-checks-features">
+                    <span>Your bot's 2 (or more) extra features <span class="req">*</span></span>
+                    <small class="submit-hint">Beyond welcoming people: what each feature does, and how to try it. We'll look for them in your code.</small>
+                    <textarea name="botFeatures" required minlength="40" maxlength="1500" rows="4" placeholder="1. /roll: a slash command that rolls a dice and posts the result.&#10;2. It DMs people who join with a list of my favourite channels.">{fill.botFeatures}</textarea>
+                  </label>
+                )}
+                <p class="ship-checks-status" data-ship-checks-status>{asks.slackBot ? "Add your repo, your channel and your features, then press Check my bot." : "Paste your GitHub repo link above and we'll check it has everything."}</p>
                 <ul class="ship-checks-list" data-ship-checks-list></ul>
               </section>
             )}
@@ -759,7 +777,15 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
         pass: ['M6.5 12.5l3.5 3.5 7.5-8'],
         warn: ['M12 6.5v6.5', 'M12 17.3v.2'],
         fail: ['M8 8l8 8', 'M16 8l-8 8'],
+        pending: ['M7 12h.2', 'M12 12h.2', 'M17 12h.2'], // three dots
       } as const;
+      // Slack bot missions: the channel and the features go along too, and a
+      // feature check that's still running is asked about again
+      const slackBot = checks.hasAttribute('data-slack-bot');
+      const channelInput = form?.querySelector<HTMLInputElement>('input[name="demoUrl"]');
+      const featuresInput = form?.querySelector<HTMLTextAreaElement>('textarea[name="botFeatures"]');
+      let pollTimer: ReturnType<typeof setTimeout> | undefined;
+      let polls = 0;
       type Check = { label: string; status: keyof typeof icons; detail?: string };
       const svg = 'http://www.w3.org/2000/svg';
       const drawIcon = (status: keyof typeof icons) => {
@@ -773,24 +799,30 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
         return el;
       };
       let asked = '';
-      const check = async () => {
+      const check = async (poll = false) => {
+        clearTimeout(pollTimer);
+        if (!poll) polls = 0;
         const repo = repoInput.value.trim();
         if (!/github\.com\/[^/]+\/[^/]+/.test(repo)) {
           list.replaceChildren();
-          status.textContent = "Paste your GitHub repo link above and we'll check it has everything.";
+          status.textContent = slackBot ? 'Add your GitHub repo link above, then press Check my bot.' : "Paste your GitHub repo link above and we'll check it has everything.";
           return;
         }
-        asked = repo;
+        const request = slackBot
+          ? { repo, day: Number(form!.dataset.day), channel: channelInput?.value.trim() ?? '', features: featuresInput?.value.trim() ?? '', poll }
+          : { repo };
+        const key = JSON.stringify({ ...request, poll: undefined });
+        asked = key;
         run.disabled = true;
-        status.textContent = 'Checking your repo...';
+        if (!poll) status.textContent = slackBot ? 'Checking your bot... reading your code takes about 20 seconds.' : 'Checking your repo...';
         try {
           const res = await fetch('/api/ship-checks', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ repo }),
+            body: JSON.stringify(request),
           });
           const body = (await res.json()) as { checks?: Check[]; error?: string };
-          if (repo !== asked) return; // the link changed while this one was checked
+          if (key !== asked) return; // something changed while this one was checked
           if (!res.ok || !body.checks) throw new Error(body.error ?? "We couldn't check your repo. Try again.");
           list.replaceChildren(
             ...body.checks.map((c) => {
@@ -815,11 +847,23 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
           );
           const fails = body.checks.filter((c) => c.status === 'fail').length;
           const warns = body.checks.filter((c) => c.status === 'warn').length;
-          status.textContent = fails
+          const pending = body.checks.some((c) => c.status === 'pending');
+          // still reading their code: ask again in a few seconds (for up to ~3 minutes)
+          if (pending && polls < 40) {
+            polls++;
+            pollTimer = setTimeout(() => check(true), 4000);
+          }
+          status.textContent = pending
+            ? polls >= 40
+              ? "This is taking a while. Press Check my bot to try again."
+              : 'Still reading your code...'
+            : fails
             ? `Fix ${fails === 1 ? 'the red one' : `the ${fails} red ones`} before you submit, then check again.`
             : warns
               ? "You can submit! The orange ones aren't required, but reviewers will see them."
-              : 'All good: your repo has everything.';
+              : slackBot
+                ? 'All good: your bot is ready to ship!'
+                : 'All good: your repo has everything.';
         } catch (e) {
           list.replaceChildren();
           status.textContent = e instanceof Error ? e.message : "We couldn't check your repo. Try again.";
@@ -827,8 +871,11 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
           run.disabled = false;
         }
       };
-      run.addEventListener('click', check);
-      repoInput.addEventListener('change', check);
+      run.addEventListener('click', () => check());
+      repoInput.addEventListener('change', () => check());
+      // Slack bot missions: checked on the button, or when the channel changes
+      // (the feature check costs money, so typing features doesn't start one)
+      channelInput?.addEventListener('change', () => check());
       if (repoInput.value) check();
     }
 

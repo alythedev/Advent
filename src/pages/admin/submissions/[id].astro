@@ -76,6 +76,20 @@ const ariHref = s.ariId ? ariUrl(s.ariId) : null;
           <p class="quote">{s.twist}</p>
         </section>
       )}
+      {s.botFeatures && (
+        <section class="card">
+          <h2>Their bot's extra features</h2>
+          <p class="quote">{s.botFeatures}</p>
+          {s.featureCheck && (
+            <p class="muted">
+              Feature check: <strong>{s.featureCheck.status}</strong>. {s.featureCheck.reason}
+              {s.featureCheck.features?.some((f) => f.confirmed) && (
+                <Fragment> Found: {s.featureCheck.features.filter((f) => f.confirmed).map((f) => `${f.name} (${f.file})`).join('; ')}.</Fragment>
+              )}
+            </p>
+          )}
+        </section>
+      )}
       {s.guideFeedback && (
         <section class="card">
           <h2>Guide feedback</h2>

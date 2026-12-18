@@ -15,6 +15,15 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
+/** What the Slack bot feature checker (checker/server.mjs) said about a
+ *  repo: pass, fail, or error (it couldn't check). */
+export type FeatureCheckResult = {
+  status: 'pass' | 'fail' | 'error';
+  reason: string;
+  features?: { name: string; file: string; confirmed: boolean }[];
+  sha?: string;
+};
+
 const timestamps = {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true })
@@ -100,6 +109,11 @@ export const missions = pgTable('missions', {
   /** the submit form asks "What did you make your own?" (required), for
    *  guided missions where a copy of the tutorial isn't approved */
   askTwist: boolean('ask_twist').notNull().default(false),
+  /** a Slack bot mission: the playable link is the public Slack channel the
+   *  bot lives in, and the pre-ship checks look at that channel and ask
+   *  opencode whether the bot does 2 things beyond its welcome message
+   *  (src/lib/shipChecks.ts, checker/) */
+  slackBot: boolean('slack_bot').notNull().default(false),
   /** unpublished missions never open, even on their date */
   published: boolean('published').notNull().default(false),
   ...timestamps,
@@ -146,6 +160,12 @@ export const submissions = pgTable(
     /** "What did you make your own?": their twist on the tutorial, on
      *  missions that ask (missions.askTwist) */
     twist: text('twist'),
+    /** Slack bot missions: the bot's extra features, as they described them
+     *  for the pre-ship check */
+    botFeatures: text('bot_features'),
+    /** Slack bot missions: what the feature checker said at submit time
+     *  ({ status, reason, features }), for reviewers */
+    featureCheck: jsonb('feature_check').$type<FeatureCheckResult>(),
     /** "How did you find today's guide?" (optional) */
     guideFeedback: text('guide_feedback'),
     /** the mission's 24 hours (midnight to midnight ET) */

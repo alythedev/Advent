@@ -7,10 +7,11 @@ import { addressShared } from './hca';
 import { queueSubmissionMessage } from './slackMessages';
 import { kickQueue } from './slackQueue';
 import { formatDuration, HackatimeError, lapseProjects, listProjects, secondsBetween } from './hackatime';
-import { blocking, hardwareChecks } from './shipChecks';
+import { blocking, hardwareChecks, MAX_FEATURES, MIN_FEATURES, slackBotChecks } from './shipChecks';
 import { isSourceName, isStepName, MAX_MODEL_FILES, pickedFiles } from './modelFiles';
 import { acceptingSubmissions, localMidnight, missionWindow, MISSION_TIME_ZONE, submitsUntil, TRACKING_START_DATE } from './schedule';
 import { deleteObject, isOurScreenshot } from './storage';
+import type { FeatureCheckResult } from '../db/schema';
 
 /** Days complete: the missions you've shipped (in review, changes asked
  *  for, or approved; not ones a reviewer rejected). The calendar's
@@ -112,7 +113,7 @@ export type SubmitResult = { ok: true } | { ok: false; error: string };
  *  missions (also ticked at /admin) want the playable link on itch.io.
  *  Hardware missions (ticked at /admin too) want only the GitHub repo and
  *  screenshot, no playable link, and their time has to be Lapse recordings. */
-export function formFor(mission: Pick<Mission, 'cad' | 'game' | 'hardware' | 'askTwist'>) {
+export function formFor(mission: Pick<Mission, 'cad' | 'game' | 'hardware' | 'askTwist' | 'slackBot'>) {
   return {
     playable: !mission.cad && !mission.hardware, // a live, deployed link
     itch: !mission.cad && !mission.hardware && mission.game, // ...and on game dev missions, the game's itch.io page
@@ -122,6 +123,10 @@ export function formFor(mission: Pick<Mission, 'cad' | 'game' | 'hardware' | 'as
     models: mission.cad,           // CAD files, a STEP export among them
     source: mission.cad,           // the source files: Onshape's public share link, or (other editors) the file
     twist: mission.askTwist,       // "What did you make your own?" (ticked at /admin)
+    // Slack bot missions (ticked at /admin): the playable link is their public
+    // Slack channel, and they describe the bot's 2 extra features, which the
+    // pre-ship checks look for in the code (src/lib/shipChecks.ts)
+    slackBot: !mission.cad && !mission.hardware && mission.slackBot,
   } as const;
 }
 
@@ -149,18 +154,47 @@ export async function submitMission(
   const githubUsername = asks.github ? text(form, 'githubUsername', 39).replace(/^@/, '') : '';
   const guideFeedback = String(form.get('guideFeedback') ?? '').trim().slice(0, 2000) || null;
   const twist = asks.twist ? String(form.get('twist') ?? '').trim() : '';
+  const botFeatures = asks.slackBot ? String(form.get('botFeatures') ?? '').trim() : '';
 
   // the links
-  if (asks.playable && !demoUrl) return { ok: false, error: 'Add the playable link: a live, deployed link to your project.' };
+  if (asks.playable && !demoUrl) {
+    return { ok: false, error: asks.slackBot ? 'Add the link to the public Slack channel your bot is in.' : 'Add the playable link: a live, deployed link to your project.' };
+  }
+  if (asks.slackBot) {
+    if (botFeatures.length < MIN_FEATURES) return { ok: false, error: 'Describe your 2 extra features: what each one does, and how to try it.' };
+    if (botFeatures.length > MAX_FEATURES) return { ok: false, error: `Keep the description of your features under ${MAX_FEATURES} characters.` };
+  }
   // game dev missions: the game's page on itch.io (itch.io/... or you.itch.io/...)
   if (asks.itch && !/(^|\.)itch\.io$/.test(new URL(demoUrl!).hostname)) {
     return { ok: false, error: 'Add the link to your game on itch.io (you.itch.io/your-game).' };
   }
+  let featureCheck: FeatureCheckResult | null = null;
   if (asks.repo) {
     if (!codeUrl) return { ok: false, error: 'Add a link to your GitHub repo.' };
     const repo = githubRepo(codeUrl);
     if (!repo) return { ok: false, error: 'The code link has to be a GitHub repo (github.com/you/project).' };
-    if (mission.hardware) {
+    if (asks.slackBot) {
+      // the pre-ship checks the page shows, again, so a failure can't be
+      // skipped (the feature check is usually already done and kept)
+      const result = await slackBotChecks({
+        owner: repo.owner,
+        repo: repo.repo,
+        channel: demoUrl ?? '',
+        features: botFeatures,
+        slackId: user.slackId!,
+        waitMs: 25_000,
+      });
+      const failed = blocking(result.checks);
+      if (failed) {
+        return {
+          ok: false,
+          error: failed.status === 'pending'
+            ? "We're still checking your bot's features. Wait a few seconds, then press Submit again."
+            : `${failed.label}: ${failed.detail}`,
+        };
+      }
+      featureCheck = result.features;
+    } else if (mission.hardware) {
       // the pre-ship checks the page shows, again, so a failure can't be skipped
       const failed = blocking(await hardwareChecks(repo.owner, repo.repo));
       if (failed) return { ok: false, error: `${failed.label}: ${failed.detail}` };
@@ -275,6 +309,8 @@ export async function submitMission(
     timeWaiver: waiver?.reason ?? null,
     guideFeedback,
     twist: asks.twist ? twist : null,
+    botFeatures: asks.slackBot ? botFeatures : null,
+    featureCheck: asks.slackBot ? featureCheck : null,
     status: 'in_review' as const,
     ariError: null,
     reviewNote: null,

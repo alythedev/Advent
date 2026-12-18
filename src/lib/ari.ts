@@ -83,6 +83,13 @@ export async function sendToAri(
       description: [
         s.description,
         s.twist && `What I made my own: ${s.twist}`,
+        // Slack bot missions: the extra features, and what the checker found
+        s.botFeatures && `My bot's extra features: ${s.botFeatures}`,
+        s.featureCheck && `[Advent's feature check (opencode): ${s.featureCheck.status}. ${s.featureCheck.reason}${
+          s.featureCheck.features?.some((f) => f.confirmed)
+            ? ` Found in the code: ${s.featureCheck.features.filter((f) => f.confirmed).map((f) => `${f.name} (${f.file})`).join('; ')}.`
+            : ''
+        }]`,
         s.timeWaiver && `[Advent organizers waived the time requirement for this ship: ${s.timeWaiver}]`,
       ].filter(Boolean).join('\n\n'),
       maker: {
@@ -114,6 +121,12 @@ export async function sendToAri(
         cad_mission: m.cad,
         hardware_mission: m.hardware,   // its time is Lapse recordings only
         twist: s.twist,                 // "What did you make your own?" (missions that ask)
+        slack_bot_mission: m.slackBot,
+        bot_features: s.botFeatures,     // Slack bot missions: their 2 extra features, in their words
+        // ...and what the feature checker said (pass, fail, error), and found
+        feature_check: s.featureCheck?.status ?? null,
+        feature_check_reason: s.featureCheck?.reason ?? null,
+        feature_check_found: (s.featureCheck?.features ?? []).filter((f) => f.confirmed).map((f) => `${f.name} (${f.file})`),
         time_waived: Boolean(s.timeWaiver),   // an admin let them send it without the time check
         time_waiver_reason: s.timeWaiver,
         github_username: u.githubUsername,

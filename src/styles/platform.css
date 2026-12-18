@@ -2001,6 +2001,10 @@ body.platform-prizes .events { visibility: hidden; }
 .ship-check.pass strong { color: #4f8a4b; }
 .ship-check.warn .ship-check-icon { background: #d98c2b; }
 .ship-check.fail .ship-check-icon { background: #c83f34; }
+.ship-check.pending .ship-check-icon { background: #9c7656; animation: ship-check-pulse 1.2s ease-in-out infinite; }
+@keyframes ship-check-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .ship-check.pending .ship-check-icon { animation: none; } }
+.ship-checks-features { margin-top: calc(12 * var(--u)); }
 
 /* each question: its name, then the box */
 .submit-field {
