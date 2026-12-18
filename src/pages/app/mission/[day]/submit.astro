@@ -218,7 +218,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
             {/* Slack bot missions: the demo is the public channel the bot lives in */}
             {asks.slackBot && (
               <label class="submit-field">
-                <span>Your Slack channel (public, with your bot in it) <span class="req">*</span></span>
+                <span>Your Slack channel (public, with your bot set up in it) <span class="req">*</span></span>
                 <small class="submit-hint">In Slack, right-click your channel, then Copy → Copy link.</small>
                 <input name="demoUrl" type="url" required placeholder="https://hackclub.slack.com/archives/C0123456789" value={fill.demoUrl}>
               </label>
