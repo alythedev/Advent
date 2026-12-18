@@ -281,10 +281,9 @@ export async function slackBotChecks(input: SlackBotInput): Promise<{ checks: Sh
       checks.push({ key: 'features', label, status: 'warn', detail: "We can't check this automatically right now: reviewers will look for your 2 extra features." });
     } else {
       features = answer;
-      const found = (answer.features ?? []).filter((f) => f.confirmed).map((f) => f.name);
       checks.push(
         answer.status === 'pass'
-          ? { key: 'features', label, status: 'pass', detail: found.length ? `Found: ${found.join(', ')}.` : undefined }
+          ? { key: 'features', label, status: 'pass' }
           : answer.status === 'fail'
             ? { key: 'features', label, status: 'fail', detail: answer.reason }
             : { key: 'features', label, status: 'warn', detail: `${answer.reason} You can still submit: reviewers will look for your 2 extra features.` },
