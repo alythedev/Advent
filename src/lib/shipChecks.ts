@@ -269,7 +269,7 @@ export async function slackBotChecks(input: SlackBotInput): Promise<{ checks: Sh
   const label = 'Does 2 things beyond welcoming people';
   const text = input.features.trim();
   if (text.length < MIN_FEATURES) {
-    checks.push({ key: 'features', label, status: 'fail', detail: 'Describe your 2 extra features below: what each one does, and how to try it.' });
+    checks.push({ key: 'features', label, status: 'fail', detail: 'List what your bot does beyond welcoming people (at least 2 things) in the box above.' });
   } else if (!repoOk) {
     checks.push({ key: 'features', label, status: 'fail', detail: "We'll check your features once we can open your repo." });
   } else {

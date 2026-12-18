@@ -250,7 +250,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                 {asks.slackBot && (
                   <label class="submit-field">
                     <span>Your bot's 2 (or more) extra features <span class="req">*</span></span>
-                    <small class="submit-hint">Beyond welcoming people: what each feature does, and how to try it. We'll look for them in your code.</small>
+                    <small class="submit-hint">What does your bot do beyond welcoming people? List em out!</small>
                     <textarea name="botFeatures" required minlength="40" maxlength="1500" rows="4" placeholder="1. /roll: a slash command that rolls a dice and posts the result.&#10;2. It DMs people who join with a list of my favourite channels.">{fill.botFeatures}</textarea>
                   </label>
                 )}
@@ -824,6 +824,8 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
         asked = key;
         run.disabled = true;
         if (!poll) status.textContent = slackBot ? 'Checking your bot... reading your code takes about 20 seconds.' : 'Checking your repo...';
+        // a bot check takes a while: don't leave the last answer up meanwhile
+        if (!poll && slackBot) list.replaceChildren();
         try {
           const res = await fetch('/api/ship-checks', {
             method: 'POST',

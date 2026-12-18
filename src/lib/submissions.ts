@@ -162,7 +162,7 @@ export async function submitMission(
     return { ok: false, error: asks.slackBot ? 'Add the link to the public Slack channel your bot is in.' : 'Add the playable link: a live, deployed link to your project.' };
   }
   if (asks.slackBot) {
-    if (botFeatures.length < MIN_FEATURES) return { ok: false, error: 'Describe your 2 extra features: what each one does, and how to try it.' };
+    if (botFeatures.length < MIN_FEATURES) return { ok: false, error: 'List what your bot does beyond welcoming people: at least 2 things.' };
     if (botFeatures.length > MAX_FEATURES) return { ok: false, error: `Keep the description of your features under ${MAX_FEATURES} characters.` };
   }
   // game dev missions: the game's page on itch.io (itch.io/... or you.itch.io/...)
