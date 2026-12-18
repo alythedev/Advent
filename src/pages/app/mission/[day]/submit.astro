@@ -90,6 +90,7 @@ const fill = {
   guideFeedback: was('guideFeedback', submission?.guideFeedback),
   twist: was('twist', submission?.twist),
   botFeatures: was('botFeatures', submission?.botFeatures),
+  botLink: was('botLink', submission?.botLink),
 };
 
 // the picker: what you picked first, then most recently worked on
@@ -241,6 +242,13 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                     looks for in their code (it's part of the form, and goes to reviewers) */}
                 {asks.slackBot && (
                   <label class="submit-field ship-checks-features">
+                    <span>Your bot's link <span class="req">*</span></span>
+                    <small class="submit-hint">On <a href="https://api.slack.com/apps" target="_blank" rel="noopener">api.slack.com/apps</a>, open your app and copy the page's address.</small>
+                    <input name="botLink" type="url" required placeholder="https://api.slack.com/apps/A0123456789" value={fill.botLink}>
+                  </label>
+                )}
+                {asks.slackBot && (
+                  <label class="submit-field">
                     <span>Your bot's 2 (or more) extra features <span class="req">*</span></span>
                     <small class="submit-hint">Beyond welcoming people: what each feature does, and how to try it. We'll look for them in your code.</small>
                     <textarea name="botFeatures" required minlength="40" maxlength="1500" rows="4" placeholder="1. /roll: a slash command that rolls a dice and posts the result.&#10;2. It DMs people who join with a list of my favourite channels.">{fill.botFeatures}</textarea>
@@ -784,6 +792,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
       const slackBot = checks.hasAttribute('data-slack-bot');
       const channelInput = form?.querySelector<HTMLInputElement>('input[name="demoUrl"]');
       const featuresInput = form?.querySelector<HTMLTextAreaElement>('textarea[name="botFeatures"]');
+      const botLinkInput = form?.querySelector<HTMLInputElement>('input[name="botLink"]');
       let pollTimer: ReturnType<typeof setTimeout> | undefined;
       let polls = 0;
       type Check = { label: string; status: keyof typeof icons; detail?: string };
@@ -809,7 +818,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
           return;
         }
         const request = slackBot
-          ? { repo, day: Number(form!.dataset.day), channel: channelInput?.value.trim() ?? '', features: featuresInput?.value.trim() ?? '', poll }
+          ? { repo, day: Number(form!.dataset.day), channel: channelInput?.value.trim() ?? '', features: featuresInput?.value.trim() ?? '', botLink: botLinkInput?.value.trim() ?? '', poll }
           : { repo };
         const key = JSON.stringify({ ...request, poll: undefined });
         asked = key;
@@ -876,6 +885,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
       // Slack bot missions: checked on the button, or when the channel changes
       // (the feature check costs money, so typing features doesn't start one)
       channelInput?.addEventListener('change', () => check());
+      botLinkInput?.addEventListener('change', () => check());
       if (repoInput.value) check();
     }
 

@@ -32,7 +32,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (Number(request.headers.get('content-length') ?? 0) > 6000) {
     return Response.json({ error: 'That description is too long.' }, { status: 400 });
   }
-  const body = (await request.json().catch(() => null)) as { repo?: string; day?: number; channel?: string; features?: string; poll?: boolean } | null;
+  const body = (await request.json().catch(() => null)) as { repo?: string; day?: number; channel?: string; features?: string; botLink?: string; poll?: boolean } | null;
   const recent = (asked.get(user.id) ?? []).filter((at) => now - at < PER);
   // a poll (the page waiting on a pending check) has a bigger allowance
   if (recent.length >= (body?.poll ? POLL_LIMIT : LIMIT)) {
@@ -72,6 +72,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     repo: repo.repo,
     channel: String(body?.channel ?? ''),
     features,
+    botLink: String(body?.botLink ?? '').slice(0, 300),
     slackId: user.slackId,
     waitMs: 20_000,
   });

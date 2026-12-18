@@ -84,6 +84,7 @@ export async function sendToAri(
         s.description,
         s.twist && `What I made my own: ${s.twist}`,
         // Slack bot missions: the extra features, and what the checker found
+        s.botLink && `My bot: ${s.botLink}`,
         s.botFeatures && `My bot's extra features: ${s.botFeatures}`,
         s.featureCheck && `[Advent's feature check (opencode): ${s.featureCheck.status}. ${s.featureCheck.reason}${
           s.featureCheck.features?.some((f) => f.confirmed)
@@ -123,6 +124,7 @@ export async function sendToAri(
         twist: s.twist,                 // "What did you make your own?" (missions that ask)
         slack_bot_mission: m.slackBot,
         bot_features: s.botFeatures,     // Slack bot missions: their 2 extra features, in their words
+        bot_link: s.botLink,             // ...and which bot is theirs
         // ...and what the feature checker said (pass, fail, error), and found
         feature_check: s.featureCheck?.status ?? null,
         feature_check_reason: s.featureCheck?.reason ?? null,

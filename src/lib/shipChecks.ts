@@ -14,7 +14,7 @@ import { GITHUB_TOKEN } from 'astro:env/server';
 import type { FeatureCheckResult } from '../db/schema';
 import { checkFeatures } from './featureChecker';
 import { gitAvailable, gitRepoFiles } from './gitRead';
-import { channelInfo } from './slack';
+import { channelInfo, channelMembers, slackUser } from './slack';
 
 // pending: still being worked out (the Slack bot feature check), so the
 // page asks again in a few seconds
@@ -240,6 +240,7 @@ export type SlackBotInput = {
   repo: string;
   channel: string;     // the link they pasted
   features: string;    // how they describe the extra features
+  botLink: string;     // which bot is theirs: its app's page, or its Slack profile
   slackId: string;     // theirs, to tell if the channel is theirs
   waitMs: number;      // how long to wait for the feature checker before "pending"
 };
@@ -251,7 +252,7 @@ export async function slackBotChecks(input: SlackBotInput): Promise<{ checks: Sh
   let features: FeatureCheckResult | null = null;
 
   // the repo, and the channel, at the same time
-  const [opened, channel] = await Promise.all([openRepo(input.owner, input.repo), channelChecks(input.channel, input.slackId)]);
+  const [opened, channel] = await Promise.all([openRepo(input.owner, input.repo), channelChecks(input.channel, input.slackId, input.botLink)]);
   let repoOk = false;
   if (!opened.ok) checks.push(...opened.checks);
   else {
@@ -293,7 +294,7 @@ export async function slackBotChecks(input: SlackBotInput): Promise<{ checks: Sh
   return { checks, features };
 }
 
-async function channelChecks(link: string, slackId: string): Promise<ShipCheck[]> {
+async function channelChecks(link: string, slackId: string, botLink: string): Promise<ShipCheck[]> {
   const label = 'Your Slack channel is public';
   const id = slackChannelId(link);
   if (!id) {
@@ -316,8 +317,66 @@ async function channelChecks(link: string, slackId: string): Promise<ShipCheck[]
   if (info.isArchived) return [{ key: 'channel', label, status: 'fail', detail: 'That channel is archived. Use a channel that is still open.' }];
   return [
     { key: 'channel', label, status: 'pass', detail: `#${info.name}` },
+    await botCheck(id, botLink),
     ...(info.creator && info.creator !== slackId
       ? [{ key: 'channel_owner', label: 'Your own channel', status: 'warn' as const, detail: `#${info.name} was made by someone else. That's OK if your bot really lives there, but reviewers will check.` }]
       : []),
   ];
+}
+
+/** Which bot they say is theirs: an app ID (A...) from their app's page on
+ *  api.slack.com/apps/A... (or app.slack.com/app-settings/T.../A...), or a member ID (U...) from its Slack profile link
+ *  (hackclub.slack.com/team/U...) or pasted as it is. */
+export function slackBotRef(link: string): { app: string } | { user: string } | null {
+  const text = link.trim();
+  const app = /(?:^|\/apps\/|\/app-settings\/T[A-Z0-9]+\/)(A[A-Z0-9]{6,14})(?:[/?#]|$)/.exec(text)?.[1];
+  if (app) return { app };
+  const user = /(?:^|\/team\/|\/user\/)([UW][A-Z0-9]{6,14})(?:[/?#]|$)/.exec(text)?.[1];
+  return user ? { user } : null;
+}
+
+// how many members' profiles we look through for a bot named by its app
+const MAX_LOOKED_AT = 300;
+
+/** Their bot (the one they linked) is in the channel, as it has to be to
+ *  see people join, and has its own picture rather than Slack's default. */
+async function botCheck(channel: string, botLink: string): Promise<ShipCheck> {
+  const label = 'Your bot is in your channel, with its own picture';
+  const ref = slackBotRef(botLink);
+  if (!ref) {
+    return { key: 'bot', label, status: 'fail', detail: "Paste your bot's link: on api.slack.com/apps, open your app and copy the page's address (api.slack.com/apps/A...)." };
+  }
+  try {
+    const { members, complete } = await channelMembers(channel);
+    let bot = null;
+    if ('user' in ref) {
+      const user = await slackUser(ref.user);
+      if (!user?.isBot) return { key: 'bot', label, status: 'fail', detail: "That link isn't to a bot. Paste your bot's link: api.slack.com/apps/A..." };
+      if (members.includes(user.id)) bot = user;
+    } else {
+      // named by its app: look through the channel's members for its bot user
+      for (let i = 0; i < Math.min(members.length, MAX_LOOKED_AT) && !bot; i += 8) {
+        const users = await Promise.all(members.slice(i, Math.min(i + 8, MAX_LOOKED_AT)).map(slackUser));
+        bot = users.find((u) => u?.isBot && u.appId === ref.app) ?? null;
+      }
+      if (!bot && (!complete || members.length > MAX_LOOKED_AT)) {
+        return { key: 'bot', label, status: 'warn', detail: "Your channel is big, so we couldn't find your bot in it. Reviewers will check." };
+      }
+    }
+    if (!bot) {
+      return { key: 'bot', label, status: 'fail', detail: "Your bot isn't in your channel, so it can't see people join. Add it: type /invite @your-bot's-name in your channel, then check again." };
+    }
+    if (!bot.customPicture) {
+      return {
+        key: 'bot',
+        label,
+        status: 'fail',
+        detail: `${bot.name} still has Slack's default picture. Give it its own: api.slack.com/apps → your app → Basic Information → App icon, then check again.`,
+      };
+    }
+    return { key: 'bot', label, status: 'pass', detail: bot.name };
+  } catch (error) {
+    console.error(`[ship checks] bot in ${channel}: ${error}`);
+    return { key: 'bot', label, status: 'warn', detail: "We couldn't check your bot right now. Reviewers will." };
+  }
 }

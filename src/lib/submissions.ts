@@ -155,6 +155,7 @@ export async function submitMission(
   const guideFeedback = String(form.get('guideFeedback') ?? '').trim().slice(0, 2000) || null;
   const twist = asks.twist ? String(form.get('twist') ?? '').trim() : '';
   const botFeatures = asks.slackBot ? String(form.get('botFeatures') ?? '').trim() : '';
+  const botLink = asks.slackBot ? String(form.get('botLink') ?? '').trim().slice(0, 300) : '';
 
   // the links
   if (asks.playable && !demoUrl) {
@@ -181,6 +182,7 @@ export async function submitMission(
         repo: repo.repo,
         channel: demoUrl ?? '',
         features: botFeatures,
+        botLink,
         slackId: user.slackId!,
         waitMs: 25_000,
       });
@@ -310,6 +312,7 @@ export async function submitMission(
     guideFeedback,
     twist: asks.twist ? twist : null,
     botFeatures: asks.slackBot ? botFeatures : null,
+    botLink: asks.slackBot ? botLink : null,
     featureCheck: asks.slackBot ? featureCheck : null,
     status: 'in_review' as const,
     ariError: null,

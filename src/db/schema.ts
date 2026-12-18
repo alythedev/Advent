@@ -163,6 +163,9 @@ export const submissions = pgTable(
     /** Slack bot missions: the bot's extra features, as they described them
      *  for the pre-ship check */
     botFeatures: text('bot_features'),
+    /** Slack bot missions: which bot is theirs (its app's page on
+     *  api.slack.com/apps, or its Slack profile link) */
+    botLink: text('bot_link'),
     /** Slack bot missions: what the feature checker said at submit time
      *  ({ status, reason, features }), for reviewers */
     featureCheck: jsonb('feature_check').$type<FeatureCheckResult>(),

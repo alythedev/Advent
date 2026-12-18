@@ -155,6 +155,13 @@
       "when": 1797560656366,
       "tag": "0021_slack_bot_missions",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797573708579,
+      "tag": "0022_bot_link",
+      "breakpoints": true
     }
   ]
 }
