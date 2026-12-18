@@ -86,6 +86,7 @@ export async function sendToAri(
         // Slack bot missions: the extra features, and what the checker found
         s.botLink && `My bot: ${s.botLink}`,
         s.botFeatures && `My bot's extra features: ${s.botFeatures}`,
+        s.onNest !== null && `Hosted on Nest: ${s.onNest ? 'yes' : 'no'}`,
         s.featureCheck && `[Advent's feature check (opencode): ${s.featureCheck.status}. ${s.featureCheck.reason}${
           s.featureCheck.features?.some((f) => f.confirmed)
             ? ` Found in the code: ${s.featureCheck.features.filter((f) => f.confirmed).map((f) => `${f.name} (${f.file})`).join('; ')}.`
@@ -125,6 +126,7 @@ export async function sendToAri(
         slack_bot_mission: m.slackBot,
         bot_features: s.botFeatures,     // Slack bot missions: their 2 extra features, in their words
         bot_link: s.botLink,             // ...and which bot is theirs
+        on_nest: s.onNest,               // ...and whether they say it's on Nest (Nest sticker)
         // ...and what the feature checker said (pass, fail, error), and found
         feature_check: s.featureCheck?.status ?? null,
         feature_check_reason: s.featureCheck?.reason ?? null,

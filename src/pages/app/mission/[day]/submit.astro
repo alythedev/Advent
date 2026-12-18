@@ -93,6 +93,7 @@ const fill = {
   twist: was('twist', submission?.twist),
   botFeatures: was('botFeatures', submission?.botFeatures),
   botLink: was('botLink', submission?.botLink),
+  onNest: was('onNest', submission?.onNest == null ? '' : submission.onNest ? 'yes' : 'no'),
 };
 
 // the picker: what you picked first, then most recently worked on
@@ -259,6 +260,17 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                 <p class="ship-checks-status" data-ship-checks-status>{asks.slackBot ? "Add your repo, your channel and your features, then press Check my bot." : "Paste your GitHub repo link above and we'll check it has everything."}</p>
                 <ul class="ship-checks-list" data-ship-checks-list></ul>
               </section>
+            )}
+            {/* Slack bot missions: Nest-hosted bots get a Nest sticker */}
+            {asks.slackBot && (
+              <fieldset class="submit-field">
+                <legend>Is this hosted on Hack Club's Nest? <span class="req">*</span></legend>
+                <small class="submit-hint">You will get a free <a href="https://hackclub.app" target="_blank" rel="noopener">Nest</a> sticker if it is! It's a free Linux server from Hack Club.</small>
+                <div class="submit-choice">
+                  <label><input type="radio" name="onNest" value="yes" required checked={fill.onNest === 'yes'}> Yes</label>
+                  <label><input type="radio" name="onNest" value="no" checked={fill.onNest === 'no'}> No</label>
+                </div>
+              </fieldset>
             )}
             {!asks.repo && (
               <label class="submit-field">

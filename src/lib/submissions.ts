@@ -159,6 +159,7 @@ export async function submitMission(
   const twist = asks.twist ? String(form.get('twist') ?? '').trim() : '';
   const botFeatures = asks.slackBot ? String(form.get('botFeatures') ?? '').trim() : '';
   const botLink = asks.slackBot ? String(form.get('botLink') ?? '').trim().slice(0, 300) : '';
+  const onNest = asks.slackBot ? String(form.get('onNest') ?? '') : '';   // "yes" / "no"
 
   // the links
   if (asks.playable && !demoUrl) {
@@ -167,6 +168,7 @@ export async function submitMission(
   if (asks.slackBot) {
     if (botFeatures.length < MIN_FEATURES) return { ok: false, error: 'List what your bot does beyond welcoming people: at least 2 things.' };
     if (botFeatures.length > MAX_FEATURES) return { ok: false, error: `Keep the description of your features under ${MAX_FEATURES} characters.` };
+    if (onNest !== 'yes' && onNest !== 'no') return { ok: false, error: "Tell us if your bot is hosted on Hack Club's Nest." };
   }
   // game dev missions: the game's page on itch.io (itch.io/... or you.itch.io/...)
   if (asks.itch && !/(^|\.)itch\.io$/.test(new URL(demoUrl!).hostname)) {
@@ -317,6 +319,7 @@ export async function submitMission(
     twist: asks.twist ? twist : null,
     botFeatures: asks.slackBot ? botFeatures : null,
     botLink: asks.slackBot ? botLink : null,
+    onNest: asks.slackBot ? onNest === 'yes' : null,
     featureCheck: asks.slackBot ? featureCheck : null,
     status: 'in_review' as const,
     ariError: null,

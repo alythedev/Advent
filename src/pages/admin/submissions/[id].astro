@@ -80,6 +80,7 @@ const ariHref = s.ariId ? ariUrl(s.ariId) : null;
         <section class="card">
           <h2>Their bot's extra features</h2>
           {s.botLink && <p>Their bot: <a href={s.botLink.startsWith('https://') ? s.botLink : undefined} target="_blank" rel="noopener">{s.botLink}</a></p>}
+          {s.onNest !== null && <p>Hosted on Nest: <strong>{s.onNest ? 'yes (Nest sticker)' : 'no'}</strong></p>}
           <p class="quote">{s.botFeatures}</p>
           {s.featureCheck && (
             <p class="muted">

@@ -166,6 +166,9 @@ export const submissions = pgTable(
     /** Slack bot missions: which bot is theirs (its app's page on
      *  api.slack.com/apps, or its Slack profile link) */
     botLink: text('bot_link'),
+    /** Slack bot missions: whether they say it's hosted on Nest, Hack
+     *  Club's free Linux server (those get a Nest sticker) */
+    onNest: boolean('on_nest'),
     /** Slack bot missions: what the feature checker said at submit time
      *  ({ status, reason, features }), for reviewers */
     featureCheck: jsonb('feature_check').$type<FeatureCheckResult>(),
