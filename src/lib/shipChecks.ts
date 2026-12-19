@@ -338,7 +338,8 @@ export function slackBotRef(link: string): { app: string } | { user: string } | 
 const MAX_LOOKED_AT = 300;
 
 /** Their bot (the one they linked) is in the channel, as it has to be to
- *  see people join, and has its own picture rather than Slack's default. */
+ *  see people join, and has its own picture rather than Slack's default.
+ *  A profile link can be a user account their code runs as (a selfbot). */
 async function botCheck(channel: string, botLink: string): Promise<ShipCheck> {
   const label = 'The bot is in the channel with their own pfp';
   const ref = slackBotRef(botLink);
@@ -349,8 +350,10 @@ async function botCheck(channel: string, botLink: string): Promise<ShipCheck> {
     const { members, complete } = await channelMembers(channel);
     let bot = null;
     if ('user' in ref) {
+      // a bot user, or a user account their own code runs (a selfbot): both
+      // have to be in the channel with their own picture
       const user = await slackUser(ref.user);
-      if (!user?.isBot) return { key: 'bot', label, status: 'fail', detail: "That link isn't to a bot. Paste your bot's link: api.slack.com/apps/A..." };
+      if (!user) return { key: 'bot', label, status: 'fail', detail: "We couldn't find that Slack account. Paste your bot's link: api.slack.com/apps/A..., or its Slack profile link." };
       if (members.includes(user.id)) bot = user;
     } else {
       // named by its app: look through the channel's members for its bot user
@@ -370,10 +373,12 @@ async function botCheck(channel: string, botLink: string): Promise<ShipCheck> {
         key: 'bot',
         label,
         status: 'fail',
-        detail: `${bot.name} still has Slack's default picture. Give it its own: api.slack.com/apps → your app → Basic Information → App icon, then check again.`,
+        detail: bot.isBot
+          ? `${bot.name} still has Slack's default picture. Give it its own: api.slack.com/apps → your app → Basic Information → App icon, then check again.`
+          : `${bot.name} still has Slack's default picture. Give the account its own profile picture, then check again.`,
       };
     }
-    return { key: 'bot', label, status: 'pass', detail: bot.name };
+    return { key: 'bot', label, status: 'pass', detail: bot.isBot ? bot.name : `${bot.name} (a selfbot: a user account)` };
   } catch (error) {
     console.error(`[ship checks] bot in ${channel}: ${error}`);
     return { key: 'bot', label, status: 'warn', detail: "We couldn't check your bot right now. Reviewers will." };
