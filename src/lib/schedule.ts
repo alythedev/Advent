@@ -85,8 +85,8 @@ export const SUBMIT_GRACE_MS = 30 * 60_000;
  *  until 01:00 ET, for people whose Lapse processing ran late. */
 const EXTRA_GRACE_MS: Record<string, number> = {
   '2026-12-18T05:00:00.000Z': 30 * 60_000,
-  // Day 4 (closing midnight ET 19 Dec): until 01:30 ET
-  '2026-12-19T05:00:00.000Z': 60 * 60_000,
+  // Day 4 (closing midnight ET 19 Dec): until 01:40 ET
+  '2026-12-19T05:00:00.000Z': 70 * 60_000,
 };
 
 /** When sending stops (midnight plus the grace, plus any one-off extra). */
