@@ -33,7 +33,8 @@ export async function findSubmission(userId: string, day: number): Promise<Submi
   return row ?? null;
 }
 
-/** An admin's waiver of the time check for this person on this day, if there is one */
+/** An admin's waiver for this person on this day, if there is one: of the
+ *  time check, of the deadline (sending it after it closes), or both */
 export async function findTimeWaiver(userId: string, day: number): Promise<TimeWaiver | null> {
   const [row] = await db
     .select()
@@ -43,15 +44,16 @@ export async function findTimeWaiver(userId: string, day: number): Promise<TimeW
   return row ?? null;
 }
 
-/** Whether this person may send this mission now, and if not, why. */
-export function canSubmit(user: User, mission: Mission, existing: Submission | null): string | null {
+/** Whether this person may send this mission now, and if not, why. A
+ *  waiver with "late" lets them send it after it closes. */
+export function canSubmit(user: User, mission: Mission, existing: Submission | null, waiver?: TimeWaiver | null): string | null {
   if (user.bannedAt) return "Your account can't submit missions. Ask in #advent if you think that's a mistake.";
   if (!user.slackId) return 'Your Hack Club account has no Slack ID linked, which submissions need.';
   if (!mission.published) return 'This mission is closed.';
   if (existing && existing.status !== 'changes') return "You've already sent this mission.";
   // after "changes", it can be sent again even once the day is over:
   // the time still has to come from the original 24 hours
-  if (!existing && !acceptingSubmissions(missionWindow(mission.date))) {
+  if (!existing && !waiver?.late && !acceptingSubmissions(missionWindow(mission.date))) {
     return 'This mission is closed.';
   }
   return null;
@@ -217,7 +219,9 @@ export async function submitMission(
   existing: Submission | null,
   form: FormData,
 ): Promise<SubmitResult> {
-  const blocked = canSubmit(user, mission, existing);
+  // an admin can waive the time check and/or the deadline for someone (at /admin/missions/N)
+  const waiver = await findTimeWaiver(user.id, mission.day);
+  const blocked = canSubmit(user, mission, existing, waiver);
   if (blocked) return { ok: false, error: blocked };
   if (!addressShared(user)) return { ok: false, error: 'Share your address with Hack Club Auth first.' };
   const asks = formFor(mission);
@@ -341,12 +345,11 @@ export async function submitMission(
     if (twist.length > 1000) return { ok: false, error: 'Keep "What did you make your own?" under 1000 characters.' };
   }
 
-  // an admin can waive the time check for someone (at /admin/missions/N):
-  // then picking projects is optional, and there's no minimum
-  const waiver = await findTimeWaiver(user.id, mission.day);
+  // with the time check waived, picking projects is optional, and there's no minimum
+  const skipTime = Boolean(waiver?.skipTime);
 
   // time: Hackatime (Lapse recordings show up there as projects too)
-  if (!projects.length && !waiver) {
+  if (!projects.length && !skipTime) {
     return { ok: false, error: asks.lapse ? 'Pick the Lapse recording(s) of your work.' : 'Pick the Hackatime project(s) you worked in.' };
   }
 
@@ -380,7 +383,7 @@ export async function submitMission(
       throw error;
     }
   }
-  if (!waiver && seconds < HACKATIME_MIN_MINUTES * 60) {
+  if (!skipTime && seconds < HACKATIME_MIN_MINUTES * 60) {
     return {
       ok: false,
       error: asks.lapse
@@ -402,7 +405,7 @@ export async function submitMission(
     description,
     hackatimeProjects: projects,
     hackatimeSeconds: seconds,
-    timeWaiver: waiver?.reason ?? null,
+    timeWaiver: skipTime ? waiver!.reason : null,
     guideFeedback,
     twist: asks.twist ? twist : null,
     guideTrack: asks.track ? guideTrack : null,

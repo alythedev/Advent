@@ -1,8 +1,8 @@
 ---
 // Edit one mission: its date, everything on its overview, its guide
 // (Markdown) and whether it's live. Participants see it at /app/mission/N.
-// At the bottom: time waivers, letting someone send this mission without the
-// Hackatime/Lapse time check (see src/lib/submissions.ts).
+// At the bottom: waivers, letting someone send this mission without the
+// Hackatime/Lapse time check and/or after it closes (see src/lib/submissions.ts).
 import { and, desc, eq, or, sql } from 'drizzle-orm';
 import Admin from '../../../layouts/Admin.astro';
 import { db, missions, submissions, timeWaivers, users } from '../../../db';
@@ -25,18 +25,22 @@ const action = String(form?.get('action') ?? 'save');
 if (form && action === 'waive') {
   const who = String(form.get('who') ?? '').trim().replace(/^@/, '');
   const reason = String(form.get('reason') ?? '').trim().slice(0, 500);
+  const skipTime = form.get('skipTime') === 'on';
+  const late = form.get('late') === 'on';
   const [person] = who
     ? await db.select().from(users).where(or(eq(users.slackId, who), eq(sql`lower(${users.email})`, who.toLowerCase()))).limit(1)
     : [];
   if (!who) waiverError = 'Give their Slack ID or email.';
   else if (!person) waiverError = `No one has signed in to Advent as ${who}. They need to sign in once first.`;
   else if (reason.length < 5) waiverError = 'Say why (a few words), so reviewers know.';
+  else if (!skipTime && !late) waiverError = 'Tick what to waive: the time check, the deadline, or both.';
   else {
     await db
       .insert(timeWaivers)
-      .values({ userId: person.id, day, reason, grantedBy: Astro.locals.user!.id })
-      .onConflictDoUpdate({ target: [timeWaivers.userId, timeWaivers.day], set: { reason, grantedBy: Astro.locals.user!.id } });
-    waiverNotice = `${person.name ?? person.email ?? who} can now send day ${day} without the time check.`;
+      .values({ userId: person.id, day, reason, skipTime, late, grantedBy: Astro.locals.user!.id })
+      .onConflictDoUpdate({ target: [timeWaivers.userId, timeWaivers.day], set: { reason, skipTime, late, grantedBy: Astro.locals.user!.id } });
+    const what = [skipTime && 'without the time check', late && 'after it closes'].filter(Boolean).join(' and ');
+    waiverNotice = `${person.name ?? person.email ?? who} can now send day ${day} ${what}.`;
   }
 } else if (form && action === 'unwaive') {
   await db.delete(timeWaivers).where(and(eq(timeWaivers.id, String(form.get('id') ?? '')), eq(timeWaivers.day, day)));
@@ -257,14 +261,16 @@ const waivers = await db
   </form>
   <p class="muted">Preview shows the saved version: save first.</p>
 
-  <!-- time waivers: someone forgot to record their time (Lapse, Hackatime)
-       but did the work; this lets them send it with no time check -->
+  <!-- waivers: someone forgot to record their time (Lapse, Hackatime) but
+       did the work, or got stuck and missed the deadline; this lets them
+       send it with no time check, after it closes, or both -->
   <section class="card" id="waivers">
-    <h2>Time waivers</h2>
+    <h2>Waivers</h2>
     <p class="muted">
-      Let someone send this mission without the {mission.hardware ? 'Lapse' : 'Hackatime'} time check, for example
-      when they forgot to record. Picking projects becomes optional for them, there's no minimum, and the
-      reason goes to the reviewer on Ari. Only for day {day}.
+      Let someone send this mission without the {mission.hardware ? 'Lapse' : 'Hackatime'} time check (for example
+      when they forgot to record: picking projects becomes optional, there's no minimum, and the reason goes to
+      the reviewer on Ari), and/or after it closes (their time still counts from the mission's 24 hours, and
+      Submit stays open for them until they send it). Only for day {day}.
     </p>
     {waiverNotice && <p class="notice">{waiverNotice}</p>}
     {waiverError && <p class="notice error">{waiverError}</p>}
@@ -278,16 +284,19 @@ const waivers = await db
           <input type="text" name="reason" required minlength="5" maxlength="500" placeholder="Forgot to start Lapse; showed the PCB in #advent">
         </label>
       </div>
-      <button type="submit">Waive the time check</button>
+      <label class="inline"><input type="checkbox" name="skipTime" checked> Waive the time check</label>
+      <label class="inline"><input type="checkbox" name="late"> Let them send it after it closes</label>
+      <button type="submit">Add waiver</button>
     </form>
     {waivers.length > 0 && (
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Who</th><th>Why</th><th>By</th><th>Sent?</th><th></th></tr></thead>
+          <thead><tr><th>Who</th><th>Waives</th><th>Why</th><th>By</th><th>Sent?</th><th></th></tr></thead>
           <tbody>
             {waivers.map(({ w, u, by, sent }) => (
               <tr>
                 <td>{u.name ?? u.email}<div class="muted">{u.slackId}</div></td>
+                <td>{[w.skipTime && 'time check', w.late && 'deadline'].filter(Boolean).join(', ')}</td>
                 <td>{w.reason}</td>
                 <td>{by ?? '-'}</td>
                 <td>{sent ? <a href={`/admin/submissions/${sent}/`}>Yes</a> : 'Not yet'}</td>

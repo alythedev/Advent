@@ -270,6 +270,10 @@ export const timeWaivers = pgTable(
       .references(() => missions.day),
     /** why, as the admin wrote it ("forgot to start Lapse, PCB checked in #advent") */
     reason: text('reason').notNull(),
+    /** no Hackatime/Lapse time check (picking projects is optional, no minimum) */
+    skipTime: boolean('skip_time').notNull().default(true),
+    /** they can send it after the mission closes (the time still counts from its 24 hours) */
+    late: boolean('late').notNull().default(false),
     /** the admin who added it */
     grantedBy: uuid('granted_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

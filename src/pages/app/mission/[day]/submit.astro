@@ -50,7 +50,7 @@ if (Astro.request.method === 'POST') {
     undoError = result.error;
   } else {
     // without the page's script (it goes there before sending): straight there
-    if (addressUrl && !canSubmit(user, mission, submission)) return Astro.redirect(addressUrl, 303);
+    if (addressUrl && !canSubmit(user, mission, submission, await findTimeWaiver(user.id, day))) return Astro.redirect(addressUrl, 303);
     posted = form;
     const result = await submitMission(user, mission, submission, posted);
     // after sending, load the page again so refreshing doesn't send it twice
@@ -64,8 +64,12 @@ const undoable = !canUndo(user, mission, submission);
 // what they'd sent before they took it back, if they did: the form starts from it
 const draft = submission ? null : await findDraft(user.id, day);
 
+// an admin's waiver for them on this day (at /admin/missions/N): of the
+// time check, and/or of the deadline
+const waiver = await findTimeWaiver(user.id, day);
+const skipTime = Boolean(waiver?.skipTime);
 // why you can't send it (closed, already sent...), or null if you can
-const blocked = canSubmit(user, mission, submission);
+const blocked = canSubmit(user, mission, submission, waiver);
 // what this mission's form asks for (CAD missions are ticked at /admin)
 const asks = formFor(mission);
 // Slack bot missions: picking "No" for Nest shows a nudge, linking to the
@@ -77,8 +81,6 @@ const nestGuideHref = (() => {
     .find((p) => /^hack club nest/i.test(p.title));
   return `/app/mission/${day}/${part ? `#${part.id}` : ''}`;
 })();
-// an admin waived the time check for them on this day (at /admin/missions/N)
-const waiver = await findTimeWaiver(user.id, day);
 let projects: ProjectOption[] = [];
 let hackatimeError: string | null = null;   // for the picker's Refresh button
 if (!blocked) {
@@ -187,7 +189,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
       {countdown ? (
         <span class="mission-time" data-until={countdown}>Submissions close in <span>--:--:--</span></span>
       ) : (
-        <span class="mission-time">{submission ? 'Shipped!' : hasExtraGrace(window) && acceptingSubmissions(window) ? 'EXTENDED FOR ONE HOUR' : 'Shipping closed'}</span>
+        <span class="mission-time">{submission ? 'Shipped!' : hasExtraGrace(window) && acceptingSubmissions(window) ? 'EXTENDED FOR ONE HOUR' : waiver?.late && !blocked ? 'Open for you' : 'Shipping closed'}</span>
       )}
     </div>
 
@@ -245,7 +247,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
         {/* how much time you need (only while you can still send it) */}
         {!blocked && (
           <p class="submit-intro">
-            {waiver
+            {skipTime
               ? <Fragment>An organizer has let you submit this one without the time check, so picking {asks.lapse ? 'Lapse recordings' : 'Hackatime projects'} below is optional.</Fragment>
               : asks.lapse
               ? <Fragment>To submit, you need at least {HACKATIME_MIN_MINUTES} minutes recorded on <a href="https://lapse.hackclub.com" target="_blank" rel="noopener">Lapse</a> today: this mission's time only counts from Lapse recordings.</Fragment>
@@ -428,7 +430,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
               {/* Refresh: loads this box again (new time from Hackatime) without
                   reloading the page, so nothing else you've filled in is lost */}
               <legend class="picker-legend">
-                <span>{asks.lapse ? 'Lapse Recording(s)' : 'Hackatime Project Name(s)'} {waiver ? <span class="muted">(optional)</span> : <span class="req">*</span>}</span>
+                <span>{asks.lapse ? 'Lapse Recording(s)' : 'Hackatime Project Name(s)'} {skipTime ? <span class="muted">(optional)</span> : <span class="req">*</span>}</span>
                 <button type="button" class="picker-refresh" data-picker-refresh aria-label={asks.lapse ? 'Refresh your Lapse time' : 'Refresh your Hackatime time'}>
                   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   <span data-picker-refresh-text>Refresh</span>
@@ -436,7 +438,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
               </legend>
               <div data-picker-slot data-error={hackatimeError ?? undefined}>
               {projects.length ? (
-                <div class="picker" data-picker data-min={waiver ? 0 : HACKATIME_MIN_MINUTES * 60}>
+                <div class="picker" data-picker data-min={skipTime ? 0 : HACKATIME_MIN_MINUTES * 60}>
                   {projects.length > 6 && (
                     <input class="picker-search" type="search" placeholder={`Search ${projects.length} projects`} aria-label="Search your Hackatime projects" data-picker-search>
                   )}
@@ -456,7 +458,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
                   </ul>
                   <p class="picker-total" aria-live="polite">
                     <span><strong data-picker-total>{formatDuration(pickedSeconds)}</strong> today in what you picked</span>
-                    <span class="picker-need">{waiver ? 'no minimum' : `${HACKATIME_MIN_MINUTES}m minimum`}</span>
+                    <span class="picker-need">{skipTime ? 'no minimum' : `${HACKATIME_MIN_MINUTES}m minimum`}</span>
                   </p>
                 </div>
               ) : (
