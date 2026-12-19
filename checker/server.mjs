@@ -24,7 +24,7 @@
 //   quotes real lines of code for 2 features, which this server checks are
 //   really in the files it wrote. Its words are cut short and scrubbed of our
 //   keys before going back.
-// - It runs as an unprivileged user, a couple at a time, with time limits.
+// - It runs as an unprivileged user, up to 10 at a time, with time limits.
 import { spawn } from 'node:child_process';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -48,8 +48,8 @@ if (SECRET.length < 32 || !OPENROUTER_KEY) {
   process.exit(1);
 }
 
-const MAX_AT_ONCE = 2;
-const MAX_WAITING = 20;
+const MAX_AT_ONCE = 10;
+const MAX_WAITING = 50;
 const CLONE_TIMEOUT = 30_000;
 const GIT_TIMEOUT = 15_000;
 const OPENCODE_TIMEOUT = 90_000;  // a check takes 10-20s; once in a while opencode stalls, so it's tried twice
