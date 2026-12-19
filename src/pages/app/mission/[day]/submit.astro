@@ -9,7 +9,7 @@ import Platform from '../../../../layouts/Platform.astro';
 import { db, missions, modelFiles } from '../../../../db';
 import { formatDuration, HackatimeError, projectOptions, type ProjectOption } from '../../../../lib/hackatime';
 import { MAX_MODEL_FILES, MODEL_EXTENSIONS, SOURCE_EXTENSIONS } from '../../../../lib/modelFiles';
-import { localMidnight, missionWindow, MISSION_TIME_ZONE, submitsUntil, TRACKING_START_DATE, windowState } from '../../../../lib/schedule';
+import { acceptingSubmissions, hasExtraGrace, localMidnight, missionWindow, MISSION_TIME_ZONE, submitsUntil, TRACKING_START_DATE, windowState } from '../../../../lib/schedule';
 import { canSubmit, canUndo, findDraft, findSubmission, findTimeWaiver, formFor, MAX_ONSHAPE_LINKS, submitMission, undoSubmission } from '../../../../lib/submissions';
 import { addressShared } from '../../../../lib/hca';
 import { guideSections } from '../../../../lib/missions';
@@ -187,7 +187,7 @@ const countdown = !submission && state === 'open' ? window.end.toISOString() : n
       {countdown ? (
         <span class="mission-time" data-until={countdown}>Submissions close in <span>--:--:--</span></span>
       ) : (
-        <span class="mission-time">{submission ? 'Shipped!' : 'Shipping closed'}</span>
+        <span class="mission-time">{submission ? 'Shipped!' : hasExtraGrace(window) && acceptingSubmissions(window) ? 'EXTENDED FOR ONE HOUR' : 'Shipping closed'}</span>
       )}
     </div>
 

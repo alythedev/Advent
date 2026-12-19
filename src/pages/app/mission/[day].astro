@@ -12,7 +12,7 @@ import { eq } from 'drizzle-orm';
 import Platform from '../../../layouts/Platform.astro';
 import { db, missions } from '../../../db';
 import { guideSections, renderGuide } from '../../../lib/missions';
-import { hasExtraGrace, missionWindow, windowState } from '../../../lib/schedule';
+import { acceptingSubmissions, hasExtraGrace, missionWindow, windowState } from '../../../lib/schedule';
 import { canSubmit, findSubmission } from '../../../lib/submissions';
 
 export const prerender = false;
@@ -124,7 +124,7 @@ const authorPhoto = mission.authorSlackId.trim() ? `https://cachet.dunkirk.sh/us
         {countdown ? (
           <span class="mission-time" data-until={countdown.until}>{countdown.label} <span>--:--:--</span></span>
         ) : (
-          <span class="mission-time">{shipped ? 'Shipped!' : 'Shipping closed'}</span>
+          <span class="mission-time">{shipped ? 'Shipped!' : hasExtraGrace(window) && acceptingSubmissions(window) ? 'EXTENDED FOR ONE HOUR' : 'Shipping closed'}</span>
         )}
         {!mission.published && <span class="mission-note">Not published yet: only admins can see this</span>}
       </div>
